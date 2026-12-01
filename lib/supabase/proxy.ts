@@ -26,6 +26,7 @@ const PUBLIC_ROUTES = new Set([
   "/terms",
   "/airport-pickup",
   "/wedding-events",
+  "/tours",
   "/auth/login",
   "/auth/sign-up",
   "/auth/sign-up-success",

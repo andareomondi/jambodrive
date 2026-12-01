@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 
-export type MpesaPaymentType = "booking" | "airport" | "wedding" | "facilitator";
+export type MpesaPaymentType = "booking" | "airport" | "wedding" | "tour" | "facilitator";
 
 export interface MpesaPaymentStatusResult {
   status?: string;

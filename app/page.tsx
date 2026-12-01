@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Check, Shield, Clock, MapPin, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { AppImage } from "@/components/ui/app-image";
 import { CarCard } from "@/components/cars/car-card";
 import { HeroCarousel } from "@/components/home/hero-carousel";
 import { LocationTestimonial } from "@/components/home/location-testimonial";
@@ -222,6 +223,44 @@ export default function HomePage() {
               className="bg-accent hover:bg-accent/90 text-accent-foreground rounded-full px-8"
             >
               <Link href="/cars">Browse Entire Fleet</Link>
+            </Button>
+          </div>
+        </div>
+      </section>
+
+      <section className="py-16 md:py-20">
+        <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:px-8">
+          <div className="relative min-h-[280px] overflow-hidden rounded-[28px] border border-border shadow-xl shadow-black/10 sm:min-h-[360px]">
+            <AppImage
+              src="/tours/maasai-mara.jpg"
+              alt="A safari vehicle crossing the open Maasai Mara plains at sunset"
+              fill
+              sizes="(max-width: 1024px) 100vw, 50vw"
+              className="object-cover transition duration-700 hover:scale-[1.03]"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/50 via-transparent to-transparent" />
+            <span className="absolute bottom-5 left-5 rounded-full border border-white/25 bg-black/20 px-4 py-2 text-xs font-semibold tracking-wide text-white backdrop-blur-md">
+              Kenya, beyond the city
+            </span>
+          </div>
+          <div className="lg:pl-8">
+            <SectionEyebrow>New ways to explore</SectionEyebrow>
+            <h2 className="font-display text-4xl font-medium tracking-[-0.04em] text-foreground md:text-5xl">
+              Make the journey part of the story.
+            </h2>
+            <p className="mt-4 max-w-xl text-base leading-7 text-muted-foreground">
+              Dreaming of a Mara sunrise, a day in the Rift Valley or a slower
+              few days on the coast? Browse Kenya tour ideas and ask us to shape
+              a trip around your dates and travel style.
+            </p>
+            <Button
+              asChild
+              className="mt-7 rounded-full bg-accent px-6 font-bold text-accent-foreground hover:bg-accent/90"
+            >
+              <Link href="/tours">
+                Explore tours
+                <ArrowRight className="h-4 w-4" />
+              </Link>
             </Button>
           </div>
         </div>

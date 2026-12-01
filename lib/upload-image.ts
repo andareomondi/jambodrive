@@ -15,7 +15,7 @@ function validateFile(file: File): void {
   }
 }
 
-function buildPath(file: File, folder: "cars" | "events"): string {
+function buildPath(file: File, folder: "cars" | "events" | "tours"): string {
   const sanitised = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
   return `${folder}/${Date.now()}-${sanitised}`;
 }
@@ -124,6 +124,26 @@ export async function uploadEventImage(file: File): Promise<string> {
   const optimizedFile = await optimizeImage(file);
   const supabase = createClient();
   const path = buildPath(optimizedFile, "events");
+
+  const { error } = await supabase.storage
+    .from(BUCKET)
+    .upload(path, optimizedFile, {
+      upsert: false,
+      cacheControl: "31536000",
+    });
+
+  if (error) throw new Error(`Upload failed: ${error.message}`);
+
+  const { data } = supabase.storage.from(BUCKET).getPublicUrl(path);
+  return data.publicUrl;
+}
+
+export async function uploadTourImage(file: File): Promise<string> {
+  validateFile(file);
+
+  const optimizedFile = await optimizeImage(file);
+  const supabase = createClient();
+  const path = buildPath(optimizedFile, "tours");
 
   const { error } = await supabase.storage
     .from(BUCKET)

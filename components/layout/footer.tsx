@@ -97,7 +97,6 @@ export function Footer() {
                 </Link>
               </li>
 
-              {/* Disabled links for upcoming services - disabled prefetching since they don't lead to pages */}
               <li>
                 <Link
                   href="https://cosmara.co.ke/airport-pickup"
@@ -121,10 +120,9 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  href="#"
-                  prefetch={false}
-                  className="text-muted-foreground hover:text-accent transition-colors cursor-not-allowed"
-                  title="Coming Soon"
+                  href="/tours"
+                  className="text-muted-foreground hover:text-accent transition-colors"
+                  title="Explore tours and excursions"
                 >
                   Tours And Excursions
                 </Link>

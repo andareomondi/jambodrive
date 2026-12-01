@@ -11,6 +11,7 @@ import { DeleteCarModal } from "@/components/admin/delete-car-modal";
 import { AdminGallerySection } from "@/components/admin/admin-gallery-section";
 import { AirportPickupsSection } from "@/components/admin/airport-pickups-section";
 import { WeddingEventsSection } from "@/components/admin/wedding-events-section";
+import { ToursSection } from "@/components/admin/tours-section";
 import { BookingModal } from "@/components/admin/booking-modal";
 import type { GalleryEvent } from "@/lib/services/gallery";
 import {
@@ -53,6 +54,8 @@ import type {
   BookingStatus,
   ProfileRole,
   WeddingEventRequest,
+  Tour,
+  TourRequest,
 } from "@/types";
 import { surfaceUrl } from "@/lib/routing/surfaces";
 
@@ -65,6 +68,9 @@ export interface AdminDashboardClientProps {
   initialGalleryEvents?: GalleryEvent[];
   initialWeddingEventRequests: WeddingEventRequest[];
   weddingEventLoadError?: string;
+  initialTours: Tour[];
+  initialTourRequests: TourRequest[];
+  tourLoadError?: string;
 }
 
 const STATUS_STYLES: Record<string, string> = {
@@ -198,6 +204,9 @@ export function AdminDashboardClient({
   initialGalleryEvents,
   initialWeddingEventRequests,
   weddingEventLoadError,
+  initialTours,
+  initialTourRequests,
+  tourLoadError,
 }: AdminDashboardClientProps) {
   const [cars, setCars] = useState<Car[]>(initialCars);
   const [bookings, setBookings] = useState<Booking[]>(initialBookings);
@@ -985,6 +994,11 @@ export function AdminDashboardClient({
           initialRequests={initialWeddingEventRequests}
           cars={cars}
           initialLoadError={weddingEventLoadError}
+        />
+        <ToursSection
+          initialTours={initialTours}
+          initialRequests={initialTourRequests}
+          initialLoadError={tourLoadError}
         />
         <AdminGallerySection initialEvents={initialGalleryEvents} />
       </main>

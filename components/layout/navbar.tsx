@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { AppImage } from "@/components/ui/app-image";
 import { usePathname } from "next/navigation";
-import { useState, useEffect, useRef, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,16 +22,6 @@ import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import type { User } from "@supabase/supabase-js";
 import { surfaceUrl } from "@/lib/routing/surfaces";
-
-const CAR_TYPES = [
-  { id: "compact", name: "Compact" },
-  { id: "economy", name: "Economy" },
-  { id: "executive", name: "Executive" },
-  { id: "suv", name: "SUV" },
-  { id: "ssuv", name: "Luxury SUV" },
-  { id: "vans", name: "Vans" },
-  { id: "trucks", name: "Trucks" },
-] as const;
 
 // Moved outside the component to prevent re-creation on every render
 const BOOKING_SERVICES = [
@@ -65,11 +55,11 @@ const BOOKING_SERVICES = [
     comingSoon: false,
   },
   {
-    href: "#",
+    href: "/tours",
     title: "Tours",
     desc: "Explore amazing destinations",
     icon: MapIcon,
-    comingSoon: true,
+    comingSoon: false,
   },
   {
     href: "#",
@@ -88,11 +78,8 @@ export function Navbar() {
   // and signed-out buttons never flash. The page itself is static and cacheable.
   const [authReady, setAuthReady] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
-  const [isFleetOpen, setIsFleetOpen] = useState(false);
   const [isBookModalOpen, setIsBookModalOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-
-  const fleetRef = useRef<HTMLDivElement>(null);
 
   // Optimized Supabase auth listener with caching profile fetch guard
   useEffect(() => {
@@ -152,17 +139,6 @@ export function Navbar() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Fleet dropdown click-outside
-  useEffect(() => {
-    const handleClick = (e: MouseEvent) => {
-      if (fleetRef.current && !fleetRef.current.contains(e.target as Node)) {
-        setIsFleetOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
-  }, []);
-
   const handleLogout = useCallback(async () => {
     const supabase = createClient();
     try {
@@ -176,7 +152,6 @@ export function Navbar() {
 
   const closeAll = useCallback(() => {
     setIsOpen(false);
-    setIsFleetOpen(false);
     setIsBookModalOpen(false);
   }, []);
 
@@ -341,6 +316,9 @@ export function Navbar() {
             >
               Wedding Events
             </Link>
+            <Link href="/tours" className={desktopNavLinkClass}>
+              Tours
+            </Link>
           </div>
 
           {/* Desktop auth & CTA */}
@@ -501,6 +479,13 @@ export function Navbar() {
                     className="font-display rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
                     Wedding Events
+                  </Link>
+                  <Link
+                    href="/tours"
+                    onClick={closeAll}
+                    className="font-display rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                  >
+                    Tours
                   </Link>
                 </div>
               </div>

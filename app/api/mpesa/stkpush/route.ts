@@ -108,6 +108,7 @@ export async function POST(req: NextRequest) {
       bookingId,
       airportPickupId,
       weddingEventRequestId,
+      tourRequestId,
     } = body;
 
     if (typeof phone !== "string" || !phone.trim()) {
@@ -121,7 +122,8 @@ export async function POST(req: NextRequest) {
     let accountReference: string;
     let transactionDesc: string;
     let weddingPaymentAttempt = 0;
-    let callbackType: "booking" | "airport" | "wedding";
+    let tourPaymentAttempt = 0;
+    let callbackType: "booking" | "airport" | "wedding" | "tour";
     let callbackEntityId: string;
 
     if (airportPickupId) {
@@ -232,6 +234,71 @@ export async function POST(req: NextRequest) {
       accountReference = `Wedding-${request.id.slice(0, 8).toUpperCase()}`;
       transactionDesc = "Wedding Transport - Cosmara";
       callbackType = "wedding";
+      callbackEntityId = request.id;
+    } else if (tourRequestId) {
+      if (typeof tourRequestId !== "string") {
+        return NextResponse.json(
+          { error: "A valid tour request is required." },
+          { status: 400 },
+        );
+      }
+
+      const sessionClient = await createSessionClient();
+      const {
+        data: { user },
+        error: authError,
+      } = await sessionClient.auth.getUser();
+      if (authError || !user) {
+        return NextResponse.json(
+          { error: "Sign in as an administrator to initiate tour payment." },
+          { status: 401 },
+        );
+      }
+      const { data: profile, error: profileError } = await sessionClient
+        .from("profiles")
+        .select("role")
+        .eq("id", user.id)
+        .single();
+      if (profileError || profile?.role !== "super_admin") {
+        return NextResponse.json(
+          { error: "Only an administrator can initiate tour payment." },
+          { status: 403 },
+        );
+      }
+
+      const { data: request, error: requestError } = await sessionClient
+        .from("tour_requests")
+        .select("id, status, final_amount, payment_status, payment_attempts")
+        .eq("id", tourRequestId)
+        .single();
+      if (requestError || !request) {
+        return NextResponse.json(
+          { error: "Tour request could not be found." },
+          { status: 404 },
+        );
+      }
+      if (
+        request.status !== "awaiting_payment" ||
+        !request.final_amount ||
+        request.payment_status === "pending" ||
+        request.payment_status === "paid" ||
+        request.payment_attempts >= 3
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              request.payment_attempts >= 3
+                ? "The three M-Pesa payment attempts have been used."
+                : "This tour request is not ready for payment.",
+          },
+          { status: 409 },
+        );
+      }
+
+      paymentAmount = Number(request.final_amount);
+      accountReference = `Tour-${request.id.slice(0, 8).toUpperCase()}`;
+      transactionDesc = "Tour Payment - Cosmara";
+      callbackType = "tour";
       callbackEntityId = request.id;
     } else {
       if (typeof bookingId !== "string" || !bookingId) {
@@ -347,6 +414,27 @@ export async function POST(req: NextRequest) {
         );
       }
       weddingPaymentAttempt = attempt;
+    } else if (tourRequestId) {
+      const sessionClient = await createSessionClient();
+      const { data: attempt, error: reserveError } = await sessionClient.rpc(
+        "reserve_tour_payment",
+        {
+          p_request_id: tourRequestId,
+          p_phone: formattedPhone,
+        },
+      );
+      if (reserveError || typeof attempt !== "number") {
+        console.error("[mpesa/stkpush] Could not reserve tour payment attempt:", reserveError);
+        return NextResponse.json(
+          {
+            error:
+              reserveError?.message ??
+              "This tour request is not ready for payment. Refresh and check its current status.",
+          },
+          { status: 409 },
+        );
+      }
+      tourPaymentAttempt = attempt;
     } else if (airportPickupId) {
       const { data: reservedPickup, error: reserveError } = await supabaseAdmin
         .from("airport_pickups")
@@ -399,6 +487,9 @@ export async function POST(req: NextRequest) {
     });
     if (weddingPaymentAttempt > 0) {
       callbackParams.set("attempt", String(weddingPaymentAttempt));
+    }
+    if (tourPaymentAttempt > 0) {
+      callbackParams.set("attempt", String(tourPaymentAttempt));
     }
     const callbackUrl = `${process.env.NEXT_PUBLIC_APP_URL}/api/mpesa/callback?${callbackParams}`;
 
@@ -463,6 +554,14 @@ export async function POST(req: NextRequest) {
           .eq("id", weddingEventRequestId)
           .eq("payment_status", "pending");
         if (updateError) console.error("[mpesa/stkpush] Could not record uncertain wedding request:", updateError);
+      } else if (tourRequestId) {
+        const { error: updateError } = await supabaseAdmin
+          .from("tour_requests")
+          .update({ payment_failure_reason: trackingReason })
+          .eq("id", tourRequestId)
+          .eq("payment_status", "pending")
+          .eq("payment_attempts", tourPaymentAttempt);
+        if (updateError) console.error("[mpesa/stkpush] Could not record uncertain tour request:", updateError);
       } else {
         const { error: updateError } = await supabaseAdmin
           .from("bookings")
@@ -505,6 +604,19 @@ export async function POST(req: NextRequest) {
           weddingPaymentAttempt,
           stkData.errorMessage ?? "M-Pesa request was rejected.",
         );
+      } else if (tourRequestId) {
+        const { error: updateError } = await supabaseAdmin
+          .from("tour_requests")
+          .update({
+            payment_status: "failed",
+            payment_failure_reason: stkData.errorMessage ?? "M-Pesa request was rejected.",
+          })
+          .eq("id", tourRequestId)
+          .eq("payment_status", "pending")
+          .eq("payment_attempts", tourPaymentAttempt);
+        if (updateError) {
+          console.error("[mpesa/stkpush] Could not record rejected tour payment:", updateError);
+        }
       } else {
         const { error: bookingUpdateError } = await supabaseAdmin
           .from("bookings")
@@ -540,7 +652,14 @@ export async function POST(req: NextRequest) {
               .update({ payment_failure_reason: reason })
               .eq("id", weddingEventRequestId)
               .eq("payment_status", "pending")
-          : await supabaseAdmin
+          : tourRequestId
+            ? await supabaseAdmin
+                .from("tour_requests")
+                .update({ payment_failure_reason: reason })
+                .eq("id", tourRequestId)
+                .eq("payment_status", "pending")
+                .eq("payment_attempts", tourPaymentAttempt)
+            : await supabaseAdmin
               .from("bookings")
               .update({ payment_failure_reason: reason })
               .eq("id", bookingId)
@@ -575,7 +694,18 @@ export async function POST(req: NextRequest) {
             .eq("id", weddingEventRequestId)
             .eq("status", "quoted")
             .eq("payment_status", "pending")
-        : await supabaseAdmin
+        : tourRequestId
+          ? await supabaseAdmin
+              .from("tour_requests")
+              .update({
+                checkout_request_id: stkData.CheckoutRequestID,
+                payment_failure_reason: null,
+              })
+              .eq("id", tourRequestId)
+              .eq("status", "awaiting_payment")
+              .eq("payment_status", "pending")
+              .eq("payment_attempts", tourPaymentAttempt)
+          : await supabaseAdmin
           .from("bookings")
           .update({
             checkout_request_id: stkData.CheckoutRequestID,
@@ -586,7 +716,7 @@ export async function POST(req: NextRequest) {
 
     if (dbError) {
       console.error(
-        `Failed to persist CheckoutRequestID for ${airportPickupId ? "airport pickup" : weddingEventRequestId ? "wedding quote" : "booking"}:`,
+        `Failed to persist CheckoutRequestID for ${airportPickupId ? "airport pickup" : weddingEventRequestId ? "wedding quote" : tourRequestId ? "tour" : "booking"}:`,
         dbError,
       );
       const reason =
@@ -605,6 +735,14 @@ export async function POST(req: NextRequest) {
           .eq("id", weddingEventRequestId)
           .eq("payment_status", "pending");
         if (statusError) console.error("[mpesa/stkpush] Could not record tracking warning:", statusError);
+      } else if (tourRequestId) {
+        const { error: statusError } = await supabaseAdmin
+          .from("tour_requests")
+          .update({ payment_failure_reason: reason })
+          .eq("id", tourRequestId)
+          .eq("payment_status", "pending")
+          .eq("payment_attempts", tourPaymentAttempt);
+        if (statusError) console.error("[mpesa/stkpush] Could not record tour tracking warning:", statusError);
       } else {
         const { error: statusError } = await supabaseAdmin
           .from("bookings")

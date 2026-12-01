@@ -22,6 +22,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/cars",
     "/airport-pickup",
     "/wedding-events",
+    "/tours",
     "/faq",
     "/contact",
     "/terms",
@@ -36,7 +37,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         ? 1
         : route === "/cars" ||
             route === "/airport-pickup" ||
-            route === "/wedding-events"
+            route === "/wedding-events" ||
+            route === "/tours"
           ? 0.9
           : 0.7,
   }));

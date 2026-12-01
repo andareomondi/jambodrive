@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { queryStkPush } from "@/lib/mpesa/daraja";
 import { sendBookingReceipt, sendPickupReceipt } from "@/lib/email/receipts";
 
-export type PaymentKind = "booking" | "airport" | "wedding" | "facilitator";
+export type PaymentKind = "booking" | "airport" | "wedding" | "tour" | "facilitator";
 
 export interface SettleOutcome {
   /** Status in the same vocabulary the client hook compares against. */
@@ -16,7 +16,7 @@ export interface SettleOutcome {
 }
 
 interface Target {
-  table: "bookings" | "airport_pickups" | "wedding_event_requests";
+  table: "bookings" | "airport_pickups" | "wedding_event_requests" | "tour_requests";
   statusColumn: string;
   checkoutColumn: string;
   amountColumn: string;
@@ -44,6 +44,13 @@ const TARGETS: Record<PaymentKind, Target> = {
     checkoutColumn: "checkout_request_id",
     amountColumn: "quote_amount",
     select: "id, payment_status, quote_amount, payment_attempts, checkout_request_id",
+  },
+  tour: {
+    table: "tour_requests",
+    statusColumn: "payment_status",
+    checkoutColumn: "checkout_request_id",
+    amountColumn: "final_amount",
+    select: "id, status, payment_status, final_amount, payment_attempts, checkout_request_id",
   },
   facilitator: {
     table: "bookings",
@@ -119,6 +126,18 @@ export async function settlePayment(
     updates = paid
       ? { status: "confirmed", payment_status: "paid", mpesa_receipt_number: receiptNumber, mpesa_transaction_date: transactionDate, paid_amount: amount, payment_failure_reason: null }
       : { ...(attempts >= 3 ? { status: "spam" } : {}), payment_status: "failed", payment_failure_reason: reason };
+  } else if (kind === "tour") {
+    nextStatus = paid ? "paid" : "failed";
+    updates = paid
+      ? {
+          status: "paid",
+          payment_status: "paid",
+          mpesa_receipt_number: receiptNumber,
+          mpesa_transaction_date: transactionDate,
+          paid_amount: amount,
+          payment_failure_reason: null,
+        }
+      : { payment_status: "failed", payment_failure_reason: reason };
   } else {
     nextStatus = paid ? "confirmed" : "failed";
     updates = paid

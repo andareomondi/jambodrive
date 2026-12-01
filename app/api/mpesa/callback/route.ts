@@ -25,7 +25,7 @@ interface DarajaCallbackBody {
   Body?: { stkCallback?: StkCallback };
 }
 
-type PaymentType = "booking" | "airport" | "wedding" | "facilitator";
+type PaymentType = "booking" | "airport" | "wedding" | "tour" | "facilitator";
 
 function findItem(items: CallbackItem[] | undefined, name: string) {
   return items?.find((item) => item.Name === name)?.Value ?? null;
@@ -248,6 +248,66 @@ async function updateWeddingPayment(
   if (error) throw error;
 }
 
+async function updateTourPayment(
+  id: string,
+  callback: StkCallback,
+  expectedAttempt?: number,
+) {
+  const { data: request, error: lookupError } = await supabaseAdmin
+    .from("tour_requests")
+    .select("id, status, payment_status, final_amount, payment_attempts, checkout_request_id")
+    .eq("id", id)
+    .maybeSingle();
+  if (lookupError) throw lookupError;
+  if (
+    !request ||
+    request.status !== "awaiting_payment" ||
+    request.payment_status !== "pending"
+  ) return;
+  if (expectedAttempt !== undefined && request.payment_attempts !== expectedAttempt) return;
+  if (
+    request.checkout_request_id &&
+    request.checkout_request_id !== callback.CheckoutRequestID
+  ) return;
+
+  const items = callback.CallbackMetadata?.Item;
+  const amount = Number(findItem(items, "Amount"));
+  const isPaid =
+    callback.ResultCode === 0 &&
+    Number.isFinite(amount) &&
+    amount === Math.ceil(Number(request.final_amount));
+  const failureReason =
+    callback.ResultCode === 0
+      ? "M-Pesa reported payment, but the amount could not be verified. Contact support before trying again."
+      : getFailureReason(callback.ResultCode, callback.ResultDesc);
+  const { error } = await supabaseAdmin
+    .from("tour_requests")
+    .update(
+      isPaid
+        ? {
+            status: "paid",
+            payment_status: "paid",
+            checkout_request_id: callback.CheckoutRequestID,
+            mpesa_receipt_number: String(findItem(items, "MpesaReceiptNumber") ?? ""),
+            mpesa_transaction_date: String(findItem(items, "TransactionDate") ?? ""),
+            mpesa_phone: String(findItem(items, "PhoneNumber") ?? ""),
+            paid_amount: amount,
+            payment_failure_reason: null,
+          }
+        : {
+            payment_status: "failed",
+            checkout_request_id: callback.CheckoutRequestID,
+            paid_amount: Number.isFinite(amount) && amount > 0 ? amount : null,
+            payment_failure_reason: failureReason,
+          },
+    )
+    .eq("id", id)
+    .eq("status", "awaiting_payment")
+    .eq("payment_status", "pending")
+    .eq("payment_attempts", request.payment_attempts);
+  if (error) throw error;
+}
+
 async function updateFacilitatorFee(
   id: string,
   callback: StkCallback,
@@ -316,6 +376,8 @@ async function processCallback(
       return updateAirportPickup(id, callback);
     case "wedding":
       return updateWeddingPayment(id, callback, attempt);
+    case "tour":
+      return updateTourPayment(id, callback, attempt);
     case "facilitator":
       return updateFacilitatorFee(id, callback);
   }
@@ -360,6 +422,21 @@ async function findLegacyPayment(callback: StkCallback) {
       weddingRequest.payment_attempts,
     );
   }
+
+  const { data: tourRequest, error: tourError } = await supabaseAdmin
+    .from("tour_requests")
+    .select("id, payment_attempts")
+    .eq("checkout_request_id", callback.CheckoutRequestID)
+    .maybeSingle();
+  if (tourError) throw tourError;
+  if (tourRequest) {
+    return processCallback(
+      "tour",
+      tourRequest.id,
+      callback,
+      tourRequest.payment_attempts,
+    );
+  }
 }
 
 export async function POST(request: NextRequest) {
@@ -394,7 +471,7 @@ export async function POST(request: NextRequest) {
   const id = request.nextUrl.searchParams.get("id");
   const attemptParam = request.nextUrl.searchParams.get("attempt");
   const attempt = attemptParam === null ? undefined : Number(attemptParam);
-  const validTypes: PaymentType[] = ["booking", "airport", "wedding", "facilitator"];
+  const validTypes: PaymentType[] = ["booking", "airport", "wedding", "tour", "facilitator"];
   if (
     attemptParam !== null &&
     (!Number.isSafeInteger(attempt) || (attempt ?? 0) < 1)

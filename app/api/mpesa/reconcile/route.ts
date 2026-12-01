@@ -32,6 +32,10 @@ export async function GET(request: NextRequest) {
       query: () => admin.from("wedding_event_requests").select("id").eq("payment_status", "pending").not("checkout_request_id", "is", null).limit(BATCH_SIZE),
     },
     {
+      kind: "tour",
+      query: () => admin.from("tour_requests").select("id").eq("payment_status", "pending").not("checkout_request_id", "is", null).limit(BATCH_SIZE),
+    },
+    {
       kind: "facilitator",
       query: () => admin.from("bookings").select("id").eq("additional_fee_status", "pending").not("facilitator_checkout_id", "is", null).limit(BATCH_SIZE),
     },

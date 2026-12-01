@@ -20,11 +20,11 @@ import { createClient } from "@/lib/supabase/client";
  *     settles the payment. Pending and unknown values keep it open.
  */
 
-export type MpesaPaymentType = "booking" | "airport" | "wedding" | "facilitator";
+export type MpesaPaymentType = "booking" | "airport" | "wedding" | "tour" | "facilitator";
 export type MpesaPhase = "idle" | "processing" | "waiting" | "success" | "failed";
 
 export interface MpesaWatch {
-  table: "bookings" | "airport_pickups" | "wedding_event_requests";
+  table: "bookings" | "airport_pickups" | "wedding_event_requests" | "tour_requests";
   id: string;
   /** Column that carries the payment outcome, e.g. "status" or "payment_status". */
   statusColumn: string;

@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/mpesa/admin";
 import { settlePayment, type PaymentKind } from "@/lib/mpesa/settle";
 import { DarajaUnavailableError } from "@/lib/mpesa/daraja";
 
-const KINDS: PaymentKind[] = ["booking", "airport", "wedding", "facilitator"];
+const KINDS: PaymentKind[] = ["booking", "airport", "wedding", "tour", "facilitator"];
 
 /**
  * Status check used by the payment dialog. Confirms the caller may see the
@@ -36,6 +36,8 @@ export async function POST(request: NextRequest) {
           ? await admin.from("airport_pickups").select("customer_id").eq("id", id).maybeSingle()
           : kind === "wedding"
             ? await admin.from("wedding_event_requests").select("customer_id").eq("id", id).maybeSingle()
+            : kind === "tour"
+              ? await admin.from("tour_requests").select("id").eq("id", id).maybeSingle()
             : await admin.from("bookings").select("id").eq("id", id).maybeSingle();
     if (ownerCheck.error) throw ownerCheck.error;
     if (!ownerCheck.data) {
@@ -51,7 +53,9 @@ export async function POST(request: NextRequest) {
     const { data: profile } = await admin.from("profiles").select("role").eq("id", user.id).maybeSingle();
     const role = profile?.role ?? "customer";
     const allowed =
-      kind === "facilitator"
+      kind === "tour"
+        ? role === "super_admin"
+        : kind === "facilitator"
         ? role === "facilitator" || role === "super_admin"
         : owner === user.id || role === "super_admin";
     if (!allowed) {

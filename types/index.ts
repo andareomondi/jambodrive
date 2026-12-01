@@ -186,6 +186,65 @@ export interface AirportPickup {
   profiles?: Pick<Profile, "full_name" | "email">;
 }
 
+export type TourCategory = "Safari" | "Day trip" | "Nature" | "Coast";
+
+export interface Tour {
+  id: string;
+  slug: string;
+  title: string;
+  location: string;
+  duration: string;
+  category: TourCategory;
+  description: string;
+  highlights: string[];
+  image_url: string;
+  image_alt: string;
+  color_palette: string[];
+  mood: string;
+  is_featured: boolean;
+  is_active: boolean;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export type TourRequestStatus =
+  | "new"
+  | "contacted"
+  | "awaiting_payment"
+  | "paid"
+  | "declined"
+  | "cancelled";
+
+export type TourPaymentStatus = "not_started" | "pending" | "failed" | "paid";
+
+export interface TourRequest {
+  id: string;
+  tour_id: string | null;
+  tour_title: string;
+  customer_id: string | null;
+  contact_name: string;
+  contact_email: string;
+  contact_phone: string;
+  travel_date: string;
+  group_size: number;
+  customer_notes: string | null;
+  itinerary_details: string | null;
+  admin_notes: string | null;
+  final_amount: number | null;
+  status: TourRequestStatus;
+  payment_status: TourPaymentStatus;
+  payment_attempts: number;
+  checkout_request_id: string | null;
+  mpesa_receipt_number: string | null;
+  mpesa_transaction_date: string | null;
+  mpesa_phone: string | null;
+  paid_amount: number | null;
+  payment_failure_reason: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 export type WeddingEventRequestStatus =
   | "new"
   | "contacted"
