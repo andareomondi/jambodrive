@@ -40,7 +40,7 @@ export default async function AirportPickupPage() {
   const rates = await getActiveAirportPickupRates();
 
   return (
-    <main className="min-h-screen bg-background px-4 py-10 sm:px-6 sm:py-16 lg:px-8">
+    <main className="min-h-screen bg-background">
       <AirportPickupClient rates={rates} />
     </main>
   );

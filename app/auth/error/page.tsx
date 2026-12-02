@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
+import { AuthShell } from "@/components/auth/auth-shell";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { AlertCircle } from "lucide-react";
@@ -17,8 +18,10 @@ async function ErrorContent({
 }) {
   const { error } = await searchParams;
   return (
-    <p className="text-sm text-muted-foreground">
-      {error ? decodeURIComponent(error) : "An unspecified error occurred."}
+    <p className="text-sm leading-relaxed text-muted-foreground">
+      {error
+        ? decodeURIComponent(error)
+        : "Unable to complete authentication."}
     </p>
   );
 }
@@ -29,36 +32,32 @@ export default function AuthErrorPage({
   searchParams: Promise<{ error?: string }>;
 }) {
   return (
-    <div className="flex min-h-svh w-full items-center justify-center p-6 md:p-10 bg-background">
-      <div className="w-full max-w-sm">
-        <Card className="p-8">
-          <div className="text-center space-y-4 mb-6">
-            <div className="flex justify-center">
-              <div className="w-14 h-14 rounded-full bg-destructive/10 flex items-center justify-center">
-                <AlertCircle className="w-7 h-7 text-destructive" />
-              </div>
-            </div>
-            <h1 className="text-2xl font-bold text-foreground">
-              Something went wrong
-            </h1>
-            <Suspense
-              fallback={
-                <p className="text-sm text-muted-foreground">Loading...</p>
-              }
-            >
-              <ErrorContent searchParams={searchParams} />
-            </Suspense>
+    <AuthShell>
+      <Card className="rounded-2xl border-border/80 bg-card/95 p-7 text-center shadow-2xl backdrop-blur-md sm:p-8">
+        <div className="mb-6 space-y-3">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10 text-destructive">
+            <AlertCircle className="h-6 w-6" />
           </div>
-          <div className="space-y-3">
-            <Button asChild className="w-full bg-accent hover:bg-accent/90 text-accent-foreground">
-              <Link href="/auth/login">Back to Sign In</Link>
-            </Button>
-            <Button asChild variant="outline" className="w-full">
-              <Link href="/">Go Home</Link>
-            </Button>
-          </div>
-        </Card>
-      </div>
-    </div>
+          <h1 className="font-display text-2xl font-semibold text-foreground">
+            Authentication error
+          </h1>
+          <Suspense
+            fallback={
+              <p className="text-sm text-muted-foreground">Loading…</p>
+            }
+          >
+            <ErrorContent searchParams={searchParams} />
+          </Suspense>
+        </div>
+        <div className="space-y-2.5">
+          <Button asChild className="h-11 w-full rounded-xl font-semibold">
+            <Link href="/auth/login">Back to sign in</Link>
+          </Button>
+          <Button asChild variant="outline" className="h-10 w-full rounded-xl">
+            <Link href="/">Go home</Link>
+          </Button>
+        </div>
+      </Card>
+    </AuthShell>
   );
 }

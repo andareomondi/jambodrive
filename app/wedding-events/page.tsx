@@ -20,14 +20,14 @@ export const metadata: Metadata = {
       "Request a tailored wedding transport quote based on your event date, budget, preferred cars and colour scheme.",
     url: "https://cosmara.co.ke/wedding-events",
     type: "website",
-    images: ["/hero/car1.webp"],
+    images: ["/car/7.jpeg"],
   },
   twitter: {
     card: "summary_large_image",
     title: "Wedding Transport & Car Hire in Nairobi | Cosmara",
     description:
       "Plan event transport and request a wedding car hire quote from Cosmara.",
-    images: ["/hero/car1.webp"],
+    images: ["/car/7.jpeg"],
   },
 };
 
@@ -35,7 +35,7 @@ export default async function WeddingEventsPage() {
   const cars = await getCars();
 
   return (
-    <main className="min-h-screen bg-background px-4 py-10 sm:px-6 lg:py-14">
+    <main className="min-h-screen bg-background">
       <WeddingEventClient cars={cars} />
     </main>
   );

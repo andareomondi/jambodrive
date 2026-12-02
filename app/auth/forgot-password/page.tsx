@@ -3,6 +3,7 @@
 import { useState, useRef } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
+import { AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -27,11 +28,11 @@ export default function ForgotPasswordPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email) {
-      setError("Please enter your email address");
+      setError("Enter your email address.");
       return;
     }
     if (!captchaToken) {
-      setError("Please complete the security check");
+      setError("Complete the security check.");
       return;
     }
 
@@ -58,103 +59,102 @@ export default function ForgotPasswordPage() {
       setSubmitted(true);
     } catch {
       resetCaptcha();
-      setError("Failed to send reset email. Please try again.");
+      setError("Could not send reset email. Please try again.");
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <div className="flex min-h-svh w-full items-center justify-center p-6 md:p-10 bg-background">
-      <div className="w-full max-w-sm">
-        <Card className="p-8">
-          <div className="text-center mb-8">
-            <div className="flex justify-center mb-4">
-              <Car className="w-10 h-10 text-accent" />
-            </div>
-            <h1 className="text-2xl font-bold text-foreground mb-1">
-              {submitted ? "Check Your Email" : "Reset Password"}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              {submitted
-                ? `We've sent a reset link to ${email}`
-                : "Enter your email and we'll send you a reset link"}
-            </p>
+    <AuthShell>
+      <Card className="rounded-2xl border-border/80 bg-card/95 p-7 shadow-2xl backdrop-blur-md sm:p-8">
+        <div className="mb-6 text-center">
+          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-accent/10 text-accent">
+            <Car className="h-5 w-5" />
           </div>
+          <h1 className="font-display text-2xl font-semibold text-foreground">
+            {submitted ? "Check your email" : "Reset password"}
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {submitted
+              ? `Reset instructions sent to ${email}`
+              : "Enter your account email to receive a password reset link"}
+          </p>
+        </div>
 
-          {submitted ? (
-            <div className="space-y-4">
-              <div className="bg-muted/40 border border-border rounded-xl p-4 flex items-start gap-3">
-                <Mail className="w-5 h-5 text-accent mt-0.5 shrink-0" />
-                <p className="text-sm text-muted-foreground">
-                  Click the link in the email to set a new password. The link
-                  expires in 1 hour.
-                </p>
-              </div>
-              <Button
-                onClick={() => {
-                  setSubmitted(false);
-                  setEmail("");
-                }}
-                variant="outline"
-                className="w-full"
-              >
-                Send to a different email
-              </Button>
+        {submitted ? (
+          <div className="space-y-4">
+            <div className="flex items-start gap-3 rounded-xl border border-border bg-muted/40 p-4">
+              <Mail className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+              <p className="text-xs leading-relaxed text-muted-foreground">
+                Follow the link in your email to set a new password. Links
+                expire after 1 hour.
+              </p>
             </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-1.5">
-                <Label htmlFor="email">Email Address</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="you@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  disabled={isLoading}
-                  required
-                />
-              </div>
-
-              <Turnstile
-                ref={turnstileRef}
-                siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
-                onSuccess={setCaptchaToken}
-                onExpire={() => setCaptchaToken(null)}
-                onError={() => setCaptchaToken(null)}
-                options={{ theme: "auto" }}
-              />
-
-              {error && <p className="text-sm text-destructive">{error}</p>}
-
-              <Button
-                type="submit"
-                className="w-full bg-accent hover:bg-accent/90 text-accent-foreground"
-                disabled={isLoading || !captchaToken}
-              >
-                {isLoading ? (
-                  <>
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Sending...
-                  </>
-                ) : (
-                  "Send Reset Link"
-                )}
-              </Button>
-            </form>
-          )}
-
-          <div className="mt-6 text-center">
-            <Link
-              href="/auth/login"
-              className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors"
+            <Button
+              type="button"
+              onClick={() => {
+                setSubmitted(false);
+                setEmail("");
+              }}
+              variant="outline"
+              className="w-full rounded-xl"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
-              Back to Sign In
-            </Link>
+              Use another email
+            </Button>
           </div>
-        </Card>
-      </div>
-    </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                disabled={isLoading}
+                required
+              />
+            </div>
+
+            <Turnstile
+              ref={turnstileRef}
+              siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
+              onSuccess={setCaptchaToken}
+              onExpire={() => setCaptchaToken(null)}
+              onError={() => setCaptchaToken(null)}
+              options={{ theme: "auto" }}
+            />
+
+            {error && (
+              <p role="alert" className="text-xs font-medium text-destructive">
+                {error}
+              </p>
+            )}
+
+            <Button
+              type="submit"
+              className="h-11 w-full rounded-xl font-semibold"
+              disabled={isLoading || !captchaToken}
+            >
+              {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {isLoading ? "Sending…" : "Send reset link"}
+            </Button>
+          </form>
+        )}
+
+        <div className="mt-6 text-center">
+          <Link
+            href="/auth/login"
+            className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to sign in
+          </Link>
+        </div>
+      </Card>
+    </AuthShell>
   );
 }

@@ -23,7 +23,6 @@ import { cn } from "@/lib/utils";
 import type { User } from "@supabase/supabase-js";
 import { surfaceUrl } from "@/lib/routing/surfaces";
 
-// Moved outside the component to prevent re-creation on every render
 const BOOKING_SERVICES = [
   {
     href: "https://cosmara.co.ke/cars?service=self-chauffeured",
@@ -46,7 +45,6 @@ const BOOKING_SERVICES = [
     icon: Plane,
     comingSoon: false,
   },
-
   {
     href: "https://cosmara.co.ke/wedding-events",
     title: "Wedding Events",
@@ -70,21 +68,24 @@ const BOOKING_SERVICES = [
   },
 ] as const;
 
+const TRANSPARENT_ROUTES = new Set([
+  "/",
+  "/tours",
+  "/wedding-events",
+  "/airport-pickup",
+]);
+
 export function Navbar() {
   const pathname = usePathname();
   const [user, setUser] = useState<User | null>(null);
   const [role, setRole] = useState<string | null>(null);
-  // Until the browser knows the session, render a placeholder so the signed-in
-  // and signed-out buttons never flash. The page itself is static and cacheable.
   const [authReady, setAuthReady] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [isBookModalOpen, setIsBookModalOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
-  // Optimized Supabase auth listener with caching profile fetch guard
   useEffect(() => {
     const supabase = createClient();
-
     let active = true;
 
     const applySession = async (currentUser: User | null) => {
@@ -121,7 +122,6 @@ export function Navbar() {
     };
   }, []);
 
-  // Close mobile menu on desktop resize
   useEffect(() => {
     const handleResize = () => {
       if (window.innerWidth >= 1024) setIsOpen(false);
@@ -130,11 +130,11 @@ export function Navbar() {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  // Scroll shadow with passive listener optimization
   useEffect(() => {
     const handleScroll = () => {
       setScrolled(window.scrollY > 4);
     };
+    handleScroll();
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
@@ -157,10 +157,12 @@ export function Navbar() {
 
   const isLoggedIn = useMemo(() => !!user, [user]);
   const isHomePage = pathname === "/";
-  const heroOverlay = isHomePage && !scrolled;
+  const isTransparentRoute = TRANSPARENT_ROUTES.has(pathname);
+  const transparentOverlay = isTransparentRoute && !scrolled;
+
   const desktopNavLinkClass = cn(
     "font-display rounded-full px-3.5 py-2 text-lg font-semibold tracking-wide text-foreground/85 transition-colors duration-200 hover:bg-white/8 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-    heroOverlay && "text-white/90 hover:bg-white/10 hover:text-white",
+    transparentOverlay && "text-white/90 hover:bg-white/10 hover:text-white",
   );
 
   const handleServiceClick = useCallback(
@@ -188,15 +190,19 @@ export function Navbar() {
           ? scrolled
             ? "fixed top-0 border-border/80 bg-background/85 shadow-lg shadow-black/10"
             : "absolute top-0 border-transparent bg-transparent shadow-none backdrop-blur-none"
-          : cn(
-              "sticky top-0",
-              scrolled
-                ? "border-border/80 bg-background/90 shadow-lg shadow-black/10"
-                : "border-border/70 bg-background/85 shadow-sm shadow-black/5",
-            ),
+          : isTransparentRoute
+            ? scrolled
+              ? "sticky top-0 border-border/80 bg-background/90 shadow-lg shadow-black/10"
+              : "sticky top-0 border-transparent bg-transparent shadow-none backdrop-blur-none"
+            : cn(
+                "sticky top-0",
+                scrolled
+                  ? "border-border/80 bg-background/90 shadow-lg shadow-black/10"
+                  : "border-border/70 bg-background/85 shadow-sm shadow-black/5",
+              ),
       )}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="flex h-[4.5rem] items-center justify-between gap-4">
           {/* Logo */}
           <Link
@@ -215,7 +221,7 @@ export function Navbar() {
             <span
               className={cn(
                 "font-display text-2xl font-semibold tracking-wide text-foreground sm:text-[1.75rem]",
-                heroOverlay && "text-white",
+                transparentOverlay && "text-white",
               )}
             >
               Cosmara
@@ -223,7 +229,7 @@ export function Navbar() {
           </Link>
 
           {/* Desktop nav */}
-          <div className="hidden lg:flex items-center gap-1">
+          <div className="hidden items-center gap-1 lg:flex">
             <Link
               href="https://cosmara.co.ke"
               prefetch={true}
@@ -231,49 +237,6 @@ export function Navbar() {
             >
               Home
             </Link>
-            {/* Fleet dropdown */}
-            {/* Commenting out this fleet section */}
-            {/*
-            <div
-              ref={fleetRef}
-              className="relative"
-              onMouseEnter={() => setIsFleetOpen(true)}
-              onMouseLeave={() => setIsFleetOpen(false)}
-            >
-              <button
-                className={cn(
-                  "font-display flex items-center gap-1.5 rounded-full px-3.5 py-2 text-lg font-semibold tracking-wide text-foreground/85 transition-colors duration-200 hover:bg-white/8 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-                  heroOverlay && "text-white/90 hover:bg-white/10 hover:text-white",
-                )}
-                onClick={() => setIsFleetOpen((v) => !v)}
-                aria-expanded={isFleetOpen}
-                aria-haspopup="true"
-              >
-                Fleet
-                <ChevronDown
-                  className={cn(
-                    "w-4 h-4 transition-transform duration-200",
-                    isFleetOpen && "rotate-180",
-                  )}
-                />
-              </button>
-
-              {isFleetOpen && (
-                <div className="absolute left-0 top-full w-56 overflow-hidden rounded-2xl border border-border/80 bg-background/95 p-1.5 shadow-2xl shadow-black/20 backdrop-blur-xl animate-in fade-in slide-in-from-top-1 duration-150">
-                  {CAR_TYPES.map((type) => (
-                    <Link
-                      key={type.id}
-                      href={`/cars/category/${type.id}`}
-                      className="font-display block rounded-xl px-3.5 py-2.5 text-lg font-medium text-foreground/85 transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                      onClick={closeAll}
-                    >
-                      {type.name}
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </div>
-            */}
             <Link
               href="https://cosmara.co.ke/cars"
               className={desktopNavLinkClass}
@@ -322,7 +285,7 @@ export function Navbar() {
           </div>
 
           {/* Desktop auth & CTA */}
-          <div className="hidden lg:flex items-center justify-end gap-2">
+          <div className="hidden items-center justify-end gap-2 lg:flex">
             {!authReady ? (
               <div aria-hidden className="h-9 w-40" />
             ) : isLoggedIn ? (
@@ -333,7 +296,7 @@ export function Navbar() {
                   asChild
                   className={cn(
                     "rounded-full px-4 font-semibold text-foreground/80 hover:bg-white/8 hover:text-foreground",
-                    heroOverlay &&
+                    transparentOverlay &&
                       "text-white/90 hover:bg-white/10 hover:text-white",
                   )}
                 >
@@ -347,7 +310,7 @@ export function Navbar() {
                   onClick={handleLogout}
                   className={cn(
                     "rounded-full px-4 font-semibold text-foreground/80 hover:bg-white/8 hover:text-foreground",
-                    heroOverlay &&
+                    transparentOverlay &&
                       "text-white/90 hover:bg-white/10 hover:text-white",
                   )}
                 >
@@ -361,7 +324,7 @@ export function Navbar() {
                 asChild
                 className={cn(
                   "rounded-full px-4 font-semibold text-foreground/80 hover:bg-white/8 hover:text-foreground",
-                  heroOverlay &&
+                  transparentOverlay &&
                     "text-white/90 hover:bg-white/10 hover:text-white",
                 )}
               >
@@ -383,7 +346,12 @@ export function Navbar() {
           {/* Mobile toggle */}
           <button
             onClick={() => setIsOpen((v) => !v)}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full border border-border/80 bg-background/55 text-foreground shadow-sm backdrop-blur-lg transition-all duration-200 hover:border-accent/50 hover:bg-accent/10 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent lg:hidden"
+            className={cn(
+              "inline-flex h-11 w-11 items-center justify-center rounded-full border shadow-sm transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent lg:hidden",
+              transparentOverlay
+                ? "border-white/25 bg-black/30 text-white backdrop-blur-md hover:border-white/40 hover:bg-black/45"
+                : "border-border/80 bg-background/55 text-foreground backdrop-blur-lg hover:border-accent/50 hover:bg-accent/10 hover:text-accent",
+            )}
             aria-label={isOpen ? "Close menu" : "Open menu"}
             aria-expanded={isOpen}
           >
@@ -394,7 +362,7 @@ export function Navbar() {
         {/* Mobile menu */}
         {isOpen && (
           <div className="border-t border-border/70 pb-5 pt-4 lg:hidden">
-            <div className="rounded-3xl border border-border/80 bg-background/85 p-3 shadow-2xl shadow-black/15 backdrop-blur-xl">
+            <div className="rounded-3xl border border-border/80 bg-background/95 p-3 shadow-2xl shadow-black/15 backdrop-blur-xl">
               <div className="flex flex-col gap-1">
                 <Link
                   href="/"
@@ -404,28 +372,6 @@ export function Navbar() {
                 >
                   Home
                 </Link>
-
-                {/* Fleet section */}
-                {/* Commenting out this part since not need actually */}
-                {/*
-                <div className="mt-1 border-t border-border/70 pt-3">
-                  <p className="px-4 pb-2 text-[10px] font-extrabold uppercase tracking-[0.2em] text-muted-foreground">
-                    Our Fleet
-                  </p>
-                  <div className="grid grid-cols-2 gap-1">
-                    {CAR_TYPES.map((type) => (
-                      <Link
-                        key={type.id}
-                        href={`/cars/category/${type.id}`}
-                        onClick={closeAll}
-                        className="font-display rounded-xl px-3.5 py-3 text-lg font-medium text-foreground/85 transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                      >
-                        {type.name}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-                */}
 
                 <div className="mt-2 flex flex-col gap-1 border-t border-border/70 pt-3">
                   <Link
@@ -553,28 +499,27 @@ export function Navbar() {
           <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
 
           <Dialog.Content
-            className="fixed left-1/2 top-1/2 z-50 w-full max-w-4xl -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-card p-6 md:p-8 shadow-xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%]"
+            className="fixed left-1/2 top-1/2 z-50 w-full max-w-4xl -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-border bg-card p-6 shadow-xl md:p-8 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%]"
             aria-describedby="booking-modal-description"
           >
-            <Dialog.Close className="absolute right-4 top-4 rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring">
+            <Dialog.Close className="absolute right-4 top-4 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring">
               <X className="h-5 w-5" />
               <span className="sr-only">Close</span>
             </Dialog.Close>
 
             <div className="mb-8 text-center md:text-left">
-              <Dialog.Title className="text-2xl md:text-3xl font-bold text-foreground">
+              <Dialog.Title className="text-2xl font-bold text-foreground md:text-3xl">
                 What are you looking for?
               </Dialog.Title>
               <Dialog.Description
                 id="booking-modal-description"
-                className="text-sm md:text-base text-muted-foreground mt-2"
+                className="mt-2 text-sm text-muted-foreground md:text-base"
               >
                 Select a service below to proceed with your booking.
               </Dialog.Description>
             </div>
 
-            {/* Mini Cards Grid */}
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4 md:gap-6">
+            <div className="grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-6">
               {BOOKING_SERVICES.map((item) => {
                 const IconComponent = item.icon;
                 return (
@@ -583,21 +528,20 @@ export function Navbar() {
                     href={item.href}
                     prefetch={item.comingSoon ? false : undefined}
                     onClick={(e) => handleServiceClick(e, item)}
-                    className="group flex flex-col items-center text-center p-5 rounded-xl border border-border bg-card hover:border-accent hover:bg-accent/5 transition-all relative overflow-hidden"
+                    className="group relative flex flex-col items-center overflow-hidden rounded-xl border border-border bg-card p-5 text-center transition-all hover:border-accent hover:bg-accent/5"
                   >
-                    <div className="h-14 w-14 rounded-full bg-accent/10 flex items-center justify-center mb-4 group-hover:scale-110 group-hover:bg-accent/20 transition-all">
+                    <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-accent/10 transition-all group-hover:scale-110 group-hover:bg-accent/20">
                       <IconComponent className="h-7 w-7 text-accent" />
                     </div>
-                    <h3 className="font-semibold text-foreground text-sm md:text-base">
+                    <h3 className="text-sm font-semibold text-foreground md:text-base">
                       {item.title}
                     </h3>
-                    <p className="text-xs text-muted-foreground mt-1.5 hidden md:block">
+                    <p className="mt-1.5 hidden text-xs text-muted-foreground md:block">
                       {item.desc}
                     </p>
 
-                    {/* Subtle coming soon indicator badge */}
                     {item.comingSoon && (
-                      <div className="absolute top-2 right-2 bg-muted/80 text-muted-foreground text-[10px] px-1.5 py-0.5 rounded-sm uppercase tracking-wider font-semibold">
+                      <div className="absolute right-2 top-2 rounded-sm bg-muted/80 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                         Soon
                       </div>
                     )}

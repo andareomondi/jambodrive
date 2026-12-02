@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
-  CheckCircle,
+  CheckCircle2,
   Loader2,
   Plane,
   Smartphone,
@@ -13,6 +13,7 @@ import {
 import { toast } from "sonner";
 import { createAirportPickupRequest } from "@/lib/actions/airport-pickups";
 import { MpesaPaymentDialog } from "@/components/booking/mpesa-payment-dialog";
+import { AppImage } from "@/components/ui/app-image";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -24,6 +25,12 @@ const SUPPORT_NUMBER = "254758500943";
 
 interface AirportPickupClientProps {
   rates: AirportPickupRate[];
+}
+
+function localDateTimeInputString(date: Date) {
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000)
+    .toISOString()
+    .slice(0, 16);
 }
 
 export function AirportPickupClient({ rates }: AirportPickupClientProps) {
@@ -40,11 +47,18 @@ export function AirportPickupClient({ rates }: AirportPickupClientProps) {
   const [contactPhone, setContactPhone] = useState("");
   const [customerNotes, setCustomerNotes] = useState("");
   const [pickup, setPickup] = useState<AirportPickup | null>(null);
+
+  const minArrivalDateTime = useMemo(
+    () => localDateTimeInputString(new Date()),
+    [],
+  );
+
   const payment = useMpesaPayment({
     onPaid: () => {
       toast.success("Payment confirmed. Airport pickup requested.");
     },
   });
+
   // The markup below reads these names. Phase "success" is shown as "paid".
   const paymentState = payment.phase === "success" ? "paid" : payment.phase;
   const paymentMessage =
@@ -74,7 +88,11 @@ export function AirportPickupClient({ rates }: AirportPickupClientProps) {
       contactPhone,
       customerNotes,
     }).catch((error: unknown) => {
-      toast.error(error instanceof Error ? error.message : "Could not submit the request.");
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Could not submit the request.",
+      );
       return null;
     });
     if (!request) return;
@@ -112,303 +130,361 @@ export function AirportPickupClient({ rates }: AirportPickupClientProps) {
     });
   };
 
-  if (rates.length === 0) {
-    return (
-      <Card className="mx-auto max-w-3xl p-8 text-center">
-        <Plane className="mx-auto mb-4 h-10 w-10 text-accent" />
-        <h1 className="font-display text-3xl font-semibold">Airport pickups</h1>
-        <p className="mx-auto mt-3 max-w-xl text-sm leading-6 text-muted-foreground">
-          Airport routes and fares are being prepared. Please check back soon.
-        </p>
-        <Button asChild className="mt-6">
-          <Link href="/cars">Browse our fleet</Link>
-        </Button>
-      </Card>
-    );
-  }
+  const isPaymentActive =
+    paymentState === "processing" || paymentState === "waiting";
 
   return (
-    <>
-    <MpesaPaymentDialog
-      canResend={payment.canResend}
-      onResend={payment.resend}
-      open={payment.phase !== "idle"}
-      state={payment.phase === "idle" ? "processing" : payment.phase}
-      phone={contactPhone}
-      amount={selectedRate?.fare_amount}
-      description="airport pickup"
-      message={paymentMessage}
-      receiptNumber={payment.outcome.receiptNumber}
-      canDismiss={payment.slow}
-      onClose={payment.reset}
-      onRetry={payment.reset}
-    />
-    <div className="mx-auto grid max-w-6xl gap-8 lg:grid-cols-[1fr_0.72fr]">
-      <div>
-        <p className="mb-3 inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-accent">
-          <Plane className="h-4 w-4" /> Airport transfer
-        </p>
-        <h1 className="font-display text-4xl font-medium tracking-tight sm:text-5xl">
-          Arrive. We’ll take it from here.
-        </h1>
-        <p className="mt-4 max-w-xl text-sm leading-7 text-muted-foreground">
-          Choose your airport and destination, share your arrival details, then
-          pay the configured fare securely with M-Pesa. Our team receives the
-          request as soon as payment is confirmed.
-        </p>
-        <p className="mt-3 text-xs text-muted-foreground">
-          You’ll need to be signed in to request a pickup.{" "}
-          <Link
-            href="/auth/login"
-            className="font-semibold text-accent underline-offset-4 hover:underline"
-          >
-            Sign in
-          </Link>
-        </p>
+    <div className="relative isolate min-h-screen overflow-hidden bg-neutral-950">
+      {/* Background Image + Scrim (everything above the footer) */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10"
+      >
+        <AppImage
+          src="/hero/car1.webp"
+          alt="Vehicle ready for an airport pickup transfer"
+          fill
+          priority
+          sizes="100vw"
+          className="object-cover object-center opacity-40"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/75 via-black/60 to-black/85" />
+      </div>
 
-        <Card className="mt-7 p-5 sm:p-7">
-          <form
-            onSubmit={handleSubmit}
-            className="space-y-5"
-            aria-busy={paymentState === "processing" || paymentState === "waiting"}
-          >
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="airport">Airport</Label>
-                <select
-                  id="airport"
-                  value={airportCode}
-                  onChange={(event) => handleAirportChange(event.target.value)}
-                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                  required
-                >
-                  {[...new Map(rates.map((rate) => [rate.airport_code, rate])).values()].map(
-                    (rate) => (
+      <MpesaPaymentDialog
+        canResend={payment.canResend}
+        onResend={payment.resend}
+        open={payment.phase !== "idle"}
+        state={payment.phase === "idle" ? "processing" : payment.phase}
+        phone={contactPhone}
+        amount={selectedRate?.fare_amount}
+        description="airport pickup"
+        message={paymentMessage}
+        receiptNumber={payment.outcome.receiptNumber}
+        canDismiss={payment.slow}
+        onClose={payment.reset}
+        onRetry={payment.reset}
+      />
+
+      {/* Page Header Over Background */}
+      <section className="mx-auto max-w-6xl px-4 pb-8 pt-12 text-white sm:px-6 sm:pt-16 lg:px-8">
+        <div className="max-w-2xl">
+          <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#E6C795]">
+            <Plane className="h-3.5 w-3.5" aria-hidden="true" />
+            Airport Transfers
+          </p>
+          <h1 className="mt-2 font-display text-3xl font-medium tracking-tight sm:text-5xl">
+            Scheduled airport pickups &amp; drop-offs.
+          </h1>
+          <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/80 sm:text-base">
+            Select your airport and destination, enter your flight and arrival
+            time, and pay via M-Pesa STK Push.
+          </p>
+          <p className="mt-3 text-xs text-white/75">
+            Account sign-in is required to submit a pickup request.{" "}
+            <Link
+              href="/auth/login"
+              className="font-semibold text-white underline underline-offset-4 hover:text-[#E6C795]"
+            >
+              Sign in
+            </Link>
+          </p>
+        </div>
+      </section>
+
+      {rates.length === 0 ? (
+        <div className="mx-auto max-w-2xl px-4 pb-20 sm:px-6 lg:px-8">
+          <Card className="rounded-2xl border-border/80 bg-card/95 p-8 text-center shadow-2xl backdrop-blur-md">
+            <Plane
+              className="mx-auto mb-3 h-8 w-8 text-muted-foreground"
+              aria-hidden="true"
+            />
+            <h2 className="font-display text-2xl font-semibold text-foreground">
+              Airport routes are being updated
+            </h2>
+            <p className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-muted-foreground">
+              Configured airport fares are currently unavailable. Check back
+              shortly or browse available fleet vehicles.
+            </p>
+            <Button asChild className="mt-6 rounded-xl">
+              <Link href="/cars">Browse fleet</Link>
+            </Button>
+          </Card>
+        </div>
+      ) : (
+        <div className="mx-auto grid max-w-6xl gap-8 px-4 pb-20 sm:px-6 lg:grid-cols-[1fr_0.72fr] lg:items-start lg:px-8">
+          <Card className="rounded-2xl border-border/80 bg-card/95 p-5 shadow-2xl backdrop-blur-md sm:p-7">
+            <form
+              onSubmit={handleSubmit}
+              className="space-y-5"
+              aria-busy={isPaymentActive}
+            >
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="airport">Airport</Label>
+                  <select
+                    id="airport"
+                    value={airportCode}
+                    onChange={(event) => handleAirportChange(event.target.value)}
+                    className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    required
+                  >
+                    {[
+                      ...new Map(
+                        rates.map((rate) => [rate.airport_code, rate]),
+                      ).values(),
+                    ].map((rate) => (
                       <option key={rate.airport_code} value={rate.airport_code}>
                         {rate.airport_name} ({rate.airport_code})
                       </option>
-                    ),
-                  )}
-                </select>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="destination">Destination</Label>
-                <select
-                  id="destination"
-                  value={rateId}
-                  onChange={(event) => setRateId(event.target.value)}
-                  className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                  required
-                >
-                  {airportRoutes.map((rate) => (
-                    <option key={rate.id} value={rate.id}>
-                      {rate.destination}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+                    ))}
+                  </select>
+                </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="arrivalAt">Arrival date and time</Label>
+                <div className="space-y-1.5">
+                  <Label htmlFor="destination">Destination</Label>
+                  <select
+                    id="destination"
+                    value={rateId}
+                    onChange={(event) => setRateId(event.target.value)}
+                    className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    required
+                  >
+                    {airportRoutes.map((rate) => (
+                      <option key={rate.id} value={rate.id}>
+                        {rate.destination}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="arrivalAt">Arrival date &amp; time</Label>
+                  <Input
+                    id="arrivalAt"
+                    type="datetime-local"
+                    min={minArrivalDateTime}
+                    value={arrivalAt}
+                    onChange={(event) => setArrivalAt(event.target.value)}
+                    required
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="flightNumber">Flight number</Label>
+                  <Input
+                    id="flightNumber"
+                    value={flightNumber}
+                    onChange={(event) => setFlightNumber(event.target.value)}
+                    placeholder="e.g. KQ 100"
+                    maxLength={20}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="passengers">Passengers</Label>
+                  <Input
+                    id="passengers"
+                    type="number"
+                    min={1}
+                    max={30}
+                    value={passengerCount}
+                    onChange={(event) => setPassengerCount(event.target.value)}
+                    required
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label htmlFor="luggage">Luggage pieces</Label>
+                  <Input
+                    id="luggage"
+                    type="number"
+                    min={0}
+                    max={50}
+                    value={luggageCount}
+                    onChange={(event) => setLuggageCount(event.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="contactPhone">M-Pesa / contact phone</Label>
                 <Input
-                  id="arrivalAt"
-                  type="datetime-local"
-                  min={new Date(Date.now() - new Date().getTimezoneOffset() * 60_000)
-                    .toISOString()
-                    .slice(0, 16)}
-                  value={arrivalAt}
-                  onChange={(event) => setArrivalAt(event.target.value)}
+                  id="contactPhone"
+                  type="tel"
+                  value={contactPhone}
+                  onChange={(event) => setContactPhone(event.target.value)}
+                  placeholder="07XX XXX XXX"
+                  autoComplete="tel"
                   required
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="flightNumber">Flight number</Label>
-                <Input
-                  id="flightNumber"
-                  value={flightNumber}
-                  onChange={(event) => setFlightNumber(event.target.value)}
-                  placeholder="e.g. KQ 100"
-                  maxLength={20}
-                  required
+
+              <div className="space-y-1.5">
+                <Label htmlFor="customerNotes">
+                  Pickup notes{" "}
+                  <span className="font-normal text-muted-foreground">
+                    (optional)
+                  </span>
+                </Label>
+                <textarea
+                  id="customerNotes"
+                  value={customerNotes}
+                  onChange={(event) => setCustomerNotes(event.target.value)}
+                  maxLength={1000}
+                  rows={3}
+                  className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  placeholder="Terminal meeting point, child seat, or extra instructions"
                 />
               </div>
-            </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="passengers">Passengers</Label>
-                <Input
-                  id="passengers"
-                  type="number"
-                  min={1}
-                  max={30}
-                  value={passengerCount}
-                  onChange={(event) => setPassengerCount(event.target.value)}
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="luggage">Luggage pieces</Label>
-                <Input
-                  id="luggage"
-                  type="number"
-                  min={0}
-                  max={50}
-                  value={luggageCount}
-                  onChange={(event) => setLuggageCount(event.target.value)}
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="contactPhone">M-Pesa / contact phone</Label>
-              <Input
-                id="contactPhone"
-                type="tel"
-                value={contactPhone}
-                onChange={(event) => setContactPhone(event.target.value)}
-                placeholder="07XX XXX XXX"
-                autoComplete="tel"
-                required
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="customerNotes">Additional details (optional)</Label>
-              <textarea
-                id="customerNotes"
-                value={customerNotes}
-                onChange={(event) => setCustomerNotes(event.target.value)}
-                maxLength={1000}
-                rows={3}
-                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                placeholder="Meeting point, child seats, or other requests"
-              />
-            </div>
-
-            <Button
-              type="submit"
-              className="w-full rounded-xl"
-              disabled={
-                !selectedRate ||
-                paymentState === "processing" ||
-                paymentState === "waiting" ||
-                paymentState === "paid"
-              }
-              aria-busy={paymentState === "processing" || paymentState === "waiting"}
-            >
-              {paymentState === "processing" || paymentState === "waiting" ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <Smartphone className="mr-2 h-4 w-4" aria-hidden="true" />
-              )}
-              {paymentState === "processing"
-                ? "Preparing secure payment…"
-                : paymentState === "waiting"
-                  ? "Waiting for M-Pesa"
-                  : paymentState === "paid"
-                    ? "Pickup requested"
-                  : "Request pickup & pay"}
-            </Button>
-            {paymentState === "failed" && (
               <Button
-                type="button"
-                variant="outline"
-                className="w-full"
-                onClick={() => {
-                  payment.reset();
-                  setPickup(null);
-                }}
+                type="submit"
+                className="h-11 w-full rounded-xl font-semibold"
+                disabled={
+                  !selectedRate || isPaymentActive || paymentState === "paid"
+                }
+                aria-busy={isPaymentActive}
               >
-                Try again with a new request
+                {isPaymentActive ? (
+                  <Loader2
+                    className="mr-2 h-4 w-4 animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Smartphone
+                    className="mr-2 h-4 w-4"
+                    aria-hidden="true"
+                  />
+                )}
+                {paymentState === "processing"
+                  ? "Preparing M-Pesa prompt…"
+                  : paymentState === "waiting"
+                    ? "Waiting for M-Pesa confirmation…"
+                    : paymentState === "paid"
+                      ? "Pickup confirmed"
+                      : "Request pickup & pay"}
               </Button>
-            )}
-          </form>
-        </Card>
-      </div>
 
-      <aside className="lg:pt-12">
-        <Card className="sticky top-24 overflow-hidden border-accent/20 p-6 shadow-lg">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-muted-foreground">
-            Your transfer
-          </p>
-          <h2 className="mt-2 font-display text-2xl font-semibold">
-            {selectedRate?.airport_name ?? "Select an airport"}
-          </h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            {selectedRate?.destination ?? "Select a destination"}
-          </p>
-          <div className="my-5 border-t border-border" />
-          <div className="flex items-end justify-between gap-4">
-            <span className="text-sm text-muted-foreground">Fare</span>
-            <span className="text-2xl font-bold text-accent">
-              {selectedRate
-                ? `KSh ${selectedRate.fare_amount.toLocaleString()}`
-                : "—"}
-            </span>
-          </div>
-          <p className="mt-4 text-xs leading-5 text-muted-foreground">
-            The fare is set by the airport route and confirmed by our server
-            before the M-Pesa prompt is sent. Review the route and fare above
-            before authorizing payment.
-          </p>
-          {paymentState !== "idle" && paymentMessage && (
-            <div
-              className={`mt-5 flex items-start gap-2 rounded-xl border p-3 text-sm ${
-                paymentState === "paid"
-                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700"
-                  : paymentState === "failed"
-                    ? "border-destructive/30 bg-destructive/10 text-destructive"
-                    : "border-accent/30 bg-accent/10 text-foreground"
-              }`}
-              role={paymentState === "failed" ? "alert" : "status"}
-              aria-live={paymentState === "failed" ? "assertive" : "polite"}
-            >
-              {paymentState === "paid" ? (
-                <CheckCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              ) : paymentState === "failed" ? (
-                <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              ) : (
-                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              {paymentState === "failed" && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="w-full rounded-xl"
+                  onClick={() => {
+                    payment.reset();
+                    setPickup(null);
+                  }}
+                >
+                  Start a new request
+                </Button>
               )}
-              <span>{paymentMessage}</span>
-            </div>
-          )}
-          {paymentState === "paid" && payment.outcome.receiptNumber && (
-            <p className="mt-3 text-xs text-muted-foreground">
-              M-Pesa receipt: <strong>{payment.outcome.receiptNumber}</strong>
-            </p>
-          )}
-          {paymentState === "paid" && (
-            <div className="mt-3 space-y-2">
-              <p className="text-xs text-muted-foreground">
-                Request reference: {pickup?.id.slice(0, 8).toUpperCase()} ·
-                Status: requested
+            </form>
+          </Card>
+
+          <aside className="lg:sticky lg:top-24">
+            <Card className="rounded-2xl border-border/80 bg-card/95 p-6 shadow-xl backdrop-blur-md">
+              <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Transfer Summary
               </p>
-              <Button asChild variant="outline" className="w-full rounded-xl">
-                <Link href="/dashboard">Track this pickup</Link>
-              </Button>
-            </div>
-          )}
-          {paymentState === "failed" && (
-            <p className="mt-3 text-xs text-muted-foreground">
-              If money was deducted, check your M-Pesa messages before retrying.
-              Need help?{" "}
-              <a
-                href={`tel:+${SUPPORT_NUMBER}`}
-                className="font-semibold text-accent underline-offset-4 hover:underline"
-              >
-                Call support
-              </a>
-              .
-            </p>
-          )}
-        </Card>
-      </aside>
+              <h2 className="mt-1.5 font-display text-2xl font-semibold text-foreground">
+                {selectedRate?.airport_name ?? "Select an airport"}
+              </h2>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {selectedRate?.destination ?? "Select a destination"}
+              </p>
+
+              <div className="my-5 border-t border-border/70" />
+
+              <div className="flex items-baseline justify-between gap-4">
+                <span className="text-sm text-muted-foreground">Route fare</span>
+                <span className="text-2xl font-bold text-foreground">
+                  {selectedRate
+                    ? `KSh ${selectedRate.fare_amount.toLocaleString("en-KE")}`
+                    : "—"}
+                </span>
+              </div>
+
+              <p className="mt-3 text-xs leading-relaxed text-muted-foreground">
+                Fixed route fare verified before initiating the M-Pesa STK Push
+                request to your phone.
+              </p>
+
+              {paymentState !== "idle" && paymentMessage && (
+                <div
+                  className={`mt-5 flex items-start gap-2.5 rounded-xl border p-3 text-sm ${
+                    paymentState === "paid"
+                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                      : paymentState === "failed"
+                        ? "border-destructive/30 bg-destructive/10 text-destructive"
+                        : "border-border bg-muted/50 text-foreground"
+                  }`}
+                  role={paymentState === "failed" ? "alert" : "status"}
+                  aria-live={
+                    paymentState === "failed" ? "assertive" : "polite"
+                  }
+                >
+                  {paymentState === "paid" ? (
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+                  ) : paymentState === "failed" ? (
+                    <XCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  ) : (
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  )}
+                  <span>{paymentMessage}</span>
+                </div>
+              )}
+
+              {paymentState === "paid" && payment.outcome.receiptNumber && (
+                <p className="mt-3 text-xs text-muted-foreground">
+                  M-Pesa receipt:{" "}
+                  <strong className="font-mono text-foreground">
+                    {payment.outcome.receiptNumber}
+                  </strong>
+                </p>
+              )}
+
+              {paymentState === "paid" && (
+                <div className="mt-3 space-y-2.5">
+                  <p className="text-xs text-muted-foreground">
+                    Reference:{" "}
+                    <span className="font-mono font-semibold text-foreground">
+                      {pickup?.id.slice(0, 8).toUpperCase()}
+                    </span>{" "}
+                    · Status: requested
+                  </p>
+                  <Button
+                    asChild
+                    variant="outline"
+                    className="w-full rounded-xl"
+                  >
+                    <Link href="/dashboard">Track this pickup</Link>
+                  </Button>
+                </div>
+              )}
+
+              {paymentState === "failed" && (
+                <p className="mt-3 text-xs text-muted-foreground">
+                  Check your M-Pesa messages before retrying if funds were
+                  deducted. Need assistance?{" "}
+                  <a
+                    href={`tel:+${SUPPORT_NUMBER}`}
+                    className="font-medium text-foreground underline underline-offset-4"
+                  >
+                    Call support
+                  </a>
+                </p>
+              )}
+            </Card>
+          </aside>
+        </div>
+      )}
     </div>
-    </>
   );
 }
