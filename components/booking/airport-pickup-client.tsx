@@ -69,7 +69,9 @@ export function AirportPickupClient({ rates }: AirportPickupClientProps) {
 
   const handleAirportChange = (nextAirport: string) => {
     setAirportCode(nextAirport);
-    setRateId(rates.find((rate) => rate.airport_code === nextAirport)?.id ?? "");
+    setRateId(
+      rates.find((rate) => rate.airport_code === nextAirport)?.id ?? "",
+    );
   };
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -167,7 +169,7 @@ export function AirportPickupClient({ rates }: AirportPickupClientProps) {
       />
 
       {/* Page Header Over Background */}
-      <section className="mx-auto max-w-6xl px-4 pb-8 pt-12 text-white sm:px-6 sm:pt-16 lg:px-8">
+      <section className="mx-auto max-w-6xl px-4 pb-8 pt-20 text-white sm:px-6 sm:pt-28 lg:px-8">
         <div className="max-w-2xl">
           <p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-[#E6C795]">
             <Plane className="h-3.5 w-3.5" aria-hidden="true" />
@@ -225,7 +227,9 @@ export function AirportPickupClient({ rates }: AirportPickupClientProps) {
                   <select
                     id="airport"
                     value={airportCode}
-                    onChange={(event) => handleAirportChange(event.target.value)}
+                    onChange={(event) =>
+                      handleAirportChange(event.target.value)
+                    }
                     className="h-10 w-full rounded-md border border-input bg-background px-3 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     required
                   >
@@ -358,10 +362,7 @@ export function AirportPickupClient({ rates }: AirportPickupClientProps) {
                     aria-hidden="true"
                   />
                 ) : (
-                  <Smartphone
-                    className="mr-2 h-4 w-4"
-                    aria-hidden="true"
-                  />
+                  <Smartphone className="mr-2 h-4 w-4" aria-hidden="true" />
                 )}
                 {paymentState === "processing"
                   ? "Preparing M-Pesa prompt…"
@@ -403,7 +404,9 @@ export function AirportPickupClient({ rates }: AirportPickupClientProps) {
               <div className="my-5 border-t border-border/70" />
 
               <div className="flex items-baseline justify-between gap-4">
-                <span className="text-sm text-muted-foreground">Route fare</span>
+                <span className="text-sm text-muted-foreground">
+                  Route fare
+                </span>
                 <span className="text-2xl font-bold text-foreground">
                   {selectedRate
                     ? `KSh ${selectedRate.fare_amount.toLocaleString("en-KE")}`
@@ -426,9 +429,7 @@ export function AirportPickupClient({ rates }: AirportPickupClientProps) {
                         : "border-border bg-muted/50 text-foreground"
                   }`}
                   role={paymentState === "failed" ? "alert" : "status"}
-                  aria-live={
-                    paymentState === "failed" ? "assertive" : "polite"
-                  }
+                  aria-live={paymentState === "failed" ? "assertive" : "polite"}
                 >
                   {paymentState === "paid" ? (
                     <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />

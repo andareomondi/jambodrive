@@ -194,7 +194,9 @@ export function ToursClient({ tours }: { tours: Tour[] }) {
       });
       setRequestResult(result);
       if (result.emailSent) {
-        toast.success("Tour request received. Check your email for confirmation.");
+        toast.success(
+          "Tour request received. Check your email for confirmation.",
+        );
       } else {
         toast.error(
           "Your request was saved, but the confirmation email failed. Please reach out to our team.",
@@ -230,7 +232,7 @@ export function ToursClient({ tours }: { tours: Tour[] }) {
       </div>
 
       {/* Header Content Over Background */}
-      <section className="mx-auto max-w-7xl px-4 pb-10 pt-14 text-white sm:px-6 sm:pt-20 lg:px-8">
+      <section className="mx-auto max-w-7xl px-4 pb-10 pt-24 text-white sm:px-6 sm:pt-28 lg:px-8">
         <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#E6C795]">
@@ -284,7 +286,8 @@ export function ToursClient({ tours }: { tours: Tour[] }) {
                 Curated Journeys
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Select an itinerary to request availability and a tailored quote.
+                Select an itinerary to request availability and a tailored
+                quote.
               </p>
             </div>
 

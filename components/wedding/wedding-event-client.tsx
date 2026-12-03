@@ -276,8 +276,8 @@ export function WeddingEventClient({ cars }: WeddingEventClientProps) {
               Enquiry received
             </h1>
             <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
-              Our events and fleet team will check availability for your date and
-              send a tailored quote. Submitting this form does not reserve
+              Our events and fleet team will check availability for your date
+              and send a tailored quote. Submitting this form does not reserve
               vehicles or confirm a booking.
             </p>
 
@@ -296,7 +296,7 @@ export function WeddingEventClient({ cars }: WeddingEventClientProps) {
       ) : (
         <>
           {/* Heading Over Background */}
-          <section className="mx-auto max-w-6xl px-4 pb-8 pt-12 text-white sm:px-6 sm:pt-16 lg:px-8">
+          <section className="mx-auto max-w-6xl px-4 pb-8 pt-20 text-white sm:px-6 sm:pt-28 lg:px-8">
             <Link
               href="/"
               className="mb-5 inline-flex items-center gap-1.5 text-xs font-medium text-white/75 transition-colors hover:text-white"
@@ -384,8 +384,8 @@ export function WeddingEventClient({ cars }: WeddingEventClientProps) {
                         Event date, budget &amp; vehicle count
                       </h2>
                       <p className="mt-1 text-sm text-muted-foreground">
-                        Give us a starting baseline so we can filter suitable cars
-                        and packages.
+                        Give us a starting baseline so we can filter suitable
+                        cars and packages.
                       </p>
                     </div>
 
@@ -506,7 +506,8 @@ export function WeddingEventClient({ cars }: WeddingEventClientProps) {
                       </legend>
                       <div className="flex flex-wrap gap-2">
                         {CAR_TYPES.map((type) => {
-                          const selected = form.preferredCarTypes.includes(type);
+                          const selected =
+                            form.preferredCarTypes.includes(type);
                           return (
                             <button
                               key={type}
@@ -615,7 +616,9 @@ export function WeddingEventClient({ cars }: WeddingEventClientProps) {
                           <button
                             key={suggestion}
                             type="button"
-                            onClick={() => updateForm("colorScheme", suggestion)}
+                            onClick={() =>
+                              updateForm("colorScheme", suggestion)
+                            }
                             className="rounded-md border border-border/80 bg-muted/40 px-2.5 py-1 text-xs text-muted-foreground transition-colors hover:border-border hover:text-foreground"
                           >
                             {suggestion}
@@ -734,7 +737,9 @@ export function WeddingEventClient({ cars }: WeddingEventClientProps) {
                       </h3>
                       <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
                         <div>
-                          <dt className="text-xs text-muted-foreground">Date</dt>
+                          <dt className="text-xs text-muted-foreground">
+                            Date
+                          </dt>
                           <dd className="font-medium text-foreground">
                             {formattedDateLong ?? "—"}
                           </dd>

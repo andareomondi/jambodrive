@@ -53,7 +53,7 @@ const BOOKING_SERVICES = [
     comingSoon: false,
   },
   {
-    href: "/tours",
+    href: "https://cosmara.co.ke/tours",
     title: "Tours",
     desc: "Explore amazing destinations",
     icon: MapIcon,
@@ -73,6 +73,12 @@ const TRANSPARENT_ROUTES = new Set([
   "/tours",
   "/wedding-events",
   "/airport-pickup",
+  "/auth/login",
+  "/auth/error",
+  "/auth/sign-up",
+  "/auth/sign-up-success",
+  "/auth/forgot-password",
+  "/auth/update-password",
 ]);
 
 export function Navbar() {
@@ -186,20 +192,16 @@ export function Navbar() {
     <nav
       className={cn(
         "left-0 right-0 z-50 border-b backdrop-blur-xl transition-all duration-300",
-        isHomePage
+        isTransparentRoute
           ? scrolled
-            ? "fixed top-0 border-border/80 bg-background/85 shadow-lg shadow-black/10"
+            ? "fixed top-0 border-border/80 bg-background/90 shadow-lg shadow-black/10"
             : "absolute top-0 border-transparent bg-transparent shadow-none backdrop-blur-none"
-          : isTransparentRoute
-            ? scrolled
-              ? "sticky top-0 border-border/80 bg-background/90 shadow-lg shadow-black/10"
-              : "sticky top-0 border-transparent bg-transparent shadow-none backdrop-blur-none"
-            : cn(
-                "sticky top-0",
-                scrolled
-                  ? "border-border/80 bg-background/90 shadow-lg shadow-black/10"
-                  : "border-border/70 bg-background/85 shadow-sm shadow-black/5",
-              ),
+          : cn(
+              "sticky top-0",
+              scrolled
+                ? "border-border/80 bg-background/90 shadow-lg shadow-black/10"
+                : "border-border/70 bg-background/85 shadow-sm shadow-black/5",
+            ),
       )}
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
