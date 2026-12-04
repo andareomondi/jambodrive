@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from "react";
 import { AppImage } from "@/components/ui/app-image";
+import { AnimatedNumber } from "@/components/motion/animated-number";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -400,6 +401,7 @@ export function CarDetailsClient({ car, rentalSearch }: CarDetailsClientProps) {
                 src={activeImage}
                 alt={car.name}
                 fill
+                style={{ viewTransitionName: `car-image-${car.id}` }}
                 className={`object-cover transition-transform duration-700 group-hover:scale-[1.025] ${activeLoaded ? "opacity-100" : "opacity-0"}`}
                 priority={selectedImage === 0}
                 loading={selectedImage === 0 ? "eager" : "lazy"}
@@ -753,7 +755,7 @@ export function CarDetailsClient({ car, rentalSearch }: CarDetailsClientProps) {
                         Total Estimated Price
                       </span>
                       <span className="text-2xl font-bold text-accent">
-                        Ksh {totalPrice.toLocaleString()}
+                        <AnimatedNumber value={totalPrice} prefix="Ksh " />
                       </span>
                     </div>
                   </div>

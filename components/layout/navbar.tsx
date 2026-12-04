@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { AppImage } from "@/components/ui/app-image";
 import { usePathname } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
 import { useState, useEffect, useMemo, useCallback } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Button } from "@/components/ui/button";
@@ -162,7 +163,6 @@ export function Navbar() {
   }, []);
 
   const isLoggedIn = useMemo(() => !!user, [user]);
-  const isHomePage = pathname === "/";
   const isTransparentRoute = TRANSPARENT_ROUTES.has(pathname);
   const transparentOverlay = isTransparentRoute && !scrolled;
 
@@ -362,8 +362,17 @@ export function Navbar() {
         </div>
 
         {/* Mobile menu */}
+        <AnimatePresence initial={false}>
         {isOpen && (
-          <div className="border-t border-border/70 pb-5 pt-4 lg:hidden">
+          <motion.div
+            key="mobile-menu"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+            className="overflow-hidden lg:hidden"
+          >
+          <div className="border-t border-border/70 pb-5 pt-4">
             <div className="rounded-3xl border border-border/80 bg-background/95 p-3 shadow-2xl shadow-black/15 backdrop-blur-xl">
               <div className="flex flex-col gap-1">
                 <Link
@@ -492,7 +501,9 @@ export function Navbar() {
               </div>
             </div>
           </div>
+          </motion.div>
         )}
+        </AnimatePresence>
       </div>
 
       {/* Book Now Modal */}

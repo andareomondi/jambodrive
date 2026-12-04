@@ -3,7 +3,7 @@
 import { AppImage } from "@/components/ui/app-image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useEffect } from "react";
+import { useRef, useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Users, Fuel, Zap, ArrowRight, UserCheck } from "lucide-react";
 import type { Car, RentalSearch } from "@/types";
@@ -37,6 +37,7 @@ export function CarCard({
 }: CarCardProps) {
   const router = useRouter();
   const prefetchTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const [tilt, setTilt] = useState({ x: 0, y: 0 });
   const search = new URLSearchParams();
   if (rentalSearch?.pickupDate) search.set("from", rentalSearch.pickupDate);
   if (rentalSearch?.returnDate) search.set("to", rentalSearch.returnDate);
@@ -72,15 +73,35 @@ export function CarCard({
 
   const isAboveFold = index < 3;
 
+  const handlePointerMove = (event: React.PointerEvent<HTMLAnchorElement>) => {
+    if (event.pointerType === "touch") return;
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = (event.clientX - rect.left) / rect.width - 0.5;
+    const y = (event.clientY - rect.top) / rect.height - 0.5;
+    setTilt({ x: y * -3.5, y: x * 3.5 });
+  };
+
+  const resetTilt = () => setTilt({ x: 0, y: 0 });
+
   return (
     <Link
       href={targetHref}
       className="group block h-full select-none active:scale-[0.99] transition-transform duration-150"
       prefetch={false}
       onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
+      onMouseLeave={() => {
+        handleMouseLeave();
+        resetTilt();
+      }}
+      onPointerMove={handlePointerMove}
     >
-      <Card className="relative overflow-hidden h-full flex flex-col justify-between bg-card border-border/80 hover:border-accent/50 shadow-sm hover:shadow-xl transition-all duration-300 rounded-2xl">
+      <Card
+        className="relative h-full flex flex-col justify-between overflow-hidden rounded-2xl border-border/80 bg-card shadow-sm transition-[border-color,box-shadow,transform] duration-300 ease-out hover:border-accent/50 hover:shadow-xl"
+        style={{
+          transform: `perspective(900px) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg)`,
+          transformStyle: "preserve-3d",
+        }}
+      >
         {/* Top Image Section */}
         <div>
           <div className="relative h-56 w-full bg-secondary/30 overflow-hidden">
@@ -88,10 +109,11 @@ export function CarCard({
               <AppImage
                 src={car.image}
                 alt={`${car.name} ${car.model}`}
+                style={{ viewTransitionName: `car-image-${car.id}` }}
                 fill
                 priority={isAboveFold}
                 loading={isAboveFold ? "eager" : "lazy"}
-                className="object-cover transition-transform duration-700 ease-out group-hover:scale-105"
+                className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
                 sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
               />
             ) : (

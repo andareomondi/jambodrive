@@ -4,7 +4,7 @@ import { useState, useMemo } from "react";
 import { CarCard } from "@/components/cars/car-card";
 import { CarFilters, FilterState } from "@/components/cars/car-filters";
 import { EmptyState } from "@/components/common/empty-state";
-import { RevealGroup, RevealItem } from "@/components/motion/reveal";
+import { AnimatePresence, motion } from "framer-motion";
 import { Car as CarIcon } from "lucide-react";
 import type { Car } from "@/types";
 
@@ -140,23 +140,32 @@ export function FilterableCarGrid({
                   </span>
                 )}
               </div>
-              <RevealGroup className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {filteredCars.map((car, index) => (
-                  <RevealItem key={car.id}>
-                    <CarCard
-                      car={car}
-                      days={days}
-                      index={index}
-                      rentalSearch={{
-                        pickupDate: fromParam,
-                        returnDate: toParam,
-                        pickupLocation: pickupLocationParam,
-                        returnLocation: dropoffLocationParam,
-                      }}
-                    />
-                  </RevealItem>
-                ))}
-              </RevealGroup>
+              <motion.div layout className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <AnimatePresence mode="popLayout" initial={false}>
+                  {filteredCars.map((car, index) => (
+                    <motion.div
+                      key={car.id}
+                      layout
+                      initial={{ opacity: 0, y: 14 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.96 }}
+                      transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+                    >
+                      <CarCard
+                        car={car}
+                        days={days}
+                        index={index}
+                        rentalSearch={{
+                          pickupDate: fromParam,
+                          returnDate: toParam,
+                          pickupLocation: pickupLocationParam,
+                          returnLocation: dropoffLocationParam,
+                        }}
+                      />
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
+              </motion.div>
             </>
           ) : (
             <EmptyState

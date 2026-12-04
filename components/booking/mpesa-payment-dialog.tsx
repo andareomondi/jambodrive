@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { toast } from "sonner";
 import {
@@ -57,6 +58,29 @@ export function MpesaPaymentDialog({
 }) {
   const isPending = state === "processing" || state === "waiting";
   const closable = !isPending || canDismiss;
+  const [elapsed, setElapsed] = useState(0);
+
+  useEffect(() => {
+    if (state !== "waiting") {
+      setElapsed(0);
+      return;
+    }
+
+    const startedAt = Date.now();
+    const timer = window.setInterval(() => {
+      setElapsed(Math.min(120, Math.floor((Date.now() - startedAt) / 1000)));
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [state]);
+
+  const remaining = Math.max(0, 120 - elapsed);
+  const progress = Math.min(100, (elapsed / 120) * 100);
+  const waitingLabel = elapsed < 30
+    ? "Sent to your phone"
+    : elapsed < 75
+      ? "Still waiting"
+      : "This can take a little longer";
 
   const copyReceipt = async () => {
     if (!receiptNumber) return;
@@ -117,10 +141,20 @@ export function MpesaPaymentDialog({
             <div className="relative flex flex-col items-center gap-5 overflow-hidden py-4">
               <div className="absolute left-0 top-0 h-1 w-full animate-pulse bg-primary" />
               <div className="relative">
-                <div className="absolute inset-0 animate-ping rounded-full bg-primary/20" />
-                <div className="relative flex h-20 w-20 items-center justify-center rounded-full border border-border bg-card shadow-inner">
-                  <Smartphone className="h-9 w-9 text-primary" />
-                  <Wifi className="absolute -right-1 -top-1 h-4 w-4 animate-pulse text-primary" />
+                <div
+                  className="relative flex h-24 w-24 items-center justify-center rounded-full bg-card shadow-inner"
+                  style={{
+                    background: `conic-gradient(hsl(var(--primary)) ${progress}%, hsl(var(--muted)) ${progress}% 100%)`,
+                  }}
+                >
+                  <div className="flex h-[86px] w-[86px] items-center justify-center rounded-full bg-card">
+                    <div className="text-center">
+                      <Smartphone className="mx-auto h-7 w-7 text-primary" />
+                      <span className="mt-1 block text-xs font-bold tabular-nums text-foreground">
+                        {Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, "0")}
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -153,10 +187,13 @@ export function MpesaPaymentDialog({
               </div>
 
               <div className="flex w-full items-center justify-center gap-3 rounded-xl bg-muted px-4 py-3">
-                <Loader2 className="h-4 w-4 shrink-0 animate-spin text-muted-foreground" />
-                <span className="text-sm text-muted-foreground">
-                  {message || "Waiting for your confirmation..."}
-                </span>
+                <Wifi className="h-4 w-4 shrink-0 text-primary" />
+                <div className="text-left">
+                  <p className="text-sm font-semibold text-foreground">{waitingLabel}</p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {message || "Keep this screen open while we confirm your PIN."}
+                  </p>
+                </div>
               </div>
 
               <p className="text-xs text-muted-foreground">

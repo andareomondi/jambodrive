@@ -150,7 +150,7 @@ export default function HomePage() {
     <div className="min-h-screen bg-background selection:bg-accent/30">
       <HeroCarousel />
 
-      <RevealSection className="py-20 md:py-24">
+      <section className="py-20 md:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid items-end gap-8 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16">
             <div className="mx-auto max-w-3xl text-center lg:mx-0 lg:text-left">
@@ -165,17 +165,12 @@ export default function HomePage() {
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {FEATURES.map(({ icon: Icon, title, desc }, index) => (
+              {FEATURES.map(({ icon: Icon, title, desc }) => (
                 <div
                   key={title}
-                  className={`group relative overflow-hidden rounded-[26px] border border-border/70 bg-card/75 p-6 shadow-[0_20px_55px_rgba(0,0,0,0.14)] backdrop-blur-sm transition-all duration-300 hover:-translate-y-1 hover:border-accent/40 hover:bg-card ${
-                    index % 2 === 1 ? "sm:translate-y-6" : ""
-                  }`}
+                  className={`group relative overflow-hidden rounded-[26px] border border-border/70 bg-card/75 p-6 shadow-[0_20px_55px_rgba(0,0,0,0.14)] backdrop-blur-sm transition-all duration-300 hover:-translate-y-1 hover:border-accent/40 hover:bg-card `}
                 >
-                  <span className="pointer-events-none absolute -right-2 -top-8 font-display text-8xl leading-none text-foreground/[0.035] transition-colors group-hover:text-accent/10">
-                    0{index + 1}
-                  </span>
-                  <div className="relative mb-7 flex h-11 w-11 items-center justify-center rounded-2xl bg-accent/10 ring-1 ring-inset ring-accent/20 transition-all duration-300 group-hover:bg-accent">
+                          <div className="relative mb-7 flex h-11 w-11 items-center justify-center rounded-2xl bg-accent/10 ring-1 ring-inset ring-accent/20 transition-all duration-300 group-hover:bg-accent">
                     <Icon className="h-5 w-5 text-accent transition-colors group-hover:text-accent-foreground" />
                   </div>
                   <h3 className="relative mb-2 font-display text-2xl leading-none text-foreground">
@@ -189,7 +184,7 @@ export default function HomePage() {
             </div>
           </div>
         </div>
-      </RevealSection>
+      </section>
 
       <RevealSection className="border-y border-border/80 bg-secondary/30 py-20 md:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -230,7 +225,7 @@ export default function HomePage() {
         </div>
       </RevealSection>
 
-      <RevealSection className="py-16 md:py-20">
+      <section className="py-16 md:py-20">
         <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:px-8">
           <div className="relative min-h-[280px] overflow-hidden rounded-[28px] border border-border shadow-xl shadow-black/10 sm:min-h-[360px]">
             <AppImage
@@ -266,7 +261,7 @@ export default function HomePage() {
             </Button>
           </div>
         </div>
-      </RevealSection>
+      </section>
 
       <LocationTestimonial />
     </div>

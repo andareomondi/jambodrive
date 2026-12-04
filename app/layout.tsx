@@ -9,6 +9,7 @@ import { Footer } from "@/components/layout/footer";
 import "./globals.css";
 import { FloatingSupport } from "@/components/home/floating-support";
 import AuthProvider from "@/components/auth/auth-provider";
+import { RouteProgress } from "@/components/layout/route-progress";
 
 // export const dynamic = "force-dynamic";
 
@@ -190,6 +191,7 @@ export default function RootLayout({
 
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
           <AuthProvider>
+            <RouteProgress />
             <Navbar />
             {children}
             <FloatingSupport />
