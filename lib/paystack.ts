@@ -117,7 +117,9 @@ interface RecordConfig {
 }
 
 export const PAYSTACK_RECORD_CONFIG: Record<PaymentKind, RecordConfig> = {
-  booking: { table: "bookings", ownerColumn: "profile_id", statusColumn: "status", paidValue: "confirmed", failedValue: "failed", amountColumn: "paid_amount", select: "id, profile_id, status, total_price, paid_amount, mpesa_receipt_number, checkout_request_id, payment_failure_reason, email" },
+
+  booking: { table: "bookings", ownerColumn: "profile_id", statusColumn: "status", paidValue: "confirmed", failedValue: "failed", amountColumn: "paid_amount", select: "id, profile_id, status, total_price, paid_amount, mpesa_receipt_number, checkout_request_id, payment_failure_reason" },
+
   airport: { table: "airport_pickups", ownerColumn: "customer_id", statusColumn: "payment_status", paidValue: "paid", failedValue: "failed", amountColumn: "paid_amount", select: "id, customer_id, status, payment_status, fare_amount, paid_amount, mpesa_receipt_number, checkout_request_id, payment_failure_reason" },
   wedding: { table: "wedding_event_requests", ownerColumn: "customer_id", statusColumn: "payment_status", paidValue: "paid", failedValue: "failed", amountColumn: "paid_amount", select: "id, customer_id, status, payment_status, quote_amount, paid_amount, mpesa_receipt_number, checkout_request_id, payment_failure_reason" },
   tour: { table: "tour_requests", ownerColumn: null, statusColumn: "payment_status", paidValue: "paid", failedValue: "failed", amountColumn: "paid_amount", select: "id, customer_id, status, payment_status, paid_amount, mpesa_receipt_number, checkout_request_id, payment_failure_reason, amount, final_amount" },
