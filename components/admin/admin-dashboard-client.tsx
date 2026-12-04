@@ -57,7 +57,7 @@ import type {
   Tour,
   TourRequest,
 } from "@/types";
-import { surfaceUrl } from "@/lib/routing/surfaces";
+import { surfacePath } from "@/lib/routing/surfaces";
 
 // ── Props Interface ───────────────────────────────────────────────────────────
 
@@ -798,7 +798,7 @@ export function AdminDashboardClient({
                               variant="outline"
                               className="rounded-lg"
                             >
-                              <Link href={surfaceUrl("facilitator")}>
+                              <Link href={surfacePath("facilitator")}>
                                 <ClipboardCheck className="mr-1 h-4 w-4" />
                                 Return
                               </Link>

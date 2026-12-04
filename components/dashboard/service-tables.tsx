@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Banknote, ChevronDown, Download, Loader2, Phone, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { surfaceUrl } from "@/lib/routing/surfaces";
+import { surfacePath } from "@/lib/routing/surfaces";
 import type { AirportPickup, Booking, WeddingEventRequest } from "@/types";
 import type { CustomerTourRequest } from "@/lib/services/tours";
 import {
@@ -121,7 +121,7 @@ export function RecordActionButton({
   if (action === "request-again") {
     return (
       <Button asChild size="sm" variant="outline" className="rounded-xl">
-        <Link href={surfaceUrl("airport")} onClick={stopRowToggle}>
+        <Link href={surfacePath("airport")} onClick={stopRowToggle}>
           Request another pickup
         </Link>
       </Button>

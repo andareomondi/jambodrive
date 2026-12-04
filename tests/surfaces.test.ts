@@ -1,46 +1,31 @@
 import { describe, expect, it } from "vitest";
-import {
-  internalSurfaceForPath,
-  surfaceFromHost,
-  surfaceUrl,
-} from "@/lib/routing/surfaces";
+import { SURFACE_PREFIX, surfacePath, surfaceUrl } from "@/lib/routing/surfaces";
 
-describe("surfaceFromHost (development root: localhost:3000)", () => {
-  it("maps subdomains to their surface", () => {
-    expect(surfaceFromHost("admin.localhost:3000")).toBe("admin");
-    expect(surfaceFromHost("gallery.localhost:3000")).toBe("gallery");
-    expect(surfaceFromHost("facilitator.localhost:3000")).toBe("facilitator");
-    expect(surfaceFromHost("tours.localhost:3000")).toBe("tours");
-    expect(surfaceFromHost("airport.localhost:3000")).toBe("airport");
-    expect(surfaceFromHost("weddings.localhost:3000")).toBe("weddings");
+describe("surfacePath", () => {
+  it("serves each service from its own path on the main domain", () => {
+    expect(surfacePath("tours")).toBe("/tours");
+    expect(surfacePath("airport")).toBe("/airport-pickup");
+    expect(surfacePath("weddings")).toBe("/wedding-events");
+    expect(surfacePath("gallery")).toBe("/gallery");
+    expect(surfacePath("admin")).toBe("/dashboard/admin");
+    expect(surfacePath("facilitator")).toBe("/dashboard/facilitator");
   });
 
-  it("treats the root and unknown hosts as main", () => {
-    expect(surfaceFromHost("localhost:3000")).toBe("main");
-    expect(surfaceFromHost("evil.localhost:3000")).toBe("main");
-    expect(surfaceFromHost(null)).toBe("main");
-  });
-});
-
-describe("internalSurfaceForPath", () => {
-  it("finds the surface behind an internal prefix", () => {
-    expect(internalSurfaceForPath("/dashboard/admin")).toBe("admin");
-    expect(internalSurfaceForPath("/dashboard/admin/bookings")).toBe("admin");
-    expect(internalSurfaceForPath("/gallery")).toBe("gallery");
-    expect(internalSurfaceForPath("/tours")).toBe("tours");
-    expect(internalSurfaceForPath("/airport-pickup")).toBe("airport");
-    expect(internalSurfaceForPath("/wedding-events")).toBe("weddings");
+  it("keeps sub-paths under the service path", () => {
+    expect(surfacePath("admin", "/bookings")).toBe("/dashboard/admin/bookings");
+    expect(surfacePath("main", "/cars")).toBe("/cars");
   });
 
-  it("does not match lookalike prefixes", () => {
-    expect(internalSurfaceForPath("/dashboard/administrator")).toBeNull();
-    expect(internalSurfaceForPath("/cars")).toBeNull();
+  it("returns the root for the main site", () => {
+    expect(surfacePath("main")).toBe("/");
+    expect(SURFACE_PREFIX.admin).toBe("/dashboard/admin");
   });
 });
 
 describe("surfaceUrl", () => {
-  it("builds absolute URLs for each surface", () => {
-    expect(surfaceUrl("admin")).toBe("http://admin.localhost:3000");
+  it("builds absolute URLs on the root domain", () => {
+    expect(surfaceUrl("admin")).toBe("http://localhost:3000/dashboard/admin");
     expect(surfaceUrl("main", "/cars")).toBe("http://localhost:3000/cars");
+    expect(surfaceUrl("main")).toBe("http://localhost:3000/");
   });
 });

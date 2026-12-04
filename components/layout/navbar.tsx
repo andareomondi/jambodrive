@@ -22,7 +22,7 @@ import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import type { User } from "@supabase/supabase-js";
-import { surfaceUrl } from "@/lib/routing/surfaces";
+import { surfacePath } from "@/lib/routing/surfaces";
 
 const BOOKING_SERVICES = [
   {
@@ -40,21 +40,21 @@ const BOOKING_SERVICES = [
     comingSoon: false,
   },
   {
-    href: surfaceUrl("airport"),
+    href: surfacePath("airport"),
     title: "Airport Pickups",
     desc: "Seamless airport transfers",
     icon: Plane,
     comingSoon: false,
   },
   {
-    href: surfaceUrl("weddings"),
+    href: surfacePath("weddings"),
     title: "Wedding Events",
     desc: "Make your special day perfect",
     icon: PartyPopper,
     comingSoon: false,
   },
   {
-    href: surfaceUrl("tours"),
+    href: surfacePath("tours"),
     title: "Tours",
     desc: "Explore amazing destinations",
     icon: MapIcon,
@@ -250,7 +250,7 @@ export function Navbar() {
             </Link>
             {role === "super_admin" && (
               <Link
-                href={surfaceUrl("admin")}
+                href={surfacePath("admin")}
                 prefetch={false}
                 className={desktopNavLinkClass}
               >
@@ -259,19 +259,19 @@ export function Navbar() {
             )}
             {role === "facilitator" && (
               <Link
-                href={surfaceUrl("facilitator")}
+                href={surfacePath("facilitator")}
                 prefetch={false}
                 className={desktopNavLinkClass}
               >
                 Facilitator
               </Link>
             )}
-            <Link href={surfaceUrl("gallery")} className={`relative ${desktopNavLinkClass}`}>
+            <Link href={surfacePath("gallery")} className={`relative ${desktopNavLinkClass}`}>
               Gallery
               {pathname.startsWith("/gallery") && <motion.span layoutId="nav-active" className="absolute inset-x-3 -bottom-1 h-0.5 rounded-full bg-accent" />}
             </Link>
             <Link
-              href={surfaceUrl("airport")}
+              href={surfacePath("airport")}
               prefetch={true}
               className={`relative ${desktopNavLinkClass}`}
             >
@@ -279,14 +279,14 @@ export function Navbar() {
               {pathname.startsWith("/airport-pickup") && <motion.span layoutId="nav-active" className="absolute inset-x-3 -bottom-1 h-0.5 rounded-full bg-accent" />}
             </Link>
             <Link
-              href={surfaceUrl("weddings")}
+              href={surfacePath("weddings")}
               prefetch={true}
               className={`relative ${desktopNavLinkClass}`}
             >
               Wedding Events
               {pathname.startsWith("/wedding-events") && <motion.span layoutId="nav-active" className="absolute inset-x-3 -bottom-1 h-0.5 rounded-full bg-accent" />}
             </Link>
-            <Link href={surfaceUrl("tours")} className={`relative ${desktopNavLinkClass}`}>
+            <Link href={surfacePath("tours")} className={`relative ${desktopNavLinkClass}`}>
               Tours
               {pathname.startsWith("/tours") && <motion.span layoutId="nav-active" className="absolute inset-x-3 -bottom-1 h-0.5 rounded-full bg-accent" />}
             </Link>
@@ -401,7 +401,7 @@ export function Navbar() {
 
                   {role === "super_admin" && (
                     <Link
-                      href={surfaceUrl("admin")}
+                      href={surfacePath("admin")}
                       prefetch={false}
                       onClick={closeAll}
                       className="font-display rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
@@ -412,7 +412,7 @@ export function Navbar() {
 
                   {role === "facilitator" && (
                     <Link
-                      href={surfaceUrl("facilitator")}
+                      href={surfacePath("facilitator")}
                       prefetch={false}
                       onClick={closeAll}
                       className="font-display rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
@@ -421,14 +421,14 @@ export function Navbar() {
                     </Link>
                   )}
                   <Link
-                    href={surfaceUrl("gallery")}
+                    href={surfacePath("gallery")}
                     onClick={closeAll}
                     className="font-display rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >
                     Gallery
                   </Link>
                   <Link
-                    href={surfaceUrl("airport")}
+                    href={surfacePath("airport")}
                     onClick={closeAll}
                     prefetch={true}
                     className="font-display rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
@@ -436,7 +436,7 @@ export function Navbar() {
                     Airport Pickups
                   </Link>
                   <Link
-                    href={surfaceUrl("weddings")}
+                    href={surfacePath("weddings")}
                     onClick={closeAll}
                     prefetch={true}
                     className="font-display rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
@@ -444,7 +444,7 @@ export function Navbar() {
                     Wedding Events
                   </Link>
                   <Link
-                    href={surfaceUrl("tours")}
+                    href={surfacePath("tours")}
                     onClick={closeAll}
                     className="font-display rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Mail, Phone, MapPin } from "lucide-react";
 import { AppImage } from "@/components/ui/app-image";
 import { ThemeSwitcher } from "@/components/theme-switcher";
-import { surfaceUrl } from "@/lib/routing/surfaces";
+import { surfacePath } from "@/lib/routing/surfaces";
 
 export function Footer() {
   const currentYear = 2026;
@@ -53,7 +53,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  href={surfaceUrl("gallery")}
+                  href={surfacePath("gallery")}
                   className="text-muted-foreground hover:text-accent transition-colors"
                   title="View our catalogue"
                 >
@@ -99,7 +99,7 @@ export function Footer() {
 
               <li>
                 <Link
-                  href={surfaceUrl("airport")}
+                  href={surfacePath("airport")}
                   prefetch={true}
                   className="text-muted-foreground hover:text-accent transition-colors cursor-not-allowed"
                   title="Airport Transfers"
@@ -110,7 +110,7 @@ export function Footer() {
 
               <li>
                 <Link
-                  href={surfaceUrl("weddings")}
+                  href={surfacePath("weddings")}
                   prefetch={true}
                   className="text-muted-foreground hover:text-accent transition-colors cursor-not-allowed"
                   title="Planning Your Wedding? We Got You Covered!s"
@@ -120,7 +120,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  href={surfaceUrl("tours")}
+                  href={surfacePath("tours")}
                   className="text-muted-foreground hover:text-accent transition-colors"
                   title="Explore tours and excursions"
                 >

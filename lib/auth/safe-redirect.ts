@@ -41,8 +41,8 @@ export function safeLocalRedirect(
 
 /**
  * Like safeLocalRedirect, but also accepts an absolute URL on the site's own
- * domain or one of its subdomains (for example, returning a staff member from
- * the main site's login to admin.cosmara.co.ke). Anything else falls back.
+ * domain (for example, returning a staff member from
+ * the login page to a service path). Anything else falls back.
  */
 export function safeRedirectTarget(
   value: string | null | undefined,

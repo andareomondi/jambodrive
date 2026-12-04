@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { RevealSection } from "@/components/motion/reveal";
-import { surfaceUrl } from "@/lib/routing/surfaces";
+import { surfacePath } from "@/lib/routing/surfaces";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ArrowRight } from "lucide-react";
@@ -198,7 +198,7 @@ export default function HomePage() {
               asChild
               className="mt-7 rounded-full bg-accent px-6 font-bold text-accent-foreground hover:bg-accent/90"
             >
-              <Link href={surfaceUrl("tours")}>
+              <Link href={surfacePath("tours")}>
                 Explore tours
                 <ArrowRight className="h-4 w-4" />
               </Link>
