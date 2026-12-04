@@ -40,10 +40,17 @@ export interface CustomerTourRequest {
   updated_at: string;
 }
 
-/** The signed-in customer's own tour requests, newest first. Uses the database function, which filters by the caller. */
+/** Columns the customer may see. admin_notes is deliberately not listed. */
+const CUSTOMER_TOUR_COLUMNS =
+  "id, tour_id, tour_title, contact_name, travel_date, group_size, customer_notes, itinerary_details, final_amount, status, payment_status, payment_attempts, paid_amount, payment_failure_reason, mpesa_phone, mpesa_receipt_number, created_at, updated_at";
+
+/** The signed-in customer's own tour requests, newest first. Row-level security limits the rows to the caller. */
 export async function getUserTourRequests(): Promise<CustomerTourRequest[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("get_my_tour_requests");
+  const { data, error } = await supabase
+    .from("tour_requests")
+    .select(CUSTOMER_TOUR_COLUMNS)
+    .order("created_at", { ascending: false });
   if (error) throw new Error(`getUserTourRequests: ${error.message}`);
-  return (data ?? []) as CustomerTourRequest[];
+  return (data ?? []) as unknown as CustomerTourRequest[];
 }

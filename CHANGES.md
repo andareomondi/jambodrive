@@ -50,7 +50,7 @@ Tutorial scaffolding, `hero.tsx` and its logos, `deploy-button`, `env-var-warnin
 - Note: `reserve_tour_payment` exists in `20261201000000_tours.sql` and is now unused, so it can be dropped. `reserve_wedding_event_payment` is not in the repository at all.
 
 ### Customer dashboard
-- Tour requests are now shown. Customers could not read them before. `20261205000000_customer_tour_requests.sql` adds `get_my_tour_requests()`, which returns only the caller's rows and leaves out `admin_notes`.
+- Tour requests are now shown. Customers could not read them before. `20261205000000_customer_tour_requests.sql` adds a select policy so customers can read their own rows. The dashboard query names its columns and leaves out `admin_notes`. Note that the policy allows a customer to read `admin_notes` on their own rows through the API, so the notes are hidden in the UI only. Move them to a separate admin-only table if that ever matters.
 - The dashboard is organised by service: car hire, airport transfers, wedding transport and tours. Each has a table with expandable rows, a status badge, and the one action the record allows (pay, retry, waiting, agreement or contact support).
 - Pay and retry work for car hire, airport transfers and wedding quotes from the dashboard. Each goes through a confirm-the-number step, then the same payment engine as the booking flow.
 - Tabs are keyboard-navigable and deep-linkable with `?service=`. Tabs needing attention show a dot.
