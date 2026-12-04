@@ -226,13 +226,15 @@ export function BookingModal({
           amountColumn: "paid_amount",
         },
         initiate: async () => {
-          const stkResponse = await fetch("/api/mpesa/stkpush", {
+          const stkResponse = await fetch("/api/payments", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               phone: data.mpesa_phone,
               amount: data.total_price,
-              bookingId,
+              action: "initiate",
+              kind: "booking",
+              id: bookingId,
             }),
           });
           const stkData = await stkResponse.json();

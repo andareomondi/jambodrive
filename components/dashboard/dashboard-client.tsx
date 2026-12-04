@@ -1,5 +1,6 @@
 "use client";
 
+import { surfaceUrl } from "@/lib/routing/surfaces";
 import Link from "next/link";
 import { AppImage } from "@/components/ui/app-image";
 import { useState, useMemo, useEffect } from "react";
@@ -507,10 +508,10 @@ export function DashboardClient({
       },
       initiate: async () => {
         try {
-          const response = await fetch("/api/mpesa/stkpush", {
+          const response = await fetch("/api/payments", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ phone, weddingEventRequestId: request.id }),
+            body: JSON.stringify({ action: "initiate", kind: "wedding", id: request.id, phone }),
           });
           const result = await response.json();
           if (result.success || result.paymentMayBePending) {
@@ -809,7 +810,7 @@ export function DashboardClient({
                           variant="outline"
                           className="min-h-10 w-full rounded-lg sm:w-auto"
                         >
-                          <Link href="/airport-pickup">
+                          <Link href={surfaceUrl("airport")}>
                             Request another pickup
                           </Link>
                         </Button>
@@ -840,7 +841,7 @@ export function DashboardClient({
                 Your transfer requests and live status updates will appear here.
               </p>
               <Button asChild className="mt-4 rounded-xl">
-                <Link href="/airport-pickup">Book an airport pickup</Link>
+                <Link href={surfaceUrl("airport")}>Book an airport pickup</Link>
               </Button>
             </Card>
           )}
@@ -1063,7 +1064,7 @@ export function DashboardClient({
                   Send a new wedding transport enquiry with updated details.
                 </p>
                 <Button asChild className="mt-4 rounded-xl">
-                  <Link href="/wedding-events">Start another enquiry</Link>
+                  <Link href={surfaceUrl("weddings")}>Start another enquiry</Link>
                 </Button>
               </Card>
             </div>
@@ -1078,7 +1079,7 @@ export function DashboardClient({
                 your enquiry updates here.
               </p>
               <Button asChild className="mt-4 rounded-xl">
-                <Link href="/wedding-events">Plan wedding transport</Link>
+                <Link href={surfaceUrl("weddings")}>Plan wedding transport</Link>
               </Button>
             </Card>
           )}

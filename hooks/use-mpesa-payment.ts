@@ -275,10 +275,10 @@ export function useMpesaPayment(handlers: {
 
           let nextFailures = failures;
           try {
-            const response = await fetch("/api/mpesa/payment-status", {
+            const response = await fetch("/api/payments", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ type: options.pollType, id: watch.id }),
+              body: JSON.stringify({ action: "status", kind: options.pollType, id: watch.id }),
               cache: "no-store",
             });
             const body = (await response.json()) as MpesaPaymentStatusBody;
@@ -347,11 +347,11 @@ export function useMpesaPayment(handlers: {
       ...previous,
       initiate: async () => {
         try {
-          const response = await fetch("/api/mpesa/resend", {
+          const response = await fetch("/api/payments", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
-              type: previous.pollType,
+              action: "resend", kind: previous.pollType,
               id: previous.watch.id,
               phone: previous.phone,
             }),

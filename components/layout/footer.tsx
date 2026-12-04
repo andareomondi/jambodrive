@@ -99,7 +99,7 @@ export function Footer() {
 
               <li>
                 <Link
-                  href="https://cosmara.co.ke/airport-pickup"
+                  href={surfaceUrl("airport")}
                   prefetch={true}
                   className="text-muted-foreground hover:text-accent transition-colors cursor-not-allowed"
                   title="Airport Transfers"
@@ -110,7 +110,7 @@ export function Footer() {
 
               <li>
                 <Link
-                  href="https://cosmara.co.ke/wedding-events"
+                  href={surfaceUrl("weddings")}
                   prefetch={true}
                   className="text-muted-foreground hover:text-accent transition-colors cursor-not-allowed"
                   title="Planning Your Wedding? We Got You Covered!s"
@@ -120,7 +120,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  href="/tours"
+                  href={surfaceUrl("tours")}
                   className="text-muted-foreground hover:text-accent transition-colors"
                   title="Explore tours and excursions"
                 >

@@ -267,13 +267,13 @@ export function CarDetailsClient({ car, rentalSearch }: CarDetailsClientProps) {
 
         channelRef.current = channel;
 
-        const stkResponse = await fetch("/api/mpesa/stkpush", {
+        const stkResponse = await fetch("/api/payments", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             phone: formData.phone,
             amount: total,
-            bookingId: newBooking.id,
+            action: "initiate", kind: "booking", id: newBooking.id,
           }),
         });
 

@@ -60,6 +60,10 @@ export async function updateSession(request: NextRequest) {
   const search = request.nextUrl.search;
   const cleanPath = request.nextUrl.pathname;
 
+  // Static files and images pass straight through on every host. Without this, a
+  // file such as /tours/cover.jpg would be redirected to the tours subdomain.
+  if (/\.[a-z0-9]+$/i.test(cleanPath)) return NextResponse.next({ request });
+
   // Old main-domain paths move to their subdomain in production.
   if (surface === "main" && !IS_LOCAL_ROOT) {
     const moved = internalSurfaceForPath(cleanPath);
@@ -125,9 +129,17 @@ export async function updateSession(request: NextRequest) {
 
   const {
     data: { user },
+    error: userError,
   } = await supabase.auth.getUser();
 
   if (!user) {
+    // A failed check that is not "no session" (Supabase briefly unreachable, for example)
+    // must not sign someone out of an ordinary page. Pages still check their own access,
+    // and role-restricted areas always keep the strict check below.
+    const transientFailure = Boolean(userError) && userError?.name !== "AuthSessionMissingError";
+    const roleRestricted = ROLE_ROUTES.some(({ prefix }) => internalPath.startsWith(prefix));
+    if (transientFailure && !roleRestricted) return supabaseResponse;
+
     const returnValue = surface === "main" ? `${cleanPath}${search}` : request.nextUrl.href;
     const loginUrl =
       surface === "main"

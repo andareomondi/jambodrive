@@ -284,12 +284,12 @@ export function WeddingEventsSection({
       },
       initiate: async () => {
         try {
-          const response = await fetch("/api/mpesa/stkpush", {
+          const response = await fetch("/api/payments", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               phone: paymentPhone,
-              weddingEventRequestId: requestId,
+              action: "initiate", kind: "wedding", id: requestId,
             }),
           });
           const result = await response.json();

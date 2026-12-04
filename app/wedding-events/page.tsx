@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { surfaceUrl } from "@/lib/routing/surfaces";
 import { getCars } from "@/lib/services/cars";
 import { WeddingEventClient } from "@/components/wedding/wedding-event-client";
 
@@ -13,12 +14,12 @@ export const metadata: Metadata = {
     "wedding event transport Kenya",
     "wedding vehicle hire Nairobi",
   ],
-  alternates: { canonical: "/wedding-events" },
+  alternates: { canonical: surfaceUrl("weddings") },
   openGraph: {
     title: "Wedding Transport & Car Hire in Nairobi | Cosmara",
     description:
       "Request a tailored wedding transport quote based on your event date, budget, preferred cars and colour scheme.",
-    url: "https://cosmara.co.ke/wedding-events",
+    url: surfaceUrl("weddings"),
     type: "website",
     images: ["/car/7.jpeg"],
   },

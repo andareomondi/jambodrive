@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import { CarCard } from "@/components/cars/car-card";
 import { CarFilters, FilterState } from "@/components/cars/car-filters";
 import { EmptyState } from "@/components/common/empty-state";
+import { RevealGroup, RevealItem } from "@/components/motion/reveal";
 import { Car as CarIcon } from "lucide-react";
 import type { Car } from "@/types";
 
@@ -139,22 +140,23 @@ export function FilterableCarGrid({
                   </span>
                 )}
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <RevealGroup className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {filteredCars.map((car, index) => (
-                  <CarCard
-                    key={car.id}
-                    car={car}
-                    days={days}
-                    index={index}
-                    rentalSearch={{
-                      pickupDate: fromParam,
-                      returnDate: toParam,
-                      pickupLocation: pickupLocationParam,
-                      returnLocation: dropoffLocationParam,
-                    }}
-                  />
+                  <RevealItem key={car.id}>
+                    <CarCard
+                      car={car}
+                      days={days}
+                      index={index}
+                      rentalSearch={{
+                        pickupDate: fromParam,
+                        returnDate: toParam,
+                        pickupLocation: pickupLocationParam,
+                        returnLocation: dropoffLocationParam,
+                      }}
+                    />
+                  </RevealItem>
                 ))}
-              </div>
+              </RevealGroup>
             </>
           ) : (
             <EmptyState

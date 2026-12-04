@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { surfaceUrl } from "@/lib/routing/surfaces";
 import { AirportPickupClient } from "@/components/booking/airport-pickup-client";
 import { getActiveAirportPickupRates } from "@/lib/services/airport-pickups";
 
@@ -17,13 +18,13 @@ export const metadata: Metadata = {
   ],
   robots: { index: true, follow: true },
   alternates: {
-    canonical: "/airport-pickup",
+    canonical: surfaceUrl("airport"),
   },
   openGraph: {
     title: "Nairobi Airport Pickup & Transfers | Cosmara",
     description:
       "Arrange a Nairobi airport transfer with a configured route fare, flight tracking details and secure M-Pesa payment.",
-    url: "https://cosmara.co.ke/airport-pickup",
+    url: surfaceUrl("airport"),
     type: "website",
     images: ["/hero/car1.webp"],
   },

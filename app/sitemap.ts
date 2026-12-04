@@ -1,8 +1,13 @@
 import type { MetadataRoute } from "next";
 import { getAvailableCars } from "@/lib/services/cars";
-import { surfaceUrl } from "@/lib/routing/surfaces";
+import { surfaceUrl, type Surface } from "@/lib/routing/surfaces";
 
 const SITE_URL = "https://cosmara.co.ke";
+const SERVICE_SURFACES: Record<string, Surface> = {
+  "/airport-pickup": "airport",
+  "/wedding-events": "weddings",
+  "/tours": "tours",
+};
 const CAR_CATEGORIES = [
   "compact",
   "economy",
@@ -28,7 +33,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/terms",
     ...CAR_CATEGORIES.map((category) => `/cars/category/${category}`),
   ].map((route) => ({
-    url: `${SITE_URL}${route}`,
+    url: SERVICE_SURFACES[route] ? surfaceUrl(SERVICE_SURFACES[route]) : `${SITE_URL}${route}`,
     lastModified,
     changeFrequency:
       route === "" || route === "/cars" ? ("daily" as const) : ("weekly" as const),

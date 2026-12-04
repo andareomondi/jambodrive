@@ -31,10 +31,10 @@ export function useMpesaStatusPolling(
 
     const check = async () => {
       try {
-        const response = await fetch("/api/mpesa/payment-status", {
+        const response = await fetch("/api/payments", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ type, id }),
+          body: JSON.stringify({ action: "status", kind: type, id }),
           cache: "no-store",
         });
         const result = (await response.json()) as MpesaPaymentStatusResult;

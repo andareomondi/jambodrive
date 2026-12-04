@@ -39,21 +39,21 @@ const BOOKING_SERVICES = [
     comingSoon: false,
   },
   {
-    href: "https://cosmara.co.ke/airport-pickup",
+    href: surfaceUrl("airport"),
     title: "Airport Pickups",
     desc: "Seamless airport transfers",
     icon: Plane,
     comingSoon: false,
   },
   {
-    href: "https://cosmara.co.ke/wedding-events",
+    href: surfaceUrl("weddings"),
     title: "Wedding Events",
     desc: "Make your special day perfect",
     icon: PartyPopper,
     comingSoon: false,
   },
   {
-    href: "https://cosmara.co.ke/tours",
+    href: surfaceUrl("tours"),
     title: "Tours",
     desc: "Explore amazing destinations",
     icon: MapIcon,
@@ -268,20 +268,20 @@ export function Navbar() {
               Gallery
             </Link>
             <Link
-              href="https://cosmara.co.ke/airport-pickup"
+              href={surfaceUrl("airport")}
               prefetch={true}
               className={desktopNavLinkClass}
             >
               Airport Pickups
             </Link>
             <Link
-              href="https://cosmara.co.ke/wedding-events"
+              href={surfaceUrl("weddings")}
               prefetch={true}
               className={desktopNavLinkClass}
             >
               Wedding Events
             </Link>
-            <Link href="/tours" className={desktopNavLinkClass}>
+            <Link href={surfaceUrl("tours")} className={desktopNavLinkClass}>
               Tours
             </Link>
           </div>
@@ -413,7 +413,7 @@ export function Navbar() {
                     Gallery
                   </Link>
                   <Link
-                    href="https://cosmara.co.ke/airport-pickup"
+                    href={surfaceUrl("airport")}
                     onClick={closeAll}
                     prefetch={true}
                     className="font-display rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
@@ -421,7 +421,7 @@ export function Navbar() {
                     Airport Pickups
                   </Link>
                   <Link
-                    href="https://cosmara.co.ke/wedding-events"
+                    href={surfaceUrl("weddings")}
                     onClick={closeAll}
                     prefetch={true}
                     className="font-display rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
@@ -429,7 +429,7 @@ export function Navbar() {
                     Wedding Events
                   </Link>
                   <Link
-                    href="/tours"
+                    href={surfaceUrl("tours")}
                     onClick={closeAll}
                     className="font-display rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                   >

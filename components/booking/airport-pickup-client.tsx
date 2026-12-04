@@ -114,11 +114,11 @@ export function AirportPickupClient({ rates }: AirportPickupClientProps) {
         amountColumn: "paid_amount",
       },
       initiate: async () => {
-        const response = await fetch("/api/mpesa/stkpush", {
+        const response = await fetch("/api/payments", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            airportPickupId: request.id,
+            action: "initiate", kind: "airport", id: request.id,
             phone: contactPhone,
           }),
         });

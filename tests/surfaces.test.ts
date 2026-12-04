@@ -10,6 +10,9 @@ describe("surfaceFromHost (development root: localhost:3000)", () => {
     expect(surfaceFromHost("admin.localhost:3000")).toBe("admin");
     expect(surfaceFromHost("gallery.localhost:3000")).toBe("gallery");
     expect(surfaceFromHost("facilitator.localhost:3000")).toBe("facilitator");
+    expect(surfaceFromHost("tours.localhost:3000")).toBe("tours");
+    expect(surfaceFromHost("airport.localhost:3000")).toBe("airport");
+    expect(surfaceFromHost("weddings.localhost:3000")).toBe("weddings");
   });
 
   it("treats the root and unknown hosts as main", () => {
@@ -24,6 +27,9 @@ describe("internalSurfaceForPath", () => {
     expect(internalSurfaceForPath("/dashboard/admin")).toBe("admin");
     expect(internalSurfaceForPath("/dashboard/admin/bookings")).toBe("admin");
     expect(internalSurfaceForPath("/gallery")).toBe("gallery");
+    expect(internalSurfaceForPath("/tours")).toBe("tours");
+    expect(internalSurfaceForPath("/airport-pickup")).toBe("airport");
+    expect(internalSurfaceForPath("/wedding-events")).toBe("weddings");
   });
 
   it("does not match lookalike prefixes", () => {

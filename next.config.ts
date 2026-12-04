@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   // output: "standalone",
   experimental: {
     imgOptTimeoutInSeconds: 30,
-    optimizePackageImports: ["lucide-react", "lodash-es"],
+    optimizePackageImports: ["lucide-react", "framer-motion"],
   },
   images: {
     unoptimized: false,

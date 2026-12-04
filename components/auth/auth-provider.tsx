@@ -5,9 +5,9 @@ import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 /**
- * Single place that reacts to auth changes across the whole app. Refreshes
- * server components on sign-in/out and token refresh, and sends a signed-out
- * user on a protected page back to login.
+ * The one place that reacts to auth changes. It refreshes server components on
+ * sign-in, sign-out and token refresh. Protected pages then get their answer from
+ * the proxy, so a public page is never redirected to login by mistake.
  */
 export default function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -17,12 +17,7 @@ export default function AuthProvider({ children }: { children: React.ReactNode }
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_OUT") {
-        router.replace("/auth/login");
-        router.refresh();
-        return;
-      }
-      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED") {
+      if (event === "SIGNED_IN" || event === "TOKEN_REFRESHED" || event === "SIGNED_OUT") {
         router.refresh();
       }
     });

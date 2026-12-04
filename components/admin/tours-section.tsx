@@ -310,10 +310,10 @@ export function ToursSection({
         amountColumn: "paid_amount",
       },
       initiate: async () => {
-        const response = await fetch("/api/mpesa/stkpush", {
+        const response = await fetch("/api/payments", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ phone, tourRequestId: requestId }),
+          body: JSON.stringify({ action: "initiate", kind: "tour", id: requestId, phone }),
         });
         const result = await response.json();
         if (result.success || result.paymentMayBePending) {

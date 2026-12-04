@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { surfaceUrl } from "@/lib/routing/surfaces";
 import { ToursClient } from "@/components/tours/tours-client";
 import { getTours } from "@/lib/services/tours";
 
@@ -17,12 +18,12 @@ export const metadata: Metadata = {
     "Diani coast tours",
     "private tours Kenya",
   ],
-  alternates: { canonical: "/tours" },
+  alternates: { canonical: surfaceUrl("tours") },
   openGraph: {
     title: "Kenya Tours & Excursions | Cosmara",
     description:
       "Find your kind of Kenya getaway, from wildlife safaris to coast escapes, and request a tailored itinerary.",
-    url: "https://cosmara.co.ke/tours",
+    url: surfaceUrl("tours"),
     type: "website",
     images: ["/tours/maasai-mara.jpg"],
   },

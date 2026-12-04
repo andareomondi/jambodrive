@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { surfaceUrl } from "@/lib/routing/surfaces";
 import Script from "next/script";
 import { Cormorant_Garamond, Manrope } from "next/font/google";
 import { ThemeProvider } from "next-themes";
@@ -178,7 +179,7 @@ export default function RootLayout({
                       "@type": "Service",
                       name: "Wedding transport planning and vehicle quotes",
                       areaServed: "Nairobi, Kenya",
-                      url: "https://cosmara.co.ke/wedding-events",
+                      url: surfaceUrl("weddings"),
                     },
                   },
                 ],
