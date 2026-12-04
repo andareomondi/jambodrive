@@ -81,9 +81,11 @@ async function paystackRequest<T>(path: string, init: RequestInit = {}) {
 }
 
 export async function initializePaystackTransaction(input: InitiateInput) {
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL?.replace(/\/$/, "") ?? "";
   const amount = Number(input.amount);
   if (!Number.isFinite(amount) || amount <= 0)
     throw new Error("A valid payment amount is required.");
+  if (!appUrl) throw new Error("NEXT_PUBLIC_APP_URL is not configured.");
   if (!input.email)
     throw new Error("An email address is required for Paystack checkout.");
 
@@ -103,6 +105,7 @@ export async function initializePaystackTransaction(input: InitiateInput) {
       amount: Math.round(amount * 100),
       currency: "KES",
       reference: input.reference,
+      callback_url: `${appUrl}/api/paystack/callback`,
       metadata,
       channels: ["card", "bank", "ussd", "qr", "mobile_money", "bank_transfer"],
     }),
