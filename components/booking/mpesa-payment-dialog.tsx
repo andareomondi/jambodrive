@@ -5,7 +5,6 @@ import { useEffect, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { toast } from "sonner";
 import {
-  CheckCircle,
   Copy,
   Loader2,
   Phone,
@@ -231,7 +230,15 @@ export function MpesaPaymentDialog({
           {state === "success" && (
             <div className="flex flex-col items-center gap-5 py-4">
               <div className="flex h-20 w-20 items-center justify-center rounded-full border border-primary/25 bg-primary/10">
-                <CheckCircle className="h-10 w-10 text-primary" />
+                <motion.svg
+                  viewBox="0 0 48 48"
+                  className="h-10 w-10 text-primary"
+                  initial="hidden"
+                  animate="visible"
+                >
+                  <motion.circle cx="24" cy="24" r="20" fill="none" stroke="currentColor" strokeWidth="2" variants={{ hidden: { pathLength: 0, opacity: 0 }, visible: { pathLength: 1, opacity: 1 } }} transition={{ duration: 0.45 }} />
+                  <motion.path d="M14 24.5l6.5 6.5L34.5 17" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" variants={{ hidden: { pathLength: 0 }, visible: { pathLength: 1 } }} transition={{ duration: 0.5, delay: 0.32 }} />
+                </motion.svg>
               </div>
               <div>
                 <Dialog.Title className="mb-2 text-xl font-bold text-foreground">
@@ -312,7 +319,7 @@ export function MpesaPaymentDialog({
                   <button
                     type="button"
                     onClick={onRetry}
-                    className="w-full rounded-xl bg-primary px-5 py-3 font-semibold text-primary-foreground transition-opacity hover:opacity-90"
+                    className="w-full scale-[1.02] rounded-xl bg-primary px-5 py-3 font-semibold text-primary-foreground shadow-lg shadow-primary/15 transition-transform hover:-translate-y-0.5 hover:opacity-95"
                   >
                     Try again
                   </button>

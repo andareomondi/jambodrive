@@ -10,6 +10,8 @@ import "./globals.css";
 import { FloatingSupport } from "@/components/home/floating-support";
 import AuthProvider from "@/components/auth/auth-provider";
 import { RouteProgress } from "@/components/layout/route-progress";
+import { CommandBar } from "@/components/layout/command-bar";
+import { BusinessContextBar } from "@/components/layout/business-context-bar";
 
 // export const dynamic = "force-dynamic";
 
@@ -193,10 +195,12 @@ export default function RootLayout({
           <AuthProvider>
             <RouteProgress />
             <Navbar />
+            <BusinessContextBar />
             {children}
+            <CommandBar />
             <FloatingSupport />
             <Footer />
-            <Toaster richColors position="top-right" />
+            <Toaster richColors closeButton position="top-right" expand visibleToasts={3} duration={4200} />
           </AuthProvider>
         </ThemeProvider>
       </body>

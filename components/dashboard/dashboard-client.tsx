@@ -13,6 +13,7 @@ import {
   Plane,
   Plus,
   User,
+  AlertCircle,
 } from "lucide-react";
 import { AppImage } from "@/components/ui/app-image";
 import { Button } from "@/components/ui/button";
@@ -482,6 +483,46 @@ export function DashboardClient({
             Deposit Funds
           </Button>
         </motion.div>
+
+        <section aria-label="Items needing attention">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-bold text-foreground">Needs your attention</h2>
+            <span className="text-xs text-muted-foreground">
+              {SERVICE_KEYS.reduce((total, key) => total + attention[key], 0) === 0
+                ? "You are all caught up"
+                : `${SERVICE_KEYS.reduce((total, key) => total + attention[key], 0)} open items`}
+            </span>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {SERVICE_KEYS.map((key) => {
+              const Icon = SERVICE_ICON[key];
+              const count = attention[key];
+              return (
+                <motion.button
+                  key={key}
+                  type="button"
+                  whileTap={{ scale: 0.985 }}
+                  onClick={() => selectService(key)}
+                  className={`flex min-h-16 items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-colors ${
+                    count > 0
+                      ? "border-accent/30 bg-accent/8 hover:border-accent/60"
+                      : "border-border bg-card hover:border-border/90"
+                  }`}
+                >
+                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${count > 0 ? "bg-accent text-accent-foreground" : "bg-muted text-muted-foreground"}`}>
+                    {count > 0 ? <AlertCircle className="h-4 w-4" /> : <Icon className="h-4 w-4" />}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold text-foreground">{SERVICE_META[key].label}</span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">
+                      {count > 0 ? `${count} ${count === 1 ? "action" : "actions"}` : "No action needed"}
+                    </span>
+                  </span>
+                </motion.button>
+              );
+            })}
+          </div>
+        </section>
 
         {/* ── Profile card ── */}
         <Card className="overflow-hidden rounded-2xl border border-border shadow-sm">

@@ -40,6 +40,7 @@ import { toast } from "sonner";
 import type { Car, RentalSearch } from "@/types";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { useMpesaStatusPolling } from "@/hooks/use-mpesa-status-polling";
+import { BookingStepper } from "@/components/booking/booking-stepper";
 
 interface CarDetailsClientProps {
   car: Car;
@@ -675,6 +676,18 @@ export function CarDetailsClient({ car, rentalSearch }: CarDetailsClientProps) {
                 <X className="w-5 h-5" />
               </button>
             </div>
+
+            <BookingStepper
+              step={
+                modalStep === "form"
+                  ? "details"
+                  : modalStep === "summary"
+                    ? "confirm"
+                    : modalStep === "success"
+                      ? "done"
+                      : "pay"
+              }
+            />
 
             <div className="p-6 overflow-y-auto flex-1">
               {modalStep === "form" && (

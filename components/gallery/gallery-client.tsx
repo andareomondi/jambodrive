@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useCallback, useEffect, useTransition } from "react";
+import { useState, useCallback, useEffect, useTransition, useRef } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { AppImage } from "@/components/ui/app-image";
 import {
   X,
@@ -61,16 +62,18 @@ function Lightbox({
   onClose: () => void;
 }) {
   const [index, setIndex] = useState(startIndex);
+  const [direction, setDirection] = useState(1);
+  const touchStart = useRef<number | null>(null);
   const current = items[index];
 
-  const prev = useCallback(
-    () => setIndex((i) => (i - 1 + items.length) % items.length),
-    [items.length],
-  );
-  const next = useCallback(
-    () => setIndex((i) => (i + 1) % items.length),
-    [items.length],
-  );
+  const prev = useCallback(() => {
+    setDirection(-1);
+    setIndex((i) => (i - 1 + items.length) % items.length);
+  }, [items.length]);
+  const next = useCallback(() => {
+    setDirection(1);
+    setIndex((i) => (i + 1) % items.length);
+  }, [items.length]);
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -120,20 +123,58 @@ function Lightbox({
       )}
 
       <div
-        className="relative w-full max-w-5xl flex items-center justify-center my-auto"
-        style={{ height: "72vh" }}
+        className="relative my-auto flex h-[72vh] w-full max-w-5xl items-center justify-center overflow-hidden"
         onClick={(e) => e.stopPropagation()}
+        onTouchStart={(event) => {
+          touchStart.current = event.touches[0]?.clientX ?? null;
+        }}
+        onTouchEnd={(event) => {
+          if (touchStart.current === null) return;
+          const delta = (event.changedTouches[0]?.clientX ?? touchStart.current) - touchStart.current;
+          if (Math.abs(delta) > 45) delta < 0 ? next() : prev();
+          touchStart.current = null;
+        }}
       >
-        <AppImage
-          key={current.src}
-          src={current.src}
-          alt={current.alt}
-          fill
-          className="object-contain select-none rounded-lg"
-          sizes="(max-width: 1200px) 100vw, 90vw"
-          priority
-        />
+        <AnimatePresence initial={false} custom={direction} mode="popLayout">
+          <motion.div
+            key={current.src}
+            custom={direction}
+            initial={{ opacity: 0, x: direction * 32, scale: 0.985 }}
+            animate={{ opacity: 1, x: 0, scale: 1 }}
+            exit={{ opacity: 0, x: direction * -32, scale: 0.985 }}
+            transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+            className="absolute inset-0"
+          >
+            <AppImage
+              src={current.src}
+              alt={current.alt}
+              fill
+              className="select-none object-contain"
+              sizes="(max-width: 1200px) 100vw, 90vw"
+              priority
+            />
+          </motion.div>
+        </AnimatePresence>
       </div>
+
+      {items.length > 1 && (
+        <div className="absolute bottom-5 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2" aria-label={`Image ${index + 1} of ${items.length}`}>
+          {items.map((item, dotIndex) => (
+            <button
+              key={item.src}
+              type="button"
+              onClick={(event) => {
+                event.stopPropagation();
+                setDirection(dotIndex >= index ? 1 : -1);
+                setIndex(dotIndex);
+              }}
+              aria-label={`Show image ${dotIndex + 1}`}
+              className="h-1.5 w-1.5 overflow-hidden rounded-full bg-white/35 transition-[width]"
+              style={{ width: dotIndex === index ? 24 : 6 }}
+            />
+          ))}
+        </div>
+      )}
 
       {items.length > 1 && (
         <button
