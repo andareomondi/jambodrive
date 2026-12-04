@@ -51,11 +51,10 @@ export async function POST(request: NextRequest) {
           amount: typeof body.amount === "number" ? body.amount : undefined,
           reference: typeof body.reference === "string" ? body.reference : undefined,
           actorId,
-          session,
         })
       : action === "status"
         ? await checkPayment(kind, id, actorId)
-        : await resendPrompt({ kind, id, phone, actorId, session });
+        : await resendPrompt({ kind, id, phone, actorId });
 
   return NextResponse.json(reply.body, { status: reply.httpStatus });
 }

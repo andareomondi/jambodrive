@@ -41,3 +41,24 @@ Tutorial scaffolding, `hero.tsx` and its logos, `deploy-button`, `env-var-warnin
 ## Not verified here
 - No `npm install` or `next build` was possible in the working environment. The payment engine and the changed server modules were type-checked with stub declarations for uninstalled packages. Every changed file passes a syntax check.
 - The wedding and tour reserve functions (`reserve_wedding_event_payment`, `reserve_tour_payment`) are not in the repository. They are called exactly as before.
+
+## Second pass
+
+### Payment reservation (no database functions required)
+- Wedding quotes and tours are reserved in code, not through database functions. The engine runs a compare-and-swap update: it applies only if the attempt count, payment status and workflow status still match the values it read. Two requests cannot reserve the same attempt.
+- The reserve steps no longer need the caller's session. The engine uses the service role after its own ownership and role checks.
+- Note: `reserve_tour_payment` exists in `20261201000000_tours.sql` and is now unused, so it can be dropped. `reserve_wedding_event_payment` is not in the repository at all.
+
+### Customer dashboard
+- Tour requests are now shown. Customers could not read them before. `20261205000000_customer_tour_requests.sql` adds `get_my_tour_requests()`, which returns only the caller's rows and leaves out `admin_notes`.
+- The dashboard is organised by service: car hire, airport transfers, wedding transport and tours. Each has a table with expandable rows, a status badge, and the one action the record allows (pay, retry, waiting, agreement or contact support).
+- Pay and retry work for car hire, airport transfers and wedding quotes from the dashboard. Each goes through a confirm-the-number step, then the same payment engine as the booking flow.
+- Tabs are keyboard-navigable and deep-linkable with `?service=`. Tabs needing attention show a dot.
+
+### Motion and UX (visual design unchanged)
+- Service tabs use a shared sliding indicator. Panels cross-fade. Table rows stagger in and expand in place.
+- The payment dialog cross-fades between processing, waiting, success and failed.
+- Every button gives press feedback.
+- `app/dashboard/loading.tsx` shows a skeleton while data loads.
+- Home-page sections fade up as they scroll into view.
+- Everything respects the user's reduced-motion setting.

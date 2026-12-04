@@ -7,6 +7,7 @@ import {
   getUserBookings,
 } from "@/lib/services/bookings";
 import { getUserWeddingEventRequests } from "@/lib/actions/wedding-events";
+import { getUserTourRequests } from "@/lib/services/tours";
 import { DashboardClient } from "@/components/dashboard/dashboard-client";
 import type { Metadata } from "next";
 
@@ -31,7 +32,7 @@ async function DashboardContent() {
     redirect("/auth/login");
   }
 
-  const [profile, bookings, airportPickups, weddingEventResult] =
+  const [profile, bookings, airportPickups, weddingEventResult, tourResult] =
     await Promise.all([
       getProfileById(user.id),
       getUserBookings(user.id),
@@ -43,6 +44,13 @@ async function DashboardContent() {
             "[DashboardPage] could not load wedding event enquiries:",
             loadError,
           );
+          return { requests: [], error: true as const };
+        },
+      ),
+      getUserTourRequests().then(
+        (requests) => ({ requests, error: false as const }),
+        (loadError: unknown) => {
+          console.error("[DashboardPage] could not load tour requests:", loadError);
           return { requests: [], error: true as const };
         },
       ),
@@ -59,6 +67,10 @@ async function DashboardContent() {
           weddingEventResult.error
             ? "Wedding enquiries could not be loaded. Please try again later."
             : undefined
+        }
+        tourRequests={tourResult.requests}
+        tourLoadError={
+          tourResult.error ? "Tour requests could not be loaded. Please try again later." : undefined
         }
       />
     </>

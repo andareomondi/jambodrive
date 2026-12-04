@@ -74,8 +74,6 @@ export interface InitiateInput {
   reference?: string;
   /** The signed-in user, or null when nobody is signed in. */
   actorId: string | null;
-  /** The caller's session client. The wedding and tour reserve functions need it. */
-  session: SupabaseClient;
 }
 
 export interface CallbackHint {
@@ -406,12 +404,39 @@ async function claimRecord(db: SupabaseClient, table: string, id: string, filter
   return data !== null;
 }
 
-// ─── Per-kind rules ─────────────────────────────────────────────────────────
-
-interface Ctx {
-  admin: SupabaseClient;
-  session: SupabaseClient;
+/**
+ * Reserves the next prompt attempt for a wedding quote or tour. It is a
+ * compare-and-swap: the update only applies if the attempt count, payment status
+ * and workflow status are the ones we read. Two requests cannot both reserve the
+ * same attempt, and a paid or pending record can never be reserved.
+ */
+async function reserveAttempt(db: SupabaseClient, table: string, row: Row, extra: Row): Promise<number> {
+  const attemptsSoFar = Number(row.payment_attempts ?? 0);
+  if (attemptsSoFar >= 3) throw new Refused(409, "The three M-Pesa payment attempts have been used.");
+  const nextAttempt = attemptsSoFar + 1;
+  const { data, error } = await applyFilters(
+    db
+      .from(table)
+      .update({
+        payment_status: "pending",
+        payment_attempts: nextAttempt,
+        checkout_request_id: null,
+        payment_failure_reason: null,
+        ...extra,
+      })
+      .eq("id", row.id),
+    { status: row.status, payment_status: row.payment_status, payment_attempts: row.payment_attempts },
+  )
+    .select("id")
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) {
+    throw new Refused(409, "This request changed while the payment was being prepared. Refresh and check its current status.");
+  }
+  return nextAttempt;
 }
+
+// ─── Per-kind rules ─────────────────────────────────────────────────────────
 
 /** What Daraja told us about one prompt, from either the callback or a status query. */
 interface ResultFacts {
@@ -456,7 +481,7 @@ interface KindSpec {
   reference: (row: Row, input: InitiateInput) => string;
   amountFromRow: (row: Row) => number;
   startBlocker: (row: Row) => string | null;
-  reserve: (ctx: Ctx, row: Row, phone: string, amount: number) => Promise<number>;
+  reserve: (db: SupabaseClient, row: Row, phone: string, amount: number) => Promise<number>;
   /** Whether a Daraja result may still settle this record. */
   awaitingResult: (row: Row, attempt?: number) => boolean;
   /** Columns the result write must still match, so two results cannot both apply. */
@@ -512,9 +537,9 @@ const SPECS: Record<PaymentKind, KindSpec> = {
       }
       return null;
     },
-    reserve: async (ctx, row) => {
+    reserve: async (db, row) => {
       const claimed = await claimRecord(
-        ctx.admin,
+        db,
         "bookings",
         row.id,
         { status: "pending", checkout_request_id: null, payment_failure_reason: null },
@@ -578,9 +603,9 @@ const SPECS: Record<PaymentKind, KindSpec> = {
       }
       return null;
     },
-    reserve: async (ctx, row) => {
+    reserve: async (db, row) => {
       const claimed = await claimRecord(
-        ctx.admin,
+        db,
         "airport_pickups",
         row.id,
         { payment_status: "pending", checkout_request_id: null, payment_failure_reason: null },
@@ -654,16 +679,7 @@ const SPECS: Record<PaymentKind, KindSpec> = {
       }
       return null;
     },
-    reserve: async (ctx, row, phone) => {
-      const { data, error } = await ctx.session.rpc("reserve_wedding_event_payment", {
-        p_request_id: row.id,
-        p_phone: phone,
-      });
-      if (error || typeof data !== "number") {
-        throw new Refused(409, error?.message ?? "This quote is no longer available for payment. Refresh and check its current status.");
-      }
-      return data;
-    },
+    reserve: (db, row, phone) => reserveAttempt(db, "wedding_event_requests", row, { mpesa_phone: phone }),
     awaitingResult: (row, attempt) =>
       row.status === "quoted" && row.payment_status === "pending" && (attempt === undefined || Number(row.payment_attempts) === attempt),
     resultGuard: (row) => ({ status: "quoted", payment_status: "pending", payment_attempts: row.payment_attempts }),
@@ -721,16 +737,8 @@ const SPECS: Record<PaymentKind, KindSpec> = {
       }
       return null;
     },
-    reserve: async (ctx, row, phone) => {
-      const { data, error } = await ctx.session.rpc("reserve_tour_payment", {
-        p_request_id: row.id,
-        p_phone: phone,
-      });
-      if (error || typeof data !== "number") {
-        throw new Refused(409, error?.message ?? "This tour request is not ready for payment. Refresh and check its current status.");
-      }
-      return data;
-    },
+    reserve: (db, row, phone) =>
+      reserveAttempt(db, "tour_requests", row, { mpesa_phone: phone, updated_at: new Date().toISOString() }),
     awaitingResult: (row, attempt) =>
       row.status === "awaiting_payment" && row.payment_status === "pending" && (attempt === undefined || Number(row.payment_attempts) === attempt),
     resultGuard: (row) => ({ status: "awaiting_payment", payment_status: "pending", payment_attempts: row.payment_attempts }),
@@ -776,9 +784,9 @@ const SPECS: Record<PaymentKind, KindSpec> = {
       if (row.additional_fee_status === "pending") return "An additional-fee payment is already pending for this booking.";
       return null;
     },
-    reserve: async (ctx, row, _phone, amount) => {
+    reserve: async (db, row, _phone, amount) => {
       // A fee may be re-requested when it is empty or failed, never while it is pending.
-      const { data, error } = await ctx.admin
+      const { data, error } = await db
         .from("bookings")
         .update({
           additional_fee_status: "pending",
@@ -988,7 +996,7 @@ export async function initiatePayment(input: InitiateInput): Promise<Reply<Initi
     callbackUrl(input.kind, input.id, 0);
     await accessToken();
 
-    const attempt = await spec.reserve({ admin: db, session: input.session }, row, phone, amount);
+    const attempt = await spec.reserve(db, row, phone, amount);
 
     let stk: StkPushResult;
     try {
@@ -1121,7 +1129,6 @@ export async function resendPrompt(input: {
   id: string;
   phone: string;
   actorId: string | null;
-  session: SupabaseClient;
 }): Promise<Reply<ResendBody>> {
   if (!RESENDABLE_KINDS.includes(input.kind)) {
     return { httpStatus: 400, body: { state: "failed", error: "This payment cannot be resent." } };
@@ -1188,7 +1195,6 @@ export async function resendPrompt(input: {
       id: input.id,
       phone: input.phone,
       actorId: input.actorId,
-      session: input.session,
     });
     if (started.httpStatus === 200) return { httpStatus: 200, body: { state: "sent" } };
     if (started.body.paymentMayBePending) {

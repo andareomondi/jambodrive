@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RevealSection } from "@/components/motion/reveal";
 import { surfaceUrl } from "@/lib/routing/surfaces";
 import type { Metadata } from "next";
 import { Suspense } from "react";
@@ -149,7 +150,7 @@ export default function HomePage() {
     <div className="min-h-screen bg-background selection:bg-accent/30">
       <HeroCarousel />
 
-      <section className="py-20 md:py-24">
+      <RevealSection className="py-20 md:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid items-end gap-8 lg:grid-cols-[0.85fr_1.15fr] lg:gap-16">
             <div className="mx-auto max-w-3xl text-center lg:mx-0 lg:text-left">
@@ -188,9 +189,9 @@ export default function HomePage() {
             </div>
           </div>
         </div>
-      </section>
+      </RevealSection>
 
-      <section className="border-y border-border/80 bg-secondary/30 py-20 md:py-24">
+      <RevealSection className="border-y border-border/80 bg-secondary/30 py-20 md:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="mb-12 flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
             <div>
@@ -227,9 +228,9 @@ export default function HomePage() {
             </Button>
           </div>
         </div>
-      </section>
+      </RevealSection>
 
-      <section className="py-16 md:py-20">
+      <RevealSection className="py-16 md:py-20">
         <div className="mx-auto grid max-w-7xl items-center gap-8 px-4 sm:px-6 lg:grid-cols-[1.05fr_0.95fr] lg:px-8">
           <div className="relative min-h-[280px] overflow-hidden rounded-[28px] border border-border shadow-xl shadow-black/10 sm:min-h-[360px]">
             <AppImage
@@ -265,7 +266,7 @@ export default function HomePage() {
             </Button>
           </div>
         </div>
-      </section>
+      </RevealSection>
 
       <LocationTestimonial />
     </div>

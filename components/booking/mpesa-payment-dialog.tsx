@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "framer-motion";
 import * as Dialog from "@radix-ui/react-dialog";
 import { toast } from "sonner";
 import {
@@ -88,6 +89,12 @@ export function MpesaPaymentDialog({
           }}
           className="fixed left-1/2 top-1/2 z-[80] max-h-[90vh] w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-3xl border border-border bg-card p-7 text-center shadow-2xl"
         >
+          <motion.div
+            key={state}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+          >
           {state === "processing" && (
             <div className="flex flex-col items-center gap-4 py-6">
               <Loader2 className="h-12 w-12 animate-spin text-primary" />
@@ -289,6 +296,7 @@ export function MpesaPaymentDialog({
               </div>
             </div>
           )}
+          </motion.div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

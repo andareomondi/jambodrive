@@ -129,7 +129,6 @@ export async function initiateFacilitatorCharge(
     amount,
     reference,
     actorId: user?.id ?? null,
-    session: supabase,
   });
 
   if (reply.httpStatus === 200) return { success: true };
