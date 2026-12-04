@@ -14,7 +14,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { cancelBookingAction } from "@/lib/actions/bookings";
+import { cancelBookingAction, restoreBookingAction } from "@/lib/actions/bookings";
 import type { Booking } from "@/types";
 
 interface ManageBookingModalProps {
@@ -62,8 +62,23 @@ export function ManageBookingModal({
     }
     setIsProcessing(true);
     try {
+      const previousStatus = booking.status === "confirmed" ? "confirmed" : "pending";
       const updated = await cancelBookingAction(booking.id);
-      toast.success("Booking cancelled successfully");
+      toast.success("Booking cancelled", {
+        duration: 7000,
+        action: {
+          label: "Undo",
+          onClick: async () => {
+            try {
+              const restored = await restoreBookingAction(updated.id, previousStatus);
+              onSuccess?.(restored);
+              toast.success("Cancellation undone");
+            } catch {
+              toast.error("Could not restore the booking");
+            }
+          },
+        },
+      });
       onSuccess?.(updated);
       onOpenChange(false);
     } catch {

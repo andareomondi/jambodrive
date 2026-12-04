@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
+import { AnimatedNumber } from "@/components/motion/animated-number";
 import {
   ArrowLeft,
   ArrowRight,
@@ -749,8 +750,8 @@ export function WeddingEventClient({ cars }: WeddingEventClientProps) {
                             Budget
                           </dt>
                           <dd className="font-medium text-foreground">
-                            {formatCurrency(form.budgetMin)} –{" "}
-                            {formatCurrency(form.budgetMax)}
+                            KSh <AnimatedNumber value={Number(form.budgetMin) || 0} /> –{" "}
+                            KSh <AnimatedNumber value={Number(form.budgetMax) || 0} />
                           </dd>
                         </div>
                         <div>

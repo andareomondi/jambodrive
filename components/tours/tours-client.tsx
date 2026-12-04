@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import * as Dialog from "@radix-ui/react-dialog";
 import { toast } from "sonner";
 import { createTourRequest } from "@/lib/actions/tours";
+import { BookingStepper } from "@/components/booking/booking-stepper";
 import type { Tour } from "@/types";
 import {
   ArrowRight,
@@ -495,6 +496,7 @@ export function ToursClient({ tours }: { tours: Tour[] }) {
                   )}
                 </div>
 
+                <div className="mt-5"><BookingStepper step="details" /></div>
                 <form onSubmit={submitRequest} className="mt-5 space-y-4">
                   <div className="grid gap-4 sm:grid-cols-2">
                     <div className="space-y-1.5 sm:col-span-2">

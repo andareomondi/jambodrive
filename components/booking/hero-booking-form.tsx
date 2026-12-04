@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { MessageCircle } from "lucide-react";
 import { toast } from "sonner";
 import { RENTAL_LOCATION_GROUPS } from "@/lib/constants/locations";
+import { AnimatedFieldError } from "@/components/common/animated-field-error";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -189,9 +190,11 @@ export function HeroBookingForm({ onSuccess }: HeroBookingFormProps) {
             <Input
               id="pickupDate"
               type="date"
-              {...register("pickupDate", { required: true })}
-              className={inputCls(!!errors.pickupDate)}
+              aria-invalid={!!errors.pickupDate}
+              {...register("pickupDate", { required: "Choose a pickup date" })}
+              className={`${inputCls(!!errors.pickupDate)} ${errors.pickupDate ? "animate-in slide-in-from-top-1" : ""}`}
             />
+            <AnimatedFieldError id="pickupDate-error" message={errors.pickupDate?.message} />
           </div>
 
           {/* Pickup time */}
@@ -222,9 +225,11 @@ export function HeroBookingForm({ onSuccess }: HeroBookingFormProps) {
             <Input
               id="dropOffDate"
               type="date"
-              {...register("dropOffDate", { required: true })}
-              className={inputCls(!!errors.dropOffDate)}
+              aria-invalid={!!errors.dropOffDate}
+              {...register("dropOffDate", { required: "Choose a drop-off date" })}
+              className={`${inputCls(!!errors.dropOffDate)} ${errors.dropOffDate ? "animate-in slide-in-from-top-1" : ""}`}
             />
+            <AnimatedFieldError id="dropOffDate-error" message={errors.dropOffDate?.message} />
           </div>
 
           {/* Drop-off time */}

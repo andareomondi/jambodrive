@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Filter, RotateCcw, Search, Check} from "lucide-react";
 import { cn } from "@/lib/utils";
+import { motion } from "framer-motion";
 
 interface CarFiltersProps {
   onFilterChange: (filters: FilterState) => void;
@@ -136,9 +137,15 @@ export function CarFilters({ onFilterChange }: CarFiltersProps) {
           <Filter className="w-3.5 h-3.5" />
           <span>Filters</span>
           {activeFilterCount > 0 && (
-            <span className="ml-0.5 bg-foreground text-background text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center">
+            <motion.span
+              key={activeFilterCount}
+              initial={{ scale: 0.72, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: "spring", stiffness: 460, damping: 28 }}
+              className="ml-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-foreground text-[10px] font-bold text-background"
+            >
               {activeFilterCount}
-            </span>
+            </motion.span>
           )}
         </Button>
       </div>

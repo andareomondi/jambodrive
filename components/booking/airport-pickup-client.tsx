@@ -13,6 +13,8 @@ import {
 import { toast } from "sonner";
 import { createAirportPickupRequest } from "@/lib/actions/airport-pickups";
 import { MpesaPaymentDialog } from "@/components/booking/mpesa-payment-dialog";
+import { AnimatedNumber } from "@/components/motion/animated-number";
+import { BookingStepper } from "@/components/booking/booking-stepper";
 import { AppImage } from "@/components/ui/app-image";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -216,6 +218,7 @@ export function AirportPickupClient({ rates }: AirportPickupClientProps) {
       ) : (
         <div className="mx-auto grid max-w-6xl gap-8 px-4 pb-20 sm:px-6 lg:grid-cols-[1fr_0.72fr] lg:items-start lg:px-8">
           <Card className="rounded-2xl border-border/80 bg-card/95 p-5 shadow-2xl backdrop-blur-md sm:p-7">
+            <div className="mb-5"><BookingStepper step="details" /></div>
             <form
               onSubmit={handleSubmit}
               className="space-y-5"
@@ -409,7 +412,7 @@ export function AirportPickupClient({ rates }: AirportPickupClientProps) {
                 </span>
                 <span className="text-2xl font-bold text-foreground">
                   {selectedRate
-                    ? `KSh ${selectedRate.fare_amount.toLocaleString("en-KE")}`
+                    ? <><span className="mr-1">KSh</span><AnimatedNumber value={selectedRate.fare_amount} /></>
                     : "—"}
                 </span>
               </div>

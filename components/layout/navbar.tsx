@@ -235,16 +235,18 @@ export function Navbar() {
             <Link
               href="https://cosmara.co.ke"
               prefetch={true}
-              className={desktopNavLinkClass}
+              className={`relative ${desktopNavLinkClass}`}
             >
               Home
+              {pathname === "/" && <motion.span layoutId="nav-active" className="absolute inset-x-3 -bottom-1 h-0.5 rounded-full bg-accent" />}
             </Link>
             <Link
               href="https://cosmara.co.ke/cars"
-              className={desktopNavLinkClass}
+              className={`relative ${desktopNavLinkClass}`}
               prefetch={true}
             >
               Browse All
+              {pathname.startsWith("/cars") && <motion.span layoutId="nav-active" className="absolute inset-x-3 -bottom-1 h-0.5 rounded-full bg-accent" />}
             </Link>
             {role === "super_admin" && (
               <Link
@@ -264,25 +266,29 @@ export function Navbar() {
                 Facilitator
               </Link>
             )}
-            <Link href={surfaceUrl("gallery")} className={desktopNavLinkClass}>
+            <Link href={surfaceUrl("gallery")} className={`relative ${desktopNavLinkClass}`}>
               Gallery
+              {pathname.startsWith("/gallery") && <motion.span layoutId="nav-active" className="absolute inset-x-3 -bottom-1 h-0.5 rounded-full bg-accent" />}
             </Link>
             <Link
               href={surfaceUrl("airport")}
               prefetch={true}
-              className={desktopNavLinkClass}
+              className={`relative ${desktopNavLinkClass}`}
             >
               Airport Pickups
+              {pathname.startsWith("/airport-pickup") && <motion.span layoutId="nav-active" className="absolute inset-x-3 -bottom-1 h-0.5 rounded-full bg-accent" />}
             </Link>
             <Link
               href={surfaceUrl("weddings")}
               prefetch={true}
-              className={desktopNavLinkClass}
+              className={`relative ${desktopNavLinkClass}`}
             >
               Wedding Events
+              {pathname.startsWith("/wedding-events") && <motion.span layoutId="nav-active" className="absolute inset-x-3 -bottom-1 h-0.5 rounded-full bg-accent" />}
             </Link>
-            <Link href={surfaceUrl("tours")} className={desktopNavLinkClass}>
+            <Link href={surfaceUrl("tours")} className={`relative ${desktopNavLinkClass}`}>
               Tours
+              {pathname.startsWith("/tours") && <motion.span layoutId="nav-active" className="absolute inset-x-3 -bottom-1 h-0.5 rounded-full bg-accent" />}
             </Link>
           </div>
 

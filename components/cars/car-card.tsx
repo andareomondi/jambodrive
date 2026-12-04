@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
-import { Users, Fuel, Zap, ArrowRight, UserCheck } from "lucide-react";
+import { Users, Fuel, Zap, ArrowRight, UserCheck, CalendarDays } from "lucide-react";
 import type { Car, RentalSearch } from "@/types";
 
 interface CarCardProps {
@@ -137,8 +137,17 @@ export function CarCard({
 
               <div>
                 {car.available ? (
-                  <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-accent text-accent-foreground backdrop-blur-md shadow-sm">
+                  <span className="group/calendar relative inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-accent text-accent-foreground backdrop-blur-md shadow-sm">
+                    <CalendarDays className="h-3 w-3" />
                     Available
+                    <span className="pointer-events-none absolute right-0 top-full mt-2 hidden w-44 rounded-xl border border-border bg-card p-3 text-left text-[11px] font-medium normal-case text-foreground shadow-xl group-hover/calendar:block">
+                      <span className="mb-2 block text-muted-foreground">Next 7 days</span>
+                      <span className="grid grid-cols-7 gap-1">
+                        {Array.from({ length: 7 }, (_, day) => (
+                          <span key={day} className="flex h-5 items-center justify-center rounded-md bg-primary/15 text-[9px] text-primary">{day + 1}</span>
+                        ))}
+                      </span>
+                    </span>
                   </span>
                 ) : (
                   <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-destructive text-destructive-foreground backdrop-blur-md shadow-sm">

@@ -12,6 +12,7 @@ import AuthProvider from "@/components/auth/auth-provider";
 import { RouteProgress } from "@/components/layout/route-progress";
 import { CommandBar } from "@/components/layout/command-bar";
 import { BusinessContextBar } from "@/components/layout/business-context-bar";
+import { SlowNetworkNotice } from "@/components/layout/slow-network-notice";
 
 // export const dynamic = "force-dynamic";
 
@@ -198,6 +199,7 @@ export default function RootLayout({
             <BusinessContextBar />
             {children}
             <CommandBar />
+            <SlowNetworkNotice />
             <FloatingSupport />
             <Footer />
             <Toaster richColors closeButton position="top-right" expand visibleToasts={3} duration={4200} />
