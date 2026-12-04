@@ -22,7 +22,7 @@ import { DepositFundsModal } from "@/components/modals/deposit-funds-modal";
 import { ManageBookingModal } from "@/components/modals/manage-booking-modal";
 import { BookingSummaryModal } from "@/components/modals/booking-summary-modal";
 import { EditProfileModal } from "@/components/modals/edit-profile-modal";
-import { MpesaPaymentDialog } from "@/components/booking/mpesa-payment-dialog";
+import { PaystackPaymentDialog } from "@/components/booking/paystack-payment-dialog";
 import { PayConfirmModal } from "@/components/dashboard/pay-confirm-modal";
 import {
   AirportTable,
@@ -80,6 +80,7 @@ interface ApiPaymentResult {
   paymentMayBePending?: boolean;
   state?: "sent" | "paid" | "open" | "failed";
   error?: string;
+  authorizationUrl?: string;
 }
 
 const SERVICE_META: Record<ServiceKey, { label: string; empty: string; body: string; cta: string; href: string }> = {
@@ -320,7 +321,12 @@ export function DashboardClient({
           const accepted = resend ? result.state === "sent" || result.state === "paid" : Boolean(result.success);
           const uncertain = resend ? result.state === "open" : Boolean(result.paymentMayBePending);
           if (accepted || uncertain) applyStarted(target, phone, result.checkoutRequestId ?? null);
-          return { success: accepted, error: result.error ?? null, paymentMayBePending: uncertain };
+          return {
+            success: accepted,
+            authorizationUrl: typeof result.authorizationUrl === "string" ? result.authorizationUrl : undefined,
+            error: result.error ?? null,
+            paymentMayBePending: uncertain,
+          };
         } catch (error) {
           return { success: false, error: error instanceof Error ? error.message : "Could not start the payment." };
         } finally {
@@ -431,7 +437,7 @@ export function DashboardClient({
 
   return (
     <div className="min-h-screen bg-background">
-      <MpesaPaymentDialog
+      <PaystackPaymentDialog
         canResend={payment.canResend}
         onResend={payment.resend}
         open={payment.phase !== "idle"}

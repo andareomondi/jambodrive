@@ -7,7 +7,7 @@ import {
   BookingFormData,
 } from "@/components/booking/booking-form";
 import { EmptyState } from "@/components/common/empty-state";
-import { MpesaPaymentDialog } from "@/components/booking/mpesa-payment-dialog";
+import { PaystackPaymentDialog } from "@/components/booking/paystack-payment-dialog";
 import { toast } from "sonner";
 import { CheckCircle, Copy } from "lucide-react";
 
@@ -102,13 +102,15 @@ export default function BookingClientPage({ car }: { car: Car | null }) {
           amountColumn: "paid_amount",
         },
         initiate: async () => {
-          const stkResponse = await fetch("/api/mpesa/stkpush", {
+          const stkResponse = await fetch("/api/payments", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
+              action: "initiate",
+              kind: "booking",
+              id: newBooking.id,
               phone: data.phone,
               amount: total,
-              bookingId: newBooking.id,
             }),
           });
           const stkData = await stkResponse.json();
@@ -121,13 +123,14 @@ export default function BookingClientPage({ car }: { car: Car | null }) {
             if (failureUpdateError) {
               console.error("[BookingPage] Could not record rejected M-Pesa request:", failureUpdateError);
             }
-            return { success: false, error: stkData.error ?? "M-Pesa request failed." };
+            return { success: false, error: stkData.error ?? "Paystack checkout could not start." };
           }
 
           return {
             success: Boolean(stkData.success),
+            authorizationUrl: typeof stkData.authorizationUrl === "string" ? stkData.authorizationUrl : undefined,
             error: stkData.error ?? null,
-            paymentMayBePending: Boolean(stkData.paymentMayBePending),
+            paymentMayBePending: false,
           };
         },
       });
@@ -220,7 +223,7 @@ export default function BookingClientPage({ car }: { car: Car | null }) {
   return (
     <>
       <div className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-10">
-        <MpesaPaymentDialog
+        <PaystackPaymentDialog
           canResend={payment.canResend}
           onResend={payment.resend}
           open={payment.phase !== "idle"}

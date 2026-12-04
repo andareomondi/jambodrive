@@ -108,7 +108,7 @@ export async function initiateFacilitatorCharge(
   phone: string,
   amount: number,
   reference: string,
-): Promise<{ success: boolean; error?: string; paymentMayBePending?: boolean }> {
+): Promise<{ success: boolean; authorizationUrl?: string; error?: string; paymentMayBePending?: boolean }> {
   const supabase = await requireFacilitatorAccess();
 
   if (!bookingId || !Number.isSafeInteger(amount) || amount < 1) {
@@ -131,7 +131,9 @@ export async function initiateFacilitatorCharge(
     actorId: user?.id ?? null,
   });
 
-  if (reply.httpStatus === 200) return { success: true };
+  if (reply.httpStatus === 200) {
+    return { success: true, authorizationUrl: reply.body.authorizationUrl };
+  }
   return {
     success: false,
     error: reply.body.error,

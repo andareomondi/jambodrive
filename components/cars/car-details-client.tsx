@@ -290,14 +290,12 @@ export function CarDetailsClient({ car, rentalSearch }: CarDetailsClientProps) {
           if (failureUpdateError) {
             console.error("[CarDetails] Could not record rejected M-Pesa request:", failureUpdateError);
           }
-          throw new Error(stkData.error ?? "M-Pesa STK request failed.");
+          throw new Error(stkData.error ?? "Paystack checkout could not start.");
         }
 
-        if (stkData.paymentMayBePending) {
-          setPaymentMessage(
-            stkData.error ??
-              "The payment request may have reached M-Pesa. Do not retry if you approved it; we are checking its status.",
-          );
+        if (typeof stkData.authorizationUrl === "string" && stkData.authorizationUrl) {
+          window.location.assign(stkData.authorizationUrl);
+          return;
         }
         setModalStep("waiting_pin");
 

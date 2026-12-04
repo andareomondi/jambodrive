@@ -338,7 +338,7 @@ export function BookingForm({
             </div>
 
             <div className="space-y-2">
-              <Label htmlFor="phone">M-Pesa Phone Number</Label>
+              <Label htmlFor="phone">Paystack Phone / Contact Number</Label>
               <Input
                 id="phone"
                 type="tel"

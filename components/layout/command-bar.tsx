@@ -10,7 +10,7 @@ const actions = [
   { title: "Find a tour", detail: "Explore destinations across Kenya", href: "/tours", icon: MapPin },
   { title: "Check airport pickups", detail: "View or plan airport transfers", href: "/airport-pickup", icon: Plane },
   { title: "Open my dashboard", detail: "Bookings, payments and requests", href: "/dashboard", icon: LayoutDashboard },
-  { title: "Payment and support", detail: "Get help with M-Pesa or a booking", href: "/contact", icon: CreditCard },
+  { title: "Payment and support", detail: "Get help with Paystack or a booking", href: "/contact", icon: CreditCard },
   { title: "Sign in", detail: "Access your Cosmara account", href: "/auth/login", icon: ShieldCheck },
 ];
 

@@ -24,7 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { MpesaPaymentDialog } from "@/components/booking/mpesa-payment-dialog";
+import { PaystackPaymentDialog } from "@/components/booking/paystack-payment-dialog";
 import { AppImage } from "@/components/ui/app-image";
 import { useMpesaPayment } from "@/hooks/use-mpesa-payment";
 import { uploadTourImage } from "@/lib/upload-image";
@@ -335,6 +335,7 @@ export function ToursSection({
         }
         return {
           success: Boolean(result.success),
+          authorizationUrl: typeof result.authorizationUrl === "string" ? result.authorizationUrl : undefined,
           error: result.error ?? null,
           paymentMayBePending: Boolean(result.paymentMayBePending),
         };
@@ -380,7 +381,7 @@ export function ToursSection({
 
   return (
     <section className="space-y-6">
-      <MpesaPaymentDialog
+      <PaystackPaymentDialog
         open={payment.phase !== "idle"}
         state={payment.phase === "idle" ? "processing" : payment.phase}
         phone={paymentProgressRequest?.mpesa_phone}

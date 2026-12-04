@@ -35,7 +35,7 @@ export const metadata: Metadata = {
     template: "%s | Cosmara Car Hire",
   },
   description:
-    "Book affordable car hire in Nairobi, request a wedding transport quote, or arrange a Nairobi airport pickup with an upfront fare. Explore available vehicles and pay securely with M-Pesa.",
+    "Book affordable car hire in Nairobi, request a wedding transport quote, or arrange a Nairobi airport pickup with an upfront fare. Explore available vehicles and pay securely with Paystack.",
   keywords: [
     "car hire Nairobi",
     "car rental Kenya",

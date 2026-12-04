@@ -20,7 +20,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import type { Booking } from "@/types"; // Make sure to import Booking type
 import { useMpesaPayment } from "@/hooks/use-mpesa-payment";
-import { MpesaPaymentDialog } from "@/components/booking/mpesa-payment-dialog";
+import { PaystackPaymentDialog } from "@/components/booking/paystack-payment-dialog";
 
 interface BookingFormData {
   car_id: string;
@@ -252,6 +252,7 @@ export function BookingModal({
 
           return {
             success: Boolean(stkData.success),
+            authorizationUrl: typeof stkData.authorizationUrl === "string" ? stkData.authorizationUrl : undefined,
             error: stkData.error ?? null,
             paymentMayBePending: Boolean(stkData.paymentMayBePending),
           };
@@ -299,7 +300,7 @@ export function BookingModal({
             <span className="sr-only">Close</span>
           </Dialog.Close>
 
-          <MpesaPaymentDialog
+          <PaystackPaymentDialog
 
             canResend={payment.canResend}
 

@@ -25,7 +25,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import * as Dialog from "@radix-ui/react-dialog";
-import { MpesaPaymentDialog } from "@/components/booking/mpesa-payment-dialog";
+import { PaystackPaymentDialog } from "@/components/booking/paystack-payment-dialog";
 import {
   cancelWeddingEventEnquiry,
   getAdminWeddingEventRequests,
@@ -311,8 +311,8 @@ export function WeddingEventsSection({
             );
             toast.success(
               result.paymentMayBePending
-                ? "Payment request may have reached M-Pesa. Check status before retrying."
-                : "M-Pesa payment prompt sent.",
+                ? "Payment request may still be processing. Check status before retrying."
+                : "Paystack checkout opened.",
             );
             setPaymentRequest(null);
             setPaymentPhone("");
@@ -321,6 +321,7 @@ export function WeddingEventsSection({
 
           return {
             success: Boolean(result.success),
+            authorizationUrl: typeof result.authorizationUrl === "string" ? result.authorizationUrl : undefined,
             error: result.error ?? null,
             paymentMayBePending: Boolean(result.paymentMayBePending),
           };
@@ -397,7 +398,7 @@ export function WeddingEventsSection({
 
   return (
     <Card className="overflow-hidden border-border shadow-sm">
-      <MpesaPaymentDialog
+      <PaystackPaymentDialog
         canResend={weddingPayment.canResend}
         onResend={weddingPayment.resend}
         open={weddingPayment.phase !== "idle"}

@@ -39,6 +39,7 @@ export interface MpesaWatch {
 
 export interface MpesaInitiateResult {
   success: boolean;
+  authorizationUrl?: string;
   error?: string | null;
   /** True when M-Pesa may still have accepted the prompt. Never a hard failure. */
   paymentMayBePending?: boolean;
@@ -91,7 +92,7 @@ const RESEND_AFTER_MS = 45_000;
 const MAX_POLL_MS = 10 * 60_000;
 
 export const MPESA_DEFAULT_WAITING_MESSAGE =
-  "Enter your M-Pesa PIN to approve the prompt. We will confirm once M-Pesa verifies the payment.";
+  "Complete checkout in the Paystack window. We will confirm once Paystack verifies the payment.";
 
 const EMPTY_OUTCOME: MpesaOutcome = { receiptNumber: null, amount: null, reason: null };
 
@@ -235,6 +236,11 @@ export function useMpesaPayment(handlers: {
             ...EMPTY_OUTCOME,
             reason: result.error ?? "M-Pesa request failed.",
           });
+          return;
+        }
+
+        if (result.authorizationUrl) {
+          window.location.assign(result.authorizationUrl);
           return;
         }
 

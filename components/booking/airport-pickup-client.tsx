@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { createAirportPickupRequest } from "@/lib/actions/airport-pickups";
-import { MpesaPaymentDialog } from "@/components/booking/mpesa-payment-dialog";
+import { PaystackPaymentDialog } from "@/components/booking/paystack-payment-dialog";
 import { AnimatedNumber } from "@/components/motion/animated-number";
 import { BookingStepper } from "@/components/booking/booking-stepper";
 import { AppImage } from "@/components/ui/app-image";
@@ -127,6 +127,7 @@ export function AirportPickupClient({ rates }: AirportPickupClientProps) {
         const result = await response.json();
         return {
           success: Boolean(result.success),
+          authorizationUrl: typeof result.authorizationUrl === "string" ? result.authorizationUrl : undefined,
           error: result.error ?? null,
           paymentMayBePending: Boolean(result.paymentMayBePending),
         };
@@ -155,7 +156,7 @@ export function AirportPickupClient({ rates }: AirportPickupClientProps) {
         <div className="absolute inset-0 bg-gradient-to-b from-black/75 via-black/60 to-black/85" />
       </div>
 
-      <MpesaPaymentDialog
+      <PaystackPaymentDialog
         canResend={payment.canResend}
         onResend={payment.resend}
         open={payment.phase !== "idle"}

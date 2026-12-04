@@ -33,7 +33,7 @@ import {
 } from "lucide-react";
 import type { AirportPickup, AirportPickupStatus, Booking } from "@/types";
 import { useMpesaPayment } from "@/hooks/use-mpesa-payment";
-import { MpesaPaymentDialog } from "@/components/booking/mpesa-payment-dialog";
+import { PaystackPaymentDialog } from "@/components/booking/paystack-payment-dialog";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -485,6 +485,7 @@ ${customNotes || "None."}
         );
         return {
           success: Boolean(stkResponse.success),
+          authorizationUrl: stkResponse.authorizationUrl,
           error: stkResponse.error ?? null,
           paymentMayBePending: Boolean(stkResponse.paymentMayBePending),
         };
@@ -867,7 +868,7 @@ ${customNotes || "None."}
       />
 
       {/* Fee payments: shared M-Pesa modal */}
-      <MpesaPaymentDialog
+      <PaystackPaymentDialog
         open={payment.phase !== "idle"}
         state={returnError ? "failed" : payment.phase === "idle" ? "processing" : payment.phase}
         phone={overridePhone || selectedBooking?.profiles?.phone}

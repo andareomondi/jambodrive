@@ -13,7 +13,7 @@ import {
   XCircle,
 } from "lucide-react";
 
-export type MpesaPaymentDialogState = "processing" | "waiting" | "success" | "failed";
+export type PaystackPaymentDialogState = "processing" | "waiting" | "success" | "failed";
 
 // Official Cosmara M-Pesa support line
 export const MPESA_SUPPORT_NUMBER = "254758500943";
@@ -26,7 +26,7 @@ export const MPESA_SUPPORT_NUMBER = "254758500943";
  * It cannot be dismissed while a prompt is pending, except after the slow
  * notice (`canDismiss`). Then the payment keeps tracking in the database.
  */
-export function MpesaPaymentDialog({
+export function PaystackPaymentDialog({
   open,
   state,
   phone,
@@ -42,7 +42,7 @@ export function MpesaPaymentDialog({
   supportPhone = MPESA_SUPPORT_NUMBER,
 }: {
   open: boolean;
-  state: MpesaPaymentDialogState;
+  state: PaystackPaymentDialogState;
   phone?: string | null;
   amount?: number | null;
   description: string;
@@ -123,14 +123,14 @@ export function MpesaPaymentDialog({
               <Loader2 className="h-12 w-12 animate-spin text-primary" />
               <div>
                 <Dialog.Title className="mb-1 text-xl font-bold text-foreground">
-                  Connecting to M-Pesa
+                  Opening Paystack Checkout
                 </Dialog.Title>
                 <Dialog.Description
                   role="status"
                   aria-live="polite"
                   className="text-sm text-muted-foreground"
                 >
-                  Preparing your {description} payment and reaching Safaricom...
+                  Preparing secure checkout for your {description} payment...
                 </Dialog.Description>
               </div>
             </div>
@@ -159,20 +159,14 @@ export function MpesaPaymentDialog({
 
               <div>
                 <Dialog.Title className="mb-2 text-xl font-bold text-foreground">
-                  Check your phone
+                  Complete checkout
                 </Dialog.Title>
                 <Dialog.Description
                   role="status"
                   aria-live="polite"
                   className="text-sm leading-6 text-muted-foreground"
                 >
-                  An M-Pesa prompt has been sent
-                  {phone ? (
-                    <>
-                      {" "}to <span className="font-medium text-foreground">{phone}</span>
-                    </>
-                  ) : null}
-                  . Enter your PIN to approve
+                  Paystack is awaiting confirmation for this payment
                   {amount != null && amount > 0 ? (
                     <>
                       {" "}
@@ -262,7 +256,7 @@ export function MpesaPaymentDialog({
               {receiptNumber && (
                 <div className="flex w-full items-center justify-between rounded-2xl border border-border bg-background p-4 text-left">
                   <div>
-                    <p className="text-xs uppercase text-muted-foreground">M-Pesa receipt</p>
+                    <p className="text-xs uppercase text-muted-foreground">Paystack receipt</p>
                     <span className="font-mono text-lg font-bold text-foreground">
                       {receiptNumber}
                     </span>
@@ -312,7 +306,7 @@ export function MpesaPaymentDialog({
                     onClick={onResend}
                     className="w-full rounded-xl bg-primary px-5 py-3 font-semibold text-primary-foreground transition-opacity hover:opacity-90"
                   >
-                    Send a new M-Pesa prompt
+                    Try Paystack checkout again
                   </button>
                 )}
                 {onRetry && (
