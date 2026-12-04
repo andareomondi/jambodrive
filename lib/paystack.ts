@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createHmac } from "node:crypto";
+import { sendBookingReceipt, sendPickupReceipt } from "@/lib/email/receipts";
 
 export type PaymentKind =
   "booking" | "airport" | "wedding" | "tour" | "facilitator";
@@ -153,7 +154,7 @@ export const PAYSTACK_RECORD_CONFIG: Record<PaymentKind, RecordConfig> = {
     failedValue: "failed",
     amountColumn: "paid_amount",
     select:
-      "id, profile_id, status, total_price, paid_amount, mpesa_receipt_number, checkout_request_id, payment_failure_reason",
+      "id, profile_id, car_id, status, total_price, paid_amount, mpesa_receipt_number, checkout_request_id, payment_failure_reason",
   },
 
   airport: {
@@ -197,6 +198,40 @@ export const PAYSTACK_RECORD_CONFIG: Record<PaymentKind, RecordConfig> = {
       "id, profile_id, status, paid_amount, mpesa_receipt_number, checkout_request_id, payment_failure_reason",
   },
 };
+
+/**
+ * Everything that happens once a payment is recorded as paid: the car is taken
+ * off the market and the receipt email goes out. Runs only for the request that
+ * made the change, so the webhook, the callback and the status check cannot repeat
+ * it. A failure here is logged and never reverts the payment.
+ */
+async function afterPaid(
+  admin: SupabaseClient,
+  kind: PaymentKind,
+  id: string,
+  record: Record<string, unknown>,
+) {
+  if (kind === "booking" && typeof record.car_id === "string") {
+    const { error } = await admin
+      .from("cars")
+      .update({ available: false })
+      .eq("id", record.car_id);
+    if (error)
+      console.error(
+        `[Paystack] Payment saved for booking ${id}, but the car could not be marked unavailable:`,
+        error,
+      );
+  }
+  try {
+    if (kind === "booking") await sendBookingReceipt(admin, id);
+    if (kind === "airport") await sendPickupReceipt(admin, id);
+  } catch (error) {
+    console.error(
+      `[Paystack] Payment saved for ${kind} ${id}, but the receipt email failed:`,
+      error,
+    );
+  }
+}
 
 export async function settlePaystackPayment(
   admin: SupabaseClient,
@@ -262,6 +297,7 @@ export async function settlePaystackPayment(
       amount: null,
     };
 
+  let outcome: PaymentStatusResult | null = null;
   try {
     const transaction = await verifyPaystackTransaction(reference);
     if (transaction.status === "success") {
@@ -277,18 +313,21 @@ export async function settlePaystackPayment(
         updates.status = config.paidValue;
       if (kind === "wedding") updates.status = "confirmed";
       if (kind === "airport") updates.status = "requested";
-      const { error: updateError } = await admin
+      // Only the request that actually changes the row counts as the settlement.
+      const { data: changed, error: updateError } = await admin
         .from(config.table)
         .update(updates)
-        .eq("id", id);
+        .eq("id", id)
+        .neq(config.statusColumn, config.paidValue)
+        .select("id");
       if (updateError) throw updateError;
-      return {
+      outcome = {
         status: config.paidValue,
         pending: false,
         reason: null,
         receiptNumber: transaction.reference,
         amount,
-        settled: true,
+        settled: Boolean(changed?.length),
       };
     }
     if (
@@ -297,13 +336,15 @@ export async function settlePaystackPayment(
       transaction.status === "reversed"
     ) {
       const reason = `Paystack ${transaction.status} the payment.`;
+      // Never overwrite a payment that another request has already recorded as paid.
       await admin
         .from(config.table)
         .update({
           [config.statusColumn]: config.failedValue,
           payment_failure_reason: reason,
         })
-        .eq("id", id);
+        .eq("id", id)
+        .neq(config.statusColumn, config.paidValue);
       return {
         status: config.failedValue,
         pending: false,
@@ -315,6 +356,11 @@ export async function settlePaystackPayment(
     }
   } catch (error) {
     console.error("[Paystack] Status verification failed:", error);
+  }
+
+  if (outcome) {
+    if (outcome.settled) await afterPaid(admin, kind, id, record);
+    return outcome;
   }
 
   return {
