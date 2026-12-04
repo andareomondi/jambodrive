@@ -30,6 +30,7 @@ const PUBLIC_ROUTES = new Set([
   "/auth/update-password",
   "/auth/confirm",
   "/auth/error",
+  "/offline",
 ]);
 
 const PUBLIC_PREFIXES = ["/cars/", "/api/paystack/", "/_next/", "/favicon", "/logo", "/hero/", "/car/"];
