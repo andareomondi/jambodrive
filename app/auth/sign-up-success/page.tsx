@@ -23,7 +23,7 @@ async function SuccessContent({
     <Card className="w-full rounded-2xl border-border/80 bg-card/95 p-7 text-center shadow-2xl backdrop-blur-md transition-all duration-300 animate-in fade-in-0 slide-in-from-bottom-3 sm:p-8">
       <div className="space-y-5">
         <div className="relative mx-auto flex h-14 w-14 items-center justify-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500 ring-4 ring-emerald-500/10 animate-in zoom-in-75 duration-300">
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500 border border-transparent ring-4 ring-emerald-500/10 animate-in zoom-in-75 duration-300">
             <CheckCircle2 className="h-6 w-6" />
           </div>
           <AppImage

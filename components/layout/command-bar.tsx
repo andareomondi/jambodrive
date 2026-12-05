@@ -74,7 +74,7 @@ export function CommandBar() {
               <kbd className="rounded-md border border-border px-2 py-1 text-xs text-muted-foreground">Esc</kbd>
             </div>
 
-            <div className="max-h-[420px] overflow-y-auto p-2">
+            <div className="max-h-[420px] overflow-y-auto overscroll-contain p-2">
               {filtered.map((action) => {
                 const Icon = action.icon;
                 return (

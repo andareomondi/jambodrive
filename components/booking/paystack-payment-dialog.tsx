@@ -110,7 +110,7 @@ export function PaystackPaymentDialog({
           onInteractOutside={(event) => {
             if (!closable) event.preventDefault();
           }}
-          className="fixed left-1/2 top-1/2 z-[80] max-h-[90vh] w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-3xl border border-border bg-card p-7 text-center shadow-2xl"
+          className="fixed left-1/2 top-1/2 z-[80] max-h-[90vh] w-[calc(100%-2rem)] max-w-sm -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-3xl border border-border bg-card p-7 text-center shadow-2xl"
         >
           <motion.div
             key={state}

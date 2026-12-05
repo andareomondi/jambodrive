@@ -17,7 +17,7 @@ function StoryCard({ feature, index, progress }: { feature: (typeof FEATURES)[nu
   const Icon = feature.icon;
   return (
     <motion.div style={{ scale }} className="group relative overflow-hidden rounded-[26px] border border-border/70 bg-card/75 p-6 shadow-[0_20px_55px_rgba(0,0,0,0.14)] backdrop-blur-sm">
-      <div className="mb-7 flex h-11 w-11 items-center justify-center rounded-2xl bg-accent/10 ring-1 ring-inset ring-accent/20 group-hover:bg-accent">
+      <div className="mb-7 flex h-11 w-11 items-center justify-center rounded-2xl bg-accent/10 border border-transparent ring-1 ring-inset ring-accent/20 group-hover:bg-accent">
         <Icon className="h-5 w-5 text-accent group-hover:text-accent-foreground" />
       </div>
       <motion.span style={{ opacity }} className="absolute right-5 top-5 text-2xl font-bold tabular-nums text-accent/25">{feature.value}</motion.span>

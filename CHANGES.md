@@ -91,3 +91,9 @@ Tutorial scaffolding, `hero.tsx` and its logos, `deploy-button`, `env-var-warnin
 - `assertCanChangeBooking` replaces two copies of the owner-or-staff check in `lib/actions/bookings.ts`.
 - The reminder bar stores each reminder's icon and style, instead of mapping a tone.
 
+
+## UI polish pass
+- Decorative rings (`ring-*` used as an edge) now have a `border border-transparent` beneath them, so forced-colors mode still draws an edge. Eight elements: auth shell, navbar logo, help button, testimonial frame, why-card icon, dashboard avatar, and the three auth status icons. The booking stepper already had a border.
+- Scrollable dialogs, menus and selects use `overscroll-contain`, so scrolling past their end does not scroll the page behind. Eighteen containers.
+- Edit profile, manage booking, booking summary and deposit dialogs use `rounded-2xl`, like the other dialogs. The payment dialog uses `rounded-2xl` too.
+- Not done: `hover:` styling is not gated behind `@media (hover: hover)`. Tailwind 3 does not gate it, and 315 uses across 55 files need a build-config change.

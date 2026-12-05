@@ -88,7 +88,7 @@ export default function UpdatePasswordPage() {
           <div className="mb-6 text-center">
             <div className="mb-3 flex justify-center">
               {done ? (
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500 ring-4 ring-emerald-500/10 animate-in zoom-in-75 duration-300">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500 border border-transparent ring-4 ring-emerald-500/10 animate-in zoom-in-75 duration-300">
                   <CheckCircle2 className="h-6 w-6" />
                 </div>
               ) : (

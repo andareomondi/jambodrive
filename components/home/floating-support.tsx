@@ -74,7 +74,7 @@ export function FloatingSupport() {
       {/* Trigger */}
       <Dialog.Trigger asChild>
         <Button
-          className="fixed bottom-5 right-4 h-14 w-14 bg-accent hover:bg-accent/90 text-accent-foreground rounded-full shadow-2xl hover:scale-110 transition-all z-50 ring-4 ring-accent/20 sm:bottom-6 sm:right-6"
+          className="fixed bottom-5 right-4 h-14 w-14 bg-accent hover:bg-accent/90 text-accent-foreground rounded-full shadow-2xl hover:scale-110 transition-all z-50 border border-transparent ring-4 ring-accent/20 sm:bottom-6 sm:right-6"
           size="icon"
           aria-label="Open support"
         >
@@ -85,7 +85,7 @@ export function FloatingSupport() {
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
 
-        <Dialog.Content className="fixed bottom-[5.25rem] left-4 right-4 z-50 max-h-[75vh] w-auto overflow-y-auto rounded-2xl border border-border bg-card shadow-2xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-bottom-2 data-[state=open]:slide-in-from-bottom-2 sm:left-auto sm:right-6 sm:w-80 sm:bottom-24">
+        <Dialog.Content className="fixed bottom-[5.25rem] left-4 right-4 z-50 max-h-[75vh] w-auto overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card shadow-2xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-bottom-2 data-[state=open]:slide-in-from-bottom-2 sm:left-auto sm:right-6 sm:w-80 sm:bottom-24">
           {/* Header */}
           <div className="flex items-center justify-between p-5 border-b border-border">
             <div>

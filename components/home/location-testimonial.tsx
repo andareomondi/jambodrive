@@ -153,7 +153,7 @@ export function LocationTestimonial() {
               referrerPolicy="no-referrer-when-downgrade"
               title="Cosmara Car Hire Location Map"
             />
-            <div className="absolute inset-0 pointer-events-none ring-1 ring-black/5 rounded-3xl" />
+            <div className="absolute inset-0 pointer-events-none border border-transparent ring-1 ring-black/5 rounded-3xl" />
           </div>
         </div>
       </div>

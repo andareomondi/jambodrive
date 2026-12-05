@@ -8,7 +8,7 @@ export function BrandLogo({ size = 40 }: { size?: number }) {
       width={size}
       height={size}
       priority
-      className="mx-auto rounded-full ring-1 ring-border shadow-xs"
+      className="mx-auto rounded-full border border-transparent ring-1 ring-border shadow-xs"
     />
   );
 }

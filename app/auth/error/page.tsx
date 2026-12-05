@@ -36,7 +36,7 @@ export default function AuthErrorPage({
         <Card className="rounded-2xl border-border/80 bg-card/95 p-7 text-center shadow-2xl backdrop-blur-md transition-all duration-300 animate-in fade-in-0 slide-in-from-bottom-3 sm:p-8">
           <div className="mb-6 space-y-3">
             <div className="relative mx-auto flex h-14 w-14 items-center justify-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-destructive/15 text-destructive ring-4 ring-destructive/10 animate-in zoom-in-75 duration-300">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-destructive/15 text-destructive border border-transparent ring-4 ring-destructive/10 animate-in zoom-in-75 duration-300">
                 <AlertCircle className="h-6 w-6" />
               </div>
               <AppImage

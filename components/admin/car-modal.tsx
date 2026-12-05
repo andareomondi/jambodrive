@@ -399,7 +399,7 @@ export function CarModal({
           </div>
 
           {/* Form Body */}
-          <div className="flex-1 overflow-y-auto p-6">
+          <div className="flex-1 overflow-y-auto overscroll-contain p-6">
             <form
               id="car-form"
               onSubmit={handleSubmit(onSubmit)}

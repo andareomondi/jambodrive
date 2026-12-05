@@ -117,7 +117,7 @@ export function BookingForm({
               sideOffset={4}
               className="z-50 w-[var(--radix-select-trigger-width)] max-h-[var(--radix-select-content-available-height)] overflow-hidden rounded-md border border-border bg-card text-foreground shadow-md animate-in fade-in-80"
             >
-              <Select.Viewport className="max-h-[min(60vh,var(--radix-select-content-available-height))] overflow-y-auto p-1">
+              <Select.Viewport className="max-h-[min(60vh,var(--radix-select-content-available-height))] overflow-y-auto overscroll-contain p-1">
                 {RENTAL_LOCATION_GROUPS.map((group) => (
                   <Select.Group key={group.county}>
                     <Select.Label className="px-2 py-1.5 text-xs font-semibold text-muted-foreground">

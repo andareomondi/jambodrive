@@ -217,7 +217,7 @@ export function Navbar() {
               alt="Cosmara Logo"
               width={38}
               height={38}
-              className="rounded-full ring-1 ring-white/15"
+              className="rounded-full border border-transparent ring-1 ring-white/15"
               priority
             />
             <span

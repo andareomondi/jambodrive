@@ -564,7 +564,7 @@ export function DashboardClient({
         {/* ── Profile card ── */}
         <Card className="overflow-hidden rounded-2xl border border-border shadow-sm">
           <div className="flex flex-col items-center gap-8 p-6 md:flex-row md:items-start md:p-8">
-            <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full ring-2 ring-border">
+            <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full border border-transparent ring-2 ring-border">
               {currentProfile.profile_image ? (
                 <AppImage
                   src={currentProfile.profile_image}

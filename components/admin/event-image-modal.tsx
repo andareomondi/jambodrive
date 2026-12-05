@@ -156,7 +156,7 @@ return (
           {/* Form wrapper gets overflow-hidden so the child can scroll */}
           <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col overflow-hidden">
             {/* Scrollable Form Body: Added overflow-y-auto */}
-            <div className="p-6 space-y-5 overflow-y-auto">
+            <div className="p-6 space-y-5 overflow-y-auto overscroll-contain">
               {/* Image upload */}
               <div className="space-y-2">
                 <Label className="text-xs font-semibold uppercase tracking-wider">

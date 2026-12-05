@@ -84,6 +84,23 @@ export function AirportPickupClient({ rates }: AirportPickupClientProps) {
       toast.error("Choose an available airport route.");
       return;
     }
+    // if absurd passenger or luggage counts, don't even try to submit
+    if (
+      Number(passengerCount) < 1 ||
+      Number(passengerCount) > 10 ||
+      Number(luggageCount) < 0 ||
+      Number(luggageCount) > 50
+    ) {
+      toast.error("Passenger or luggage count is out of range.");
+      return;
+    }
+    if (!contactPhone.match(/^07\d{8}$/)) {
+      toast.error("Enter a valid M-Pesa phone number (07XX XXX XXX).");
+      return;
+    }
+
+    payment.reset();
+    setPickup(null);
 
     const request = await runCustomerAction(() =>
       createAirportPickupRequest({
@@ -117,14 +134,19 @@ export function AirportPickupClient({ rates }: AirportPickupClientProps) {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            action: "initiate", kind: "airport", id: request.id,
+            action: "initiate",
+            kind: "airport",
+            id: request.id,
             phone: contactPhone,
           }),
         });
         const result = await response.json();
         return {
           success: Boolean(result.success),
-          authorizationUrl: typeof result.authorizationUrl === "string" ? result.authorizationUrl : undefined,
+          authorizationUrl:
+            typeof result.authorizationUrl === "string"
+              ? result.authorizationUrl
+              : undefined,
           error: result.error ?? null,
           paymentMayBePending: Boolean(result.paymentMayBePending),
         };
@@ -216,7 +238,9 @@ export function AirportPickupClient({ rates }: AirportPickupClientProps) {
       ) : (
         <div className="mx-auto grid max-w-6xl gap-8 px-4 pb-20 sm:px-6 lg:grid-cols-[1fr_0.72fr] lg:items-start lg:px-8">
           <Card className="rounded-2xl border-border/80 bg-card/95 p-5 shadow-2xl backdrop-blur-md sm:p-7">
-            <div className="mb-5"><BookingStepper step="details" /></div>
+            <div className="mb-5">
+              <BookingStepper step="details" />
+            </div>
             <form
               onSubmit={handleSubmit}
               className="space-y-5"
@@ -409,9 +433,14 @@ export function AirportPickupClient({ rates }: AirportPickupClientProps) {
                   Route fare
                 </span>
                 <span className="text-2xl font-bold text-foreground">
-                  {selectedRate
-                    ? <><span className="mr-1">KSh</span><AnimatedNumber value={selectedRate.fare_amount} /></>
-                    : "—"}
+                  {selectedRate ? (
+                    <>
+                      <span className="mr-1">KSh</span>
+                      <AnimatedNumber value={selectedRate.fare_amount} />
+                    </>
+                  ) : (
+                    "—"
+                  )}
                 </span>
               </div>
 

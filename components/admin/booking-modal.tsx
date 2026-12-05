@@ -294,7 +294,7 @@ export function BookingModal({
     >
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-[500px] -translate-x-1/2 -translate-y-1/2 max-h-[85vh] overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95">
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-[500px] -translate-x-1/2 -translate-y-1/2 max-h-[85vh] overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card p-6 shadow-xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95">
           <Dialog.Close className="absolute right-4 top-4 rounded-md p-1 text-muted-foreground hover:text-foreground transition-colors focus:outline-none focus:ring-2 focus:ring-ring">
             <X className="h-4 w-4" />
             <span className="sr-only">Close</span>
@@ -406,7 +406,7 @@ export function BookingModal({
                         </Select.Trigger>
                         <Select.Portal>
                           <Select.Content className="z-50 min-w-[8rem] overflow-hidden rounded-xl border border-border bg-card shadow-lg">
-                            <Select.Viewport className="p-1 max-h-[200px] overflow-y-auto">
+                            <Select.Viewport className="p-1 max-h-[200px] overflow-y-auto overscroll-contain">
                               <Select.Item
                                 value="none"
                                 className="relative flex cursor-pointer select-none items-center rounded-lg px-3 py-2.5 text-sm text-foreground hover:bg-accent/10 focus:bg-accent/10 outline-none"
