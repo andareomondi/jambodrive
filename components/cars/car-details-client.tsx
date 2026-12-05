@@ -754,7 +754,7 @@ export function CarDetailsClient({ car, rentalSearch }: CarDetailsClientProps) {
                       className="w-1/3"
                       disabled={isSubmitting}
                     >
-                      Edit Info
+                      Back
                     </Button>
                     <Button
                       type="button"

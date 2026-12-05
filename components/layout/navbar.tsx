@@ -4,7 +4,7 @@ import Link from "next/link";
 import { AppImage } from "@/components/ui/app-image";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { useState, useEffect, useMemo, useCallback } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,6 +17,11 @@ import {
   Plane,
   Building,
   PartyPopper,
+  ChevronDown,
+  ShieldCheck,
+  Briefcase,
+  Sparkles,
+  Compass,
 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
@@ -69,6 +74,53 @@ const BOOKING_SERVICES = [
   },
 ] as const;
 
+const OUR_SERVICES_LINKS = [
+  {
+    href: "https://cosmara.co.ke/cars",
+    title: "Car Hire",
+    desc: "Self-drive & chauffeured fleet",
+    icon: CarFront,
+    comingSoon: false,
+  },
+  {
+    href: surfacePath("tours"),
+    title: "Tours",
+    desc: "Curated trips & destinations",
+    icon: MapIcon,
+    comingSoon: false,
+  },
+  {
+    href: surfacePath("airport"),
+    title: "Airport Pickups",
+    desc: "Punctual terminal transfers",
+    icon: Plane,
+    comingSoon: false,
+  },
+  {
+    href: surfacePath("weddings"),
+    title: "Wedding Events",
+    desc: "Bridal & convoy fleet packages",
+    icon: PartyPopper,
+    comingSoon: false,
+  },
+] as const;
+
+// Toggle or customize car categories as needed
+const CAR_CATEGORIES = [
+  {
+    label: "SUVs & Crossovers",
+    href: "https://cosmara.co.ke/cars?category=suv",
+  },
+  {
+    label: "Luxury & Executive",
+    href: "https://cosmara.co.ke/cars?category=luxury",
+  },
+  { label: "4x4 & Safari", href: "https://cosmara.co.ke/cars?category=4x4" },
+  { label: "Sedans & City", href: "https://cosmara.co.ke/cars?category=sedan" },
+] as const;
+
+const SHOW_CATEGORIES_IN_MENU = true;
+
 const TRANSPARENT_ROUTES = new Set([
   "/",
   "/tours",
@@ -90,6 +142,17 @@ export function Navbar() {
   const [isOpen, setIsOpen] = useState(false);
   const [isBookModalOpen, setIsBookModalOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+
+  // Desktop dropdown states
+  const [servicesOpen, setServicesOpen] = useState(false);
+  const [staffOpen, setStaffOpen] = useState(false);
+
+  // Mobile accordion states
+  const [mobileServicesOpen, setMobileServicesOpen] = useState(true);
+  const [mobileStaffOpen, setMobileStaffOpen] = useState(true);
+
+  const navRef = useRef<HTMLElement | null>(null);
+  const menuOpenScrollYRef = useRef<number>(0);
 
   useEffect(() => {
     const supabase = createClient();
@@ -137,44 +200,86 @@ export function Navbar() {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
+  // Record scroll position when mobile menu opens
+  useEffect(() => {
+    if (isOpen) {
+      menuOpenScrollYRef.current = window.scrollY;
+    }
+  }, [isOpen]);
+
+  // Update navbar scrolled state & auto-close mobile menu when scrolling
   useEffect(() => {
     const handleScroll = () => {
-      setScrolled(window.scrollY > 4);
+      const currentY = window.scrollY;
+      setScrolled(currentY > 4);
+
+      if (isOpen && Math.abs(currentY - menuOpenScrollYRef.current) > 24) {
+        setIsOpen(false);
+      }
     };
     handleScroll();
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
+  }, [isOpen]);
+
+  // Close desktop dropdowns on outside click or Escape
+  useEffect(() => {
+    const handlePointerDown = (e: MouseEvent) => {
+      if (navRef.current && !navRef.current.contains(e.target as Node)) {
+        setServicesOpen(false);
+        setStaffOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setServicesOpen(false);
+        setStaffOpen(false);
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, []);
+
+  const closeAll = useCallback(() => {
+    setIsOpen(false);
+    setIsBookModalOpen(false);
+    setServicesOpen(false);
+    setStaffOpen(false);
   }, []);
 
   const handleLogout = useCallback(async () => {
     const supabase = createClient();
     try {
       await supabase.auth.signOut();
-      setIsOpen(false);
+      closeAll();
       toast.success("Logged out successfully!");
     } catch {
       toast.error("Error logging out. Please try again.");
     }
-  }, []);
-
-  const closeAll = useCallback(() => {
-    setIsOpen(false);
-    setIsBookModalOpen(false);
-  }, []);
+  }, [closeAll]);
 
   const isLoggedIn = useMemo(() => !!user, [user]);
+  const isAdmin = role === "super_admin" || role === "admin";
+  const isFacilitator = role === "facilitator" || isAdmin;
+  const hasStaffAccess = isAdmin || isFacilitator;
+
   const isTransparentRoute = TRANSPARENT_ROUTES.has(pathname);
-  const transparentOverlay = isTransparentRoute && !scrolled;
+  const transparentOverlay = isTransparentRoute && !scrolled && !isOpen;
 
   const desktopNavLinkClass = cn(
-    "font-display rounded-full px-3.5 py-2 text-lg font-semibold tracking-wide text-foreground/85 transition-colors duration-200 hover:bg-white/8 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
-    transparentOverlay && "text-white/90 hover:bg-white/10 hover:text-white",
+    "font-display inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-base font-semibold tracking-wide text-foreground/85 transition-colors duration-200 hover:bg-white/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+    transparentOverlay && "text-white/90 hover:bg-white/12 hover:text-white",
   );
 
   const handleServiceClick = useCallback(
     (
       e: React.MouseEvent<HTMLAnchorElement>,
-      service: (typeof BOOKING_SERVICES)[number],
+      service: { title: string; comingSoon?: boolean },
     ) => {
       if (service.comingSoon) {
         e.preventDefault();
@@ -190,17 +295,18 @@ export function Navbar() {
 
   return (
     <nav
+      ref={navRef}
       className={cn(
         "left-0 right-0 z-50 border-b backdrop-blur-xl transition-all duration-300",
         isTransparentRoute
-          ? scrolled
-            ? "fixed top-0 border-border/80 bg-background/90 shadow-lg shadow-black/10"
+          ? scrolled || isOpen
+            ? "fixed top-0 border-border/80 bg-background/85 shadow-lg shadow-black/10"
             : "absolute top-0 border-transparent bg-transparent shadow-none backdrop-blur-none"
           : cn(
               "sticky top-0",
               scrolled
-                ? "border-border/80 bg-background/90 shadow-lg shadow-black/10"
-                : "border-border/70 bg-background/85 shadow-sm shadow-black/5",
+                ? "border-border/80 bg-background/85 shadow-lg shadow-black/10"
+                : "border-border/70 bg-background/80 shadow-sm shadow-black/5",
             ),
       )}
     >
@@ -235,61 +341,219 @@ export function Navbar() {
             <Link
               href="https://cosmara.co.ke"
               prefetch={true}
+              onClick={closeAll}
               className={`relative ${desktopNavLinkClass}`}
             >
               Home
-              {pathname === "/" && <motion.span layoutId="nav-active" className="absolute inset-x-3 -bottom-1 h-0.5 rounded-full bg-accent" />}
+              {pathname === "/" && (
+                <motion.span
+                  layoutId="nav-active"
+                  className="absolute inset-x-3 -bottom-1 h-0.5 rounded-full bg-accent"
+                />
+              )}
             </Link>
+
             <Link
               href="https://cosmara.co.ke/cars"
+              onClick={closeAll}
               className={`relative ${desktopNavLinkClass}`}
               prefetch={true}
             >
-              Browse All
-              {pathname.startsWith("/cars") && <motion.span layoutId="nav-active" className="absolute inset-x-3 -bottom-1 h-0.5 rounded-full bg-accent" />}
+              Browse Cars
+              {pathname.startsWith("/cars") && (
+                <motion.span
+                  layoutId="nav-active"
+                  className="absolute inset-x-3 -bottom-1 h-0.5 rounded-full bg-accent"
+                />
+              )}
             </Link>
-            {role === "super_admin" && (
-              <Link
-                href={surfacePath("admin")}
-                prefetch={false}
-                className={desktopNavLinkClass}
+
+            {/* Our Services Grouped Dropdown */}
+            <div
+              className="relative"
+              onMouseEnter={() => setServicesOpen(true)}
+              onMouseLeave={() => setServicesOpen(false)}
+            >
+              <button
+                type="button"
+                onClick={() => {
+                  setServicesOpen((prev) => !prev);
+                  setStaffOpen(false);
+                }}
+                aria-expanded={servicesOpen}
+                className={cn(
+                  desktopNavLinkClass,
+                  (pathname.startsWith("/airport-pickup") ||
+                    pathname.startsWith("/wedding-events") ||
+                    pathname.startsWith("/tours")) &&
+                    "text-accent",
+                )}
               >
-                Admin
-              </Link>
-            )}
-            {role === "facilitator" && (
-              <Link
-                href={surfacePath("facilitator")}
-                prefetch={false}
-                className={desktopNavLinkClass}
-              >
-                Facilitator
-              </Link>
-            )}
-            <Link href={surfacePath("gallery")} className={`relative ${desktopNavLinkClass}`}>
+                <span>Our Services</span>
+                <ChevronDown
+                  className={cn(
+                    "h-4 w-4 transition-transform duration-200",
+                    servicesOpen && "rotate-180",
+                  )}
+                />
+              </button>
+
+              <AnimatePresence>
+                {servicesOpen && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 6, scale: 0.98 }}
+                    transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                    className="absolute left-0 top-full z-50 mt-2 w-[22rem] rounded-2xl border border-white/15 bg-background/90 p-2.5 shadow-2xl shadow-black/25 backdrop-blur-2xl"
+                  >
+                    <div className="grid grid-cols-1 gap-1">
+                      {OUR_SERVICES_LINKS.map((item) => {
+                        const Icon = item.icon;
+                        return (
+                          <Link
+                            key={item.title}
+                            href={item.href}
+                            prefetch={true}
+                            onClick={(e) => handleServiceClick(e, item)}
+                            className="group flex items-start gap-3 rounded-xl p-2.5 transition-colors hover:bg-accent/10"
+                          >
+                            <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent transition-colors group-hover:bg-accent group-hover:text-accent-foreground">
+                              <Icon className="h-4 w-4" />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <div className="text-sm font-semibold text-foreground group-hover:text-accent">
+                                {item.title}
+                              </div>
+                              <p className="text-xs text-muted-foreground">
+                                {item.desc}
+                              </p>
+                            </div>
+                          </Link>
+                        );
+                      })}
+                    </div>
+
+                    {SHOW_CATEGORIES_IN_MENU && (
+                      <div className="mt-2 border-t border-border/60 pt-2.5">
+                        <div className="mb-1.5 flex items-center gap-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                          <Compass className="h-3.5 w-3.5 text-accent" />
+                          <span>Car Categories</span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5 px-2 pb-1">
+                          {CAR_CATEGORIES.map((cat) => (
+                            <Link
+                              key={cat.label}
+                              href={cat.href}
+                              onClick={closeAll}
+                              className="rounded-full border border-border/70 bg-background/60 px-2.5 py-1 text-xs font-medium text-foreground/85 transition-colors hover:border-accent/50 hover:bg-accent/10 hover:text-accent"
+                            >
+                              {cat.label}
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+
+            {/* Gallery (kept visible at top level) */}
+            <Link
+              href={surfacePath("gallery")}
+              onClick={closeAll}
+              className={`relative ${desktopNavLinkClass}`}
+            >
               Gallery
-              {pathname.startsWith("/gallery") && <motion.span layoutId="nav-active" className="absolute inset-x-3 -bottom-1 h-0.5 rounded-full bg-accent" />}
+              {pathname.startsWith("/gallery") && (
+                <motion.span
+                  layoutId="nav-active"
+                  className="absolute inset-x-3 -bottom-1 h-0.5 rounded-full bg-accent"
+                />
+              )}
             </Link>
-            <Link
-              href={surfacePath("airport")}
-              prefetch={true}
-              className={`relative ${desktopNavLinkClass}`}
-            >
-              Airport Pickups
-              {pathname.startsWith("/airport-pickup") && <motion.span layoutId="nav-active" className="absolute inset-x-3 -bottom-1 h-0.5 rounded-full bg-accent" />}
-            </Link>
-            <Link
-              href={surfacePath("weddings")}
-              prefetch={true}
-              className={`relative ${desktopNavLinkClass}`}
-            >
-              Wedding Events
-              {pathname.startsWith("/wedding-events") && <motion.span layoutId="nav-active" className="absolute inset-x-3 -bottom-1 h-0.5 rounded-full bg-accent" />}
-            </Link>
-            <Link href={surfacePath("tours")} className={`relative ${desktopNavLinkClass}`}>
-              Tours
-              {pathname.startsWith("/tours") && <motion.span layoutId="nav-active" className="absolute inset-x-3 -bottom-1 h-0.5 rounded-full bg-accent" />}
-            </Link>
+
+            {/* Grouped Admin & Facilitator Menu (Admin sees both) */}
+            {hasStaffAccess && (
+              <div
+                className="relative"
+                onMouseEnter={() => setStaffOpen(true)}
+                onMouseLeave={() => setStaffOpen(false)}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStaffOpen((prev) => !prev);
+                    setServicesOpen(false);
+                  }}
+                  aria-expanded={staffOpen}
+                  className={desktopNavLinkClass}
+                >
+                  <span>Workspace</span>
+                  <ChevronDown
+                    className={cn(
+                      "h-4 w-4 transition-transform duration-200",
+                      staffOpen && "rotate-180",
+                    )}
+                  />
+                </button>
+
+                <AnimatePresence>
+                  {staffOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 8, scale: 0.98 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 6, scale: 0.98 }}
+                      transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                      className="absolute right-0 top-full z-50 mt-2 w-60 rounded-2xl border border-white/15 bg-background/90 p-2 shadow-2xl shadow-black/25 backdrop-blur-2xl"
+                    >
+                      {isAdmin && (
+                        <Link
+                          href={surfacePath("admin")}
+                          prefetch={false}
+                          onClick={closeAll}
+                          className="group flex items-center gap-3 rounded-xl p-2.5 transition-colors hover:bg-accent/10"
+                        >
+                          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 text-accent group-hover:bg-accent group-hover:text-accent-foreground">
+                            <ShieldCheck className="h-4 w-4" />
+                          </div>
+                          <div>
+                            <div className="text-sm font-semibold text-foreground group-hover:text-accent">
+                              Admin
+                            </div>
+                            <div className="text-[11px] text-muted-foreground">
+                              Superuser controls
+                            </div>
+                          </div>
+                        </Link>
+                      )}
+
+                      {isFacilitator && (
+                        <Link
+                          href={surfacePath("facilitator")}
+                          prefetch={false}
+                          onClick={closeAll}
+                          className="group flex items-center gap-3 rounded-xl p-2.5 transition-colors hover:bg-accent/10"
+                        >
+                          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 text-accent group-hover:bg-accent group-hover:text-accent-foreground">
+                            <Briefcase className="h-4 w-4" />
+                          </div>
+                          <div>
+                            <div className="text-sm font-semibold text-foreground group-hover:text-accent">
+                              Facilitator
+                            </div>
+                            <div className="text-[11px] text-muted-foreground">
+                              Operations & bookings
+                            </div>
+                          </div>
+                        </Link>
+                      )}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
           </div>
 
           {/* Desktop auth & CTA */}
@@ -303,9 +567,9 @@ export function Navbar() {
                   size="sm"
                   asChild
                   className={cn(
-                    "rounded-full px-4 font-semibold text-foreground/80 hover:bg-white/8 hover:text-foreground",
+                    "rounded-full px-4 font-semibold text-foreground/80 hover:bg-white/10 hover:text-foreground",
                     transparentOverlay &&
-                      "text-white/90 hover:bg-white/10 hover:text-white",
+                      "text-white/90 hover:bg-white/12 hover:text-white",
                   )}
                 >
                   <Link href="https://cosmara.co.ke/dashboard" prefetch={false}>
@@ -317,9 +581,9 @@ export function Navbar() {
                   variant="ghost"
                   onClick={handleLogout}
                   className={cn(
-                    "rounded-full px-4 font-semibold text-foreground/80 hover:bg-white/8 hover:text-foreground",
+                    "rounded-full px-4 font-semibold text-foreground/80 hover:bg-white/10 hover:text-foreground",
                     transparentOverlay &&
-                      "text-white/90 hover:bg-white/10 hover:text-white",
+                      "text-white/90 hover:bg-white/12 hover:text-white",
                   )}
                 >
                   Log Out
@@ -331,9 +595,9 @@ export function Navbar() {
                 size="sm"
                 asChild
                 className={cn(
-                  "rounded-full px-4 font-semibold text-foreground/80 hover:bg-white/8 hover:text-foreground",
+                  "rounded-full px-4 font-semibold text-foreground/80 hover:bg-white/10 hover:text-foreground",
                   transparentOverlay &&
-                    "text-white/90 hover:bg-white/10 hover:text-white",
+                    "text-white/90 hover:bg-white/12 hover:text-white",
                 )}
               >
                 <Link href="https://cosmara.co.ke/auth/login" prefetch={false}>
@@ -353,12 +617,13 @@ export function Navbar() {
 
           {/* Mobile toggle */}
           <button
+            type="button"
             onClick={() => setIsOpen((v) => !v)}
             className={cn(
               "inline-flex h-11 w-11 items-center justify-center rounded-full border shadow-sm transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent lg:hidden",
               transparentOverlay
-                ? "border-white/25 bg-black/30 text-white backdrop-blur-md hover:border-white/40 hover:bg-black/45"
-                : "border-border/80 bg-background/55 text-foreground backdrop-blur-lg hover:border-accent/50 hover:bg-accent/10 hover:text-accent",
+                ? "border-white/25 bg-black/35 text-white backdrop-blur-xl hover:border-white/45 hover:bg-black/50"
+                : "border-white/15 bg-background/65 text-foreground backdrop-blur-xl hover:border-accent/50 hover:bg-accent/10 hover:text-accent",
             )}
             aria-label={isOpen ? "Close menu" : "Open menu"}
             aria-expanded={isOpen}
@@ -367,148 +632,241 @@ export function Navbar() {
           </button>
         </div>
 
-        {/* Mobile menu */}
+        {/* Frosted-Glass Mobile Menu */}
         <AnimatePresence initial={false}>
-        {isOpen && (
-          <motion.div
-            key="mobile-menu"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: "auto", opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-            className="overflow-hidden lg:hidden"
-          >
-          <div className="border-t border-border/70 pb-5 pt-4">
-            <div className="rounded-3xl border border-border/80 bg-background/95 p-3 shadow-2xl shadow-black/15 backdrop-blur-xl">
-              <div className="flex flex-col gap-1">
-                <Link
-                  href="/"
-                  onClick={closeAll}
-                  prefetch={true}
-                  className="font-display rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                >
-                  Home
-                </Link>
+          {isOpen && (
+            <motion.div
+              key="mobile-menu"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: "auto", opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
+              className="overflow-hidden lg:hidden"
+            >
+              <div className="pb-5 pt-2">
+                <div className="relative overflow-hidden rounded-3xl border border-white/15 bg-background/75 p-3.5 shadow-2xl shadow-black/30 ring-1 ring-inset ring-white/10 backdrop-blur-2xl">
+                  {/* Subtle ambient frosted glow */}
+                  <div
+                    aria-hidden
+                    className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-accent/15 blur-2xl"
+                  />
 
-                <div className="mt-2 flex flex-col gap-1 border-t border-border/70 pt-3">
-                  <Link
-                    href="https://cosmara.co.ke/cars"
-                    onClick={closeAll}
-                    className="font-display rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                  >
-                    Browse All Cars
-                  </Link>
-
-                  {role === "super_admin" && (
+                  <div className="relative flex flex-col gap-1">
                     <Link
-                      href={surfacePath("admin")}
-                      prefetch={false}
+                      href="https://cosmara.co.ke"
                       onClick={closeAll}
-                      className="font-display rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      prefetch={true}
+                      className="font-display flex items-center justify-between rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-white/10 hover:text-accent"
                     >
-                      Admin
+                      <span>Home</span>
                     </Link>
-                  )}
 
-                  {role === "facilitator" && (
                     <Link
-                      href={surfacePath("facilitator")}
-                      prefetch={false}
+                      href="https://cosmara.co.ke/cars"
                       onClick={closeAll}
-                      className="font-display rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                      prefetch={true}
+                      className="font-display flex items-center justify-between rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-white/10 hover:text-accent"
                     >
-                      Facilitator
+                      <span>Browse Cars</span>
                     </Link>
-                  )}
-                  <Link
-                    href={surfacePath("gallery")}
-                    onClick={closeAll}
-                    className="font-display rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                  >
-                    Gallery
-                  </Link>
-                  <Link
-                    href={surfacePath("airport")}
-                    onClick={closeAll}
-                    prefetch={true}
-                    className="font-display rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                  >
-                    Airport Pickups
-                  </Link>
-                  <Link
-                    href={surfacePath("weddings")}
-                    onClick={closeAll}
-                    prefetch={true}
-                    className="font-display rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                  >
-                    Wedding Events
-                  </Link>
-                  <Link
-                    href={surfacePath("tours")}
-                    onClick={closeAll}
-                    className="font-display rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-accent/10 hover:text-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-                  >
-                    Tours
-                  </Link>
-                </div>
-              </div>
 
-              {/* Mobile auth & CTA */}
-              <div className="mt-3 flex flex-col gap-2 border-t border-border/70 px-1 pt-4">
-                {!authReady ? (
-                  <div aria-hidden className="h-9 w-40" />
-                ) : isLoggedIn ? (
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      asChild
-                      className="h-11 flex-1 rounded-full font-bold"
+                    <Link
+                      href={surfacePath("gallery")}
+                      onClick={closeAll}
+                      className="font-display flex items-center justify-between rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-white/10 hover:text-accent"
                     >
-                      <Link
-                        href="https://cosmara.co.ke/dashboard"
-                        prefetch={false}
-                        onClick={closeAll}
+                      <span>Gallery</span>
+                    </Link>
+
+                    {/* Our Services Accordion Group */}
+                    <div className="mt-1.5 rounded-2xl border border-white/10 bg-white/[0.04] p-1.5 backdrop-blur-md">
+                      <button
+                        type="button"
+                        onClick={() => setMobileServicesOpen((v) => !v)}
+                        aria-expanded={mobileServicesOpen}
+                        className="font-display flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-base font-semibold tracking-wide text-foreground transition-colors hover:bg-white/5"
                       >
-                        Profile
-                      </Link>
-                    </Button>
+                        <span className="flex items-center gap-2">
+                          <Sparkles className="h-4 w-4 text-accent" />
+                          <span>Our Services</span>
+                        </span>
+                        <ChevronDown
+                          className={cn(
+                            "h-4 w-4 text-muted-foreground transition-transform duration-200",
+                            mobileServicesOpen && "rotate-180",
+                          )}
+                        />
+                      </button>
+
+                      <AnimatePresence initial={false}>
+                        {mobileServicesOpen && (
+                          <motion.div
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: "auto", opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.2 }}
+                            className="overflow-hidden"
+                          >
+                            <div className="mt-1 flex flex-col gap-0.5 px-1 pb-1">
+                              {OUR_SERVICES_LINKS.map((item) => {
+                                const Icon = item.icon;
+                                return (
+                                  <Link
+                                    key={item.title}
+                                    href={item.href}
+                                    onClick={(e) => handleServiceClick(e, item)}
+                                    className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-foreground/90 transition-colors hover:bg-accent/15 hover:text-accent"
+                                  >
+                                    <Icon className="h-4 w-4 text-accent" />
+                                    <span>{item.title}</span>
+                                  </Link>
+                                );
+                              })}
+
+                              {SHOW_CATEGORIES_IN_MENU && (
+                                <div className="mt-2 border-t border-white/10 pt-2">
+                                  <div className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                    Categories
+                                  </div>
+                                  <div className="flex flex-wrap gap-1.5 px-2 pb-1">
+                                    {CAR_CATEGORIES.map((cat) => (
+                                      <Link
+                                        key={cat.label}
+                                        href={cat.href}
+                                        onClick={closeAll}
+                                        className="rounded-full border border-white/10 bg-background/50 px-2.5 py-1 text-xs font-medium text-foreground/85 transition-colors hover:border-accent/50 hover:text-accent"
+                                      >
+                                        {cat.label}
+                                      </Link>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
+                    </div>
+
+                    {/* Grouped Admin & Facilitator Section (Admin sees both) */}
+                    {hasStaffAccess && (
+                      <div className="mt-1.5 rounded-2xl border border-white/10 bg-white/[0.04] p-1.5 backdrop-blur-md">
+                        <button
+                          type="button"
+                          onClick={() => setMobileStaffOpen((v) => !v)}
+                          aria-expanded={mobileStaffOpen}
+                          className="font-display flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-base font-semibold tracking-wide text-foreground transition-colors hover:bg-white/5"
+                        >
+                          <span>Workspace</span>
+                          <ChevronDown
+                            className={cn(
+                              "h-4 w-4 text-muted-foreground transition-transform duration-200",
+                              mobileStaffOpen && "rotate-180",
+                            )}
+                          />
+                        </button>
+
+                        <AnimatePresence initial={false}>
+                          {mobileStaffOpen && (
+                            <motion.div
+                              initial={{ height: 0, opacity: 0 }}
+                              animate={{ height: "auto", opacity: 1 }}
+                              exit={{ height: 0, opacity: 0 }}
+                              transition={{ duration: 0.2 }}
+                              className="overflow-hidden"
+                            >
+                              <div className="mt-1 flex flex-col gap-0.5 px-1 pb-1">
+                                {isAdmin && (
+                                  <Link
+                                    href={surfacePath("admin")}
+                                    prefetch={false}
+                                    onClick={closeAll}
+                                    className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-foreground/90 transition-colors hover:bg-accent/15 hover:text-accent"
+                                  >
+                                    <ShieldCheck className="h-4 w-4 text-accent" />
+                                    <span>Admin</span>
+                                  </Link>
+                                )}
+                                {isFacilitator && (
+                                  <Link
+                                    href={surfacePath("facilitator")}
+                                    prefetch={false}
+                                    onClick={closeAll}
+                                    className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-foreground/90 transition-colors hover:bg-accent/15 hover:text-accent"
+                                  >
+                                    <Briefcase className="h-4 w-4 text-accent" />
+                                    <span>Facilitator</span>
+                                  </Link>
+                                )}
+                              </div>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Mobile auth & CTA */}
+                  <div className="relative mt-3.5 flex flex-col gap-2 border-t border-white/10 pt-3.5">
+                    {!authReady ? (
+                      <div
+                        aria-hidden
+                        className="h-11 w-full rounded-full bg-white/5"
+                      />
+                    ) : isLoggedIn ? (
+                      <div className="flex gap-2">
+                        <Button
+                          variant="outline"
+                          asChild
+                          className="h-11 flex-1 rounded-full border-white/15 bg-background/50 font-bold backdrop-blur-md hover:bg-white/10"
+                        >
+                          <Link
+                            href="https://cosmara.co.ke/dashboard"
+                            prefetch={false}
+                            onClick={closeAll}
+                          >
+                            Profile
+                          </Link>
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className="h-11 flex-1 rounded-full border-white/15 bg-background/50 font-bold backdrop-blur-md hover:bg-white/10"
+                          onClick={handleLogout}
+                        >
+                          Log Out
+                        </Button>
+                      </div>
+                    ) : (
+                      <Button
+                        variant="outline"
+                        asChild
+                        className="h-11 w-full rounded-full border-white/15 bg-background/50 font-bold backdrop-blur-md hover:bg-white/10"
+                      >
+                        <Link
+                          href="https://cosmara.co.ke/auth/login"
+                          prefetch={false}
+                          onClick={closeAll}
+                        >
+                          Sign In
+                        </Link>
+                      </Button>
+                    )}
+
                     <Button
-                      variant="outline"
-                      className="h-11 flex-1 rounded-full font-bold"
-                      onClick={handleLogout}
+                      onClick={() => {
+                        setIsOpen(false);
+                        setIsBookModalOpen(true);
+                      }}
+                      className="mt-0.5 h-12 w-full rounded-full bg-accent font-extrabold text-accent-foreground shadow-lg shadow-accent/25 transition-all duration-200 hover:-translate-y-0.5 hover:bg-accent/90"
                     >
-                      Log Out
+                      Book Now
+                      <ArrowUpRight className="ml-1 h-4 w-4" />
                     </Button>
                   </div>
-                ) : (
-                  <Button
-                    variant="outline"
-                    asChild
-                    className="h-11 w-full rounded-full font-bold"
-                  >
-                    <Link
-                      href="https://cosmara.co.ke/auth/login"
-                      prefetch={false}
-                      onClick={closeAll}
-                    >
-                      Sign In
-                    </Link>
-                  </Button>
-                )}
-                <Button
-                  onClick={() => {
-                    setIsOpen(false);
-                    setIsBookModalOpen(true);
-                  }}
-                  className="mt-1 h-12 w-full rounded-full bg-accent font-extrabold text-accent-foreground shadow-lg shadow-accent/20 transition-all duration-200 hover:-translate-y-0.5 hover:bg-accent/90"
-                >
-                  Book Now
-                </Button>
+                </div>
               </div>
-            </div>
-          </div>
-          </motion.div>
-        )}
+            </motion.div>
+          )}
         </AnimatePresence>
       </div>
 
