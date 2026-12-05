@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AppImage } from "@/components/ui/app-image";
 import { createWeddingEventRequest } from "@/lib/actions/wedding-events";
+import { connectionFailure, reportActionError } from "@/lib/actions/report-action-error";
 import type { Car } from "@/types";
 
 const CAR_TYPES = [
@@ -232,15 +233,13 @@ export function WeddingEventClient({ cars }: WeddingEventClientProps) {
         budgetMin: Number(form.budgetMin),
         budgetMax: Number(form.budgetMax),
         carCount: Number(form.carCount),
-      });
-      setRequestId(result.id);
+      }).catch(connectionFailure);
+      if (!result.ok) {
+        reportActionError(result, "Could not submit your wedding enquiry.");
+        return;
+      }
+      setRequestId(result.data.id);
       toast.success("Wedding transport enquiry submitted.");
-    } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Could not submit your wedding enquiry.",
-      );
     } finally {
       setIsSubmitting(false);
     }

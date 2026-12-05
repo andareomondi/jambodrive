@@ -1,5 +1,6 @@
 "use server";
 
+import { ActionError, runAction, type ActionResult } from "@/lib/actions/outcome";
 import { randomUUID } from "node:crypto";
 import { createClient } from "@/lib/supabase/server";
 import type {
@@ -56,111 +57,113 @@ async function requireWeddingEventAdmin() {
 
 export async function createWeddingEventRequest(
   input: WeddingEventRequestInput,
-): Promise<{ id: string }> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-  if (authError) {
-    throw new Error(`Could not verify your account: ${authError.message}`);
-  }
-
-  const contactName = input.contactName.trim();
-  const contactEmail = input.contactEmail.trim().toLowerCase();
-  const contactPhone = input.contactPhone.replace(/[^\d+]/g, "");
-  const colorScheme = input.colorScheme.trim();
-  const venue = input.venue.trim();
-  const notes = input.notes.trim();
-  const budgetMin = Number(input.budgetMin);
-  const budgetMax = Number(input.budgetMax);
-  const carCount = Number(input.carCount);
-  const eventDate = new Date(`${input.eventDate}T00:00:00`);
-  const preferredCarTypes = [...new Set(input.preferredCarTypes)];
-  const sampleCarIds = [...new Set(input.sampleCarIds)];
-
-  if (contactName.length < 2 || contactName.length > 120) {
-    throw new Error("Enter your name (2 to 120 characters).");
-  }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) {
-    throw new Error("Enter a valid email address.");
-  }
-  if (!/^\+?\d{9,15}$/.test(contactPhone)) {
-    throw new Error("Enter a valid phone number.");
-  }
-  if (
-    !input.eventDate ||
-    !Number.isFinite(eventDate.getTime()) ||
-    eventDate <= new Date()
-  ) {
-    throw new Error("Choose a wedding date in the future.");
-  }
-  if (
-    !Number.isSafeInteger(budgetMin) ||
-    !Number.isSafeInteger(budgetMax) ||
-    budgetMin < 1 ||
-    budgetMax < budgetMin
-  ) {
-    throw new Error("Enter a valid budget range.");
-  }
-  if (!Number.isInteger(carCount) || carCount < 1 || carCount > 30) {
-    throw new Error("Choose between 1 and 30 cars.");
-  }
-  if (
-    preferredCarTypes.length < 1 ||
-    preferredCarTypes.length > 8 ||
-    preferredCarTypes.some((type) => !WEDDING_CAR_TYPES.includes(type))
-  ) {
-    throw new Error("Choose at least one valid car type.");
-  }
-  if (colorScheme.length < 2 || colorScheme.length > 120) {
-    throw new Error("Describe your color scheme (2 to 120 characters).");
-  }
-  if (sampleCarIds.length > 12) {
-    throw new Error("Select no more than 12 sample cars.");
-  }
-  if (venue.length > 200 || notes.length > 1500) {
-    throw new Error("Venue or additional notes are too long.");
-  }
-
-  if (sampleCarIds.length > 0) {
-    const { data: selectedCars, error: carError } = await supabase
-      .from("cars")
-      .select("id")
-      .in("id", sampleCarIds);
-
-    if (carError) throw new Error(`Could not validate sample cars: ${carError.message}`);
-    if (selectedCars?.length !== sampleCarIds.length) {
-      throw new Error("One or more selected sample cars are no longer available.");
+): Promise<ActionResult<{ id: string }>> {
+  return runAction("createWeddingEventRequest", async () => {
+    const supabase = await createClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+    if (authError) {
+      throw new Error(`Could not verify your account: ${authError.message}`);
     }
-  }
 
-  const requestId = randomUUID();
-  const { error } = await supabase
-    .from("wedding_event_requests")
-    .insert({
-      id: requestId,
-      customer_id: user?.id ?? null,
-      contact_name: contactName,
-      contact_email: contactEmail,
-      contact_phone: contactPhone,
-      event_date: input.eventDate,
-      budget_min: budgetMin,
-      budget_max: budgetMax,
-      car_count: carCount,
-      preferred_car_types: preferredCarTypes,
-      color_scheme: colorScheme,
-      sample_car_ids: sampleCarIds,
-      venue: venue || null,
-      notes: notes || null,
-      status: "new",
-    });
+    const contactName = input.contactName.trim();
+    const contactEmail = input.contactEmail.trim().toLowerCase();
+    const contactPhone = input.contactPhone.replace(/[^\d+]/g, "");
+    const colorScheme = input.colorScheme.trim();
+    const venue = input.venue.trim();
+    const notes = input.notes.trim();
+    const budgetMin = Number(input.budgetMin);
+    const budgetMax = Number(input.budgetMax);
+    const carCount = Number(input.carCount);
+    const eventDate = new Date(`${input.eventDate}T00:00:00`);
+    const preferredCarTypes = [...new Set(input.preferredCarTypes)];
+    const sampleCarIds = [...new Set(input.sampleCarIds)];
 
-  if (error) {
-    throw new Error(error.message ?? "Could not submit your wedding enquiry.");
-  }
+    if (contactName.length < 2 || contactName.length > 120) {
+      throw new ActionError("invalid", "Enter your name (2 to 120 characters).");
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) {
+      throw new ActionError("invalid", "Enter a valid email address.");
+    }
+    if (!/^\+?\d{9,15}$/.test(contactPhone)) {
+      throw new ActionError("invalid", "Enter a valid phone number.");
+    }
+    if (
+      !input.eventDate ||
+      !Number.isFinite(eventDate.getTime()) ||
+      eventDate <= new Date()
+    ) {
+      throw new ActionError("invalid", "Choose a wedding date in the future.");
+    }
+    if (
+      !Number.isSafeInteger(budgetMin) ||
+      !Number.isSafeInteger(budgetMax) ||
+      budgetMin < 1 ||
+      budgetMax < budgetMin
+    ) {
+      throw new ActionError("invalid", "Enter a valid budget range.");
+    }
+    if (!Number.isInteger(carCount) || carCount < 1 || carCount > 30) {
+      throw new ActionError("invalid", "Choose between 1 and 30 cars.");
+    }
+    if (
+      preferredCarTypes.length < 1 ||
+      preferredCarTypes.length > 8 ||
+      preferredCarTypes.some((type) => !WEDDING_CAR_TYPES.includes(type))
+    ) {
+      throw new ActionError("invalid", "Choose at least one valid car type.");
+    }
+    if (colorScheme.length < 2 || colorScheme.length > 120) {
+      throw new ActionError("invalid", "Describe your color scheme (2 to 120 characters).");
+    }
+    if (sampleCarIds.length > 12) {
+      throw new ActionError("invalid", "Select no more than 12 sample cars.");
+    }
+    if (venue.length > 200 || notes.length > 1500) {
+      throw new ActionError("invalid", "Venue or additional notes are too long.");
+    }
 
-  return { id: requestId };
+    if (sampleCarIds.length > 0) {
+      const { data: selectedCars, error: carError } = await supabase
+        .from("cars")
+        .select("id")
+        .in("id", sampleCarIds);
+
+      if (carError) throw new Error(`Could not validate sample cars: ${carError.message}`);
+      if (selectedCars?.length !== sampleCarIds.length) {
+        throw new ActionError("unavailable", "One or more selected sample cars are no longer available.");
+      }
+    }
+
+    const requestId = randomUUID();
+    const { error } = await supabase
+      .from("wedding_event_requests")
+      .insert({
+        id: requestId,
+        customer_id: user?.id ?? null,
+        contact_name: contactName,
+        contact_email: contactEmail,
+        contact_phone: contactPhone,
+        event_date: input.eventDate,
+        budget_min: budgetMin,
+        budget_max: budgetMax,
+        car_count: carCount,
+        preferred_car_types: preferredCarTypes,
+        color_scheme: colorScheme,
+        sample_car_ids: sampleCarIds,
+        venue: venue || null,
+        notes: notes || null,
+        status: "new",
+      });
+
+    if (error) {
+      throw new Error(error.message ?? "Could not submit your wedding enquiry.");
+    }
+
+    return { id: requestId };
+  });
 }
 
 export async function getUserWeddingEventRequests(

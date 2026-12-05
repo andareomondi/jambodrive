@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import * as Dialog from "@radix-ui/react-dialog";
 import { toast } from "sonner";
 import { createTourRequest } from "@/lib/actions/tours";
+import { connectionFailure, reportActionError } from "@/lib/actions/report-action-error";
 import { BookingStepper } from "@/components/booking/booking-stepper";
 import type { Tour } from "@/types";
 import {
@@ -192,9 +193,13 @@ export function ToursClient({ tours }: { tours: Tour[] }) {
         tourId: selectedTour.id,
         ...form,
         groupSize: Number(form.groupSize),
-      });
-      setRequestResult(result);
-      if (result.emailSent) {
+      }).catch(connectionFailure);
+      if (!result.ok) {
+        reportActionError(result, "Could not submit your tour request.");
+        return;
+      }
+      setRequestResult(result.data);
+      if (result.data.emailSent) {
         toast.success(
           "Tour request received. Check your email for confirmation.",
         );
@@ -203,12 +208,6 @@ export function ToursClient({ tours }: { tours: Tour[] }) {
           "Your request was saved, but the confirmation email failed. Please reach out to our team.",
         );
       }
-    } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Could not submit your tour request.",
-      );
     } finally {
       setSubmitting(false);
     }

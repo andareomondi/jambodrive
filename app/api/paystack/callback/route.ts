@@ -21,14 +21,28 @@ function publicOrigin(request: NextRequest): string {
   return host ? `${proto}://${host}` : request.nextUrl.origin;
 }
 
-function redirectTo(request: NextRequest, path: string) {
-  return NextResponse.redirect(new URL(path, publicOrigin(request)));
+/**
+ * Short, URL-safe codes for why a payment did not confirm. The dashboard maps
+ * each to a plain-language toast; none of this repeats a raw Paystack or
+ * database error to the customer.
+ */
+type FailureReason = "missing_reference" | "unrecognized" | "not_successful" | "error";
+
+function redirectResult(request: NextRequest, outcome: "success" | FailureReason) {
+  const url = new URL("/dashboard", publicOrigin(request));
+  if (outcome === "success") {
+    url.searchParams.set("payment", "success");
+  } else {
+    url.searchParams.set("payment", "failed");
+    url.searchParams.set("reason", outcome);
+  }
+  return NextResponse.redirect(url);
 }
 
 export async function GET(request: NextRequest) {
   const reference = request.nextUrl.searchParams.get("reference") ?? request.nextUrl.searchParams.get("trxref");
   if (!reference) {
-    return redirectTo(request, "/dashboard?payment=failed");
+    return redirectResult(request, "missing_reference");
   }
 
   try {
@@ -38,16 +52,13 @@ export async function GET(request: NextRequest) {
     const id = typeof metadata?.record_id === "string" ? metadata.record_id : null;
 
     if (!kind || !id || !(kind in PAYSTACK_RECORD_CONFIG)) {
-      return redirectTo(request, "/dashboard?payment=failed");
+      return redirectResult(request, "unrecognized");
     }
 
     await settlePaystackPayment(createAdminClient(), kind, id);
-    return redirectTo(
-      request,
-      transaction.status === "success" ? "/dashboard?payment=success" : "/dashboard?payment=failed",
-    );
+    return redirectResult(request, transaction.status === "success" ? "success" : "not_successful");
   } catch (error) {
     console.error("[Paystack callback] Verification failed:", error);
-    return redirectTo(request, "/dashboard?payment=failed");
+    return redirectResult(request, "error");
   }
 }

@@ -62,3 +62,11 @@ Tutorial scaffolding, `hero.tsx` and its logos, `deploy-button`, `env-var-warnin
 - `app/dashboard/loading.tsx` shows a skeleton while data loads.
 - Home-page sections fade up as they scroll into view.
 - Everything respects the user's reduced-motion setting.
+
+## Customer-facing errors reach the toast
+- Next.js hides the message of any error thrown from a Server Action in production, so expected failures (sign-in, validation, unavailable routes) showed a generic digest message.
+- `lib/actions/outcome.ts`: `runAction` and `ActionError`. Expected failures are returned as data with a code (`unauthenticated`, `invalid`, `unavailable`). Other errors are logged on the server and returned with a safe message.
+- Converted to return results: `createAirportPickupRequest`, `createWeddingEventRequest`, `createTourRequest`, `cancelBookingAction`, `restoreBookingAction`.
+- `lib/actions/report-action-error.ts`: shows the message. A signed-out customer gets a "Sign in" button that returns them to the page they were on. `connectionFailure` covers requests that never reach the server.
+- Airport, wedding, tour and manage-booking flows show the real message. The airport page's sign-in link keeps the return URL.
+- Not yet converted: admin, facilitator and gallery actions still throw. They have the same problem and should move to the same pattern.

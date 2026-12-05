@@ -175,6 +175,37 @@ export function DashboardClient({
     SERVICE_KEYS.includes(requestedService as ServiceKey) ? (requestedService as ServiceKey) : "car",
   );
 
+  // The Paystack hosted checkout redirects back here with ?payment=... once the
+  // callback route has verified and recorded the result. Nothing else shows
+  // that outcome to the customer, so it is surfaced once, here, as a toast.
+  useEffect(() => {
+    const outcome = searchParams.get("payment");
+    if (!outcome) return;
+
+    if (outcome === "success") {
+      toast.success("Payment confirmed. Thank you!");
+    } else {
+      const reason = searchParams.get("reason");
+      const message =
+        reason === "missing_reference" || reason === "unrecognized"
+          ? "We could not identify that payment. If money left your account, contact support with your M-Pesa message."
+          : reason === "not_successful"
+            ? "Paystack reported that this payment did not go through. You can try again below."
+            : "We could not confirm that payment. If money left your account, contact support before retrying.";
+      toast.error(message, { duration: 7000 });
+    }
+
+    // Drop payment/reason from the URL so a refresh or re-share of the link
+    // never replays the same toast.
+    const params = new URLSearchParams(searchParams.toString());
+    params.delete("payment");
+    params.delete("reason");
+    const query = params.toString();
+    router.replace(`/dashboard${query ? `?${query}` : ""}`, { scroll: false });
+    // Only ever meant to run once, against the params this page loaded with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null);
   const [manageModalOpen, setManageModalOpen] = useState(false);
   const [summaryModalOpen, setSummaryModalOpen] = useState(false);

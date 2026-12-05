@@ -1,5 +1,6 @@
 "use server";
 
+import { ActionError, runAction, type ActionResult } from "@/lib/actions/outcome";
 import { createClient } from "@/lib/supabase/server";
 import { ADMIN_ROLES, STAFF_ROLES, requireRole } from "@/lib/auth/require-role";
 import type {
@@ -46,81 +47,83 @@ async function requireAirportPickupStaff(roles: ProfileRole[] = STAFF_ROLES) {
 
 export async function createAirportPickupRequest(
   input: AirportPickupRequestInput,
-): Promise<AirportPickup> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+): Promise<ActionResult<AirportPickup>> {
+  return runAction("createAirportPickupRequest", async () => {
+    const supabase = await createClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
 
-  if (authError || !user) throw new Error("Please sign in to request a pickup.");
+    if (authError || !user) throw new ActionError("unauthenticated", "Please sign in to request a pickup.");
 
-  const flightNumber = input.flightNumber
-    .trim()
-    .toUpperCase()
-    .replace(/\s+/g, "");
-  const phone = input.contactPhone.replace(/[^\d+]/g, "");
-  const arrivalAt = new Date(input.arrivalAt);
-  const passengerCount = Number(input.passengerCount);
-  const luggageCount = Number(input.luggageCount);
+    const flightNumber = input.flightNumber
+      .trim()
+      .toUpperCase()
+      .replace(/\s+/g, "");
+    const phone = input.contactPhone.replace(/[^\d+]/g, "");
+    const arrivalAt = new Date(input.arrivalAt);
+    const passengerCount = Number(input.passengerCount);
+    const luggageCount = Number(input.luggageCount);
 
-  if (!input.rateId) throw new Error("Select an airport and destination.");
-  if (!Number.isFinite(arrivalAt.getTime()) || arrivalAt <= new Date()) {
-    throw new Error("Arrival time must be in the future.");
-  }
-  if (!/^[A-Z0-9-]{2,20}$/.test(flightNumber)) {
-    throw new Error("Enter a valid flight number.");
-  }
-  if (!/^\+?\d{9,15}$/.test(phone)) {
-    throw new Error("Enter a valid contact phone number.");
-  }
-  if (!Number.isInteger(passengerCount) || passengerCount < 1 || passengerCount > 30) {
-    throw new Error("Passenger count must be between 1 and 30.");
-  }
-  if (!Number.isInteger(luggageCount) || luggageCount < 0 || luggageCount > 50) {
-    throw new Error("Luggage count must be between 0 and 50.");
-  }
+    if (!input.rateId) throw new ActionError("invalid", "Select an airport and destination.");
+    if (!Number.isFinite(arrivalAt.getTime()) || arrivalAt <= new Date()) {
+      throw new ActionError("invalid", "Arrival time must be in the future.");
+    }
+    if (!/^[A-Z0-9-]{2,20}$/.test(flightNumber)) {
+      throw new ActionError("invalid", "Enter a valid flight number.");
+    }
+    if (!/^\+?\d{9,15}$/.test(phone)) {
+      throw new ActionError("invalid", "Enter a valid contact phone number.");
+    }
+    if (!Number.isInteger(passengerCount) || passengerCount < 1 || passengerCount > 30) {
+      throw new ActionError("invalid", "Passenger count must be between 1 and 30.");
+    }
+    if (!Number.isInteger(luggageCount) || luggageCount < 0 || luggageCount > 50) {
+      throw new ActionError("invalid", "Luggage count must be between 0 and 50.");
+    }
 
-  const { data: rate, error: rateError } = await supabase
-    .from("airport_pickup_rates")
-    .select(
-      "id, airport_code, airport_name, destination, fare_amount, currency",
-    )
-    .eq("id", input.rateId)
-    .eq("is_active", true)
-    .single();
+    const { data: rate, error: rateError } = await supabase
+      .from("airport_pickup_rates")
+      .select(
+        "id, airport_code, airport_name, destination, fare_amount, currency",
+      )
+      .eq("id", input.rateId)
+      .eq("is_active", true)
+      .single();
 
-  if (rateError || !rate) {
-    throw new Error("That airport route is no longer available.");
-  }
+    if (rateError || !rate) {
+      throw new ActionError("unavailable", "That airport route is no longer available.");
+    }
 
-  const { data, error } = await supabase
-    .from("airport_pickups")
-    .insert({
-      customer_id: user.id,
-      rate_id: rate.id,
-      airport_code: rate.airport_code,
-      airport_name: rate.airport_name,
-      destination: rate.destination,
-      fare_amount: rate.fare_amount,
-      currency: rate.currency,
-      arrival_at: arrivalAt.toISOString(),
-      flight_number: flightNumber,
-      passenger_count: passengerCount,
-      luggage_count: luggageCount,
-      contact_phone: phone,
-      customer_notes: input.customerNotes.trim().slice(0, 1000) || null,
-      status: "pending_payment",
-      payment_status: "pending",
-    })
-    .select()
-    .single();
+    const { data, error } = await supabase
+      .from("airport_pickups")
+      .insert({
+        customer_id: user.id,
+        rate_id: rate.id,
+        airport_code: rate.airport_code,
+        airport_name: rate.airport_name,
+        destination: rate.destination,
+        fare_amount: rate.fare_amount,
+        currency: rate.currency,
+        arrival_at: arrivalAt.toISOString(),
+        flight_number: flightNumber,
+        passenger_count: passengerCount,
+        luggage_count: luggageCount,
+        contact_phone: phone,
+        customer_notes: input.customerNotes.trim().slice(0, 1000) || null,
+        status: "pending_payment",
+        payment_status: "pending",
+      })
+      .select()
+      .single();
 
-  if (error || !data) {
-    throw new Error(error?.message ?? "Could not create airport pickup request.");
-  }
+    if (error || !data) {
+      throw new Error(error?.message ?? "Could not create airport pickup request.");
+    }
 
-  return data as AirportPickup;
+    return data as AirportPickup;
+  });
 }
 
 export async function getAdminAirportPickupData(): Promise<{

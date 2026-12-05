@@ -1,5 +1,6 @@
 "use server";
 
+import { ActionError, runAction, type ActionResult } from "@/lib/actions/outcome";
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { requireRole, ADMIN_ROLES } from "@/lib/auth/require-role";
@@ -159,85 +160,87 @@ export async function saveTour(input: TourInput): Promise<Tour> {
 
 export async function createTourRequest(
   input: TourRequestInput,
-): Promise<{ id: string; emailSent: boolean }> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-  if (authError) throw new Error(`Could not verify your account: ${authError.message}`);
+): Promise<ActionResult<{ id: string; emailSent: boolean }>> {
+  return runAction("createTourRequest", async () => {
+    const supabase = await createClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+    if (authError) throw new Error(`Could not verify your account: ${authError.message}`);
 
-  const name = cleanText(input.contactName);
-  const email = cleanText(input.contactEmail).toLowerCase();
-  const phone = input.contactPhone.replace(/[^\d+]/g, "");
-  const notes = cleanText(input.customerNotes);
-  const groupSize = Number(input.groupSize);
-  const travelDate = new Date(`${input.travelDate}T00:00:00`);
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
+    const name = cleanText(input.contactName);
+    const email = cleanText(input.contactEmail).toLowerCase();
+    const phone = input.contactPhone.replace(/[^\d+]/g, "");
+    const notes = cleanText(input.customerNotes);
+    const groupSize = Number(input.groupSize);
+    const travelDate = new Date(`${input.travelDate}T00:00:00`);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
 
-  if (name.length < 2 || name.length > 120) {
-    throw new Error("Enter your name (2 to 120 characters).");
-  }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
-    throw new Error("Enter a valid email address.");
-  }
-  if (!/^\+?\d{9,15}$/.test(phone)) {
-    throw new Error("Enter a valid phone number.");
-  }
-  if (!input.travelDate || !Number.isFinite(travelDate.getTime()) || travelDate <= today) {
-    throw new Error("Choose a travel date in the future.");
-  }
-  if (!Number.isInteger(groupSize) || groupSize < 1 || groupSize > 30) {
-    throw new Error("Group size must be between 1 and 30 people.");
-  }
-  if (notes.length > 1500) {
-    throw new Error("Your trip notes must be 1,500 characters or fewer.");
-  }
+    if (name.length < 2 || name.length > 120) {
+      throw new ActionError("invalid", "Enter your name (2 to 120 characters).");
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+      throw new ActionError("invalid", "Enter a valid email address.");
+    }
+    if (!/^\+?\d{9,15}$/.test(phone)) {
+      throw new ActionError("invalid", "Enter a valid phone number.");
+    }
+    if (!input.travelDate || !Number.isFinite(travelDate.getTime()) || travelDate <= today) {
+      throw new ActionError("invalid", "Choose a travel date in the future.");
+    }
+    if (!Number.isInteger(groupSize) || groupSize < 1 || groupSize > 30) {
+      throw new ActionError("invalid", "Group size must be between 1 and 30 people.");
+    }
+    if (notes.length > 1500) {
+      throw new ActionError("invalid", "Your trip notes must be 1,500 characters or fewer.");
+    }
 
-  const { data: tour, error: tourError } = await supabase
-    .from("tours")
-    .select("id, title")
-    .eq("id", input.tourId)
-    .eq("is_active", true)
-    .single();
-  if (tourError || !tour) {
-    throw new Error("That tour is no longer available. Refresh and choose another.");
-  }
+    const { data: tour, error: tourError } = await supabase
+      .from("tours")
+      .select("id, title")
+      .eq("id", input.tourId)
+      .eq("is_active", true)
+      .single();
+    if (tourError || !tour) {
+      throw new ActionError("unavailable", "That tour is no longer available. Refresh and choose another.");
+    }
 
-  const id = randomUUID();
-  const { error } = await supabase.from("tour_requests").insert({
-    id,
-    tour_id: tour.id,
-    tour_title: tour.title,
-    customer_id: user?.id ?? null,
-    contact_name: name,
-    contact_email: email,
-    contact_phone: phone,
-    travel_date: input.travelDate,
-    group_size: groupSize,
-    customer_notes: notes || null,
-  });
-  if (error) {
-    throw new Error(`Could not submit your tour request: ${error.message}`);
-  }
-
-  let emailSent = true;
-  try {
-    await sendTourRequestReceived({
+    const id = randomUUID();
+    const { error } = await supabase.from("tour_requests").insert({
       id,
-      title: tour.title,
-      name,
-      email,
-      travelDate: input.travelDate,
-      groupSize,
+      tour_id: tour.id,
+      tour_title: tour.title,
+      customer_id: user?.id ?? null,
+      contact_name: name,
+      contact_email: email,
+      contact_phone: phone,
+      travel_date: input.travelDate,
+      group_size: groupSize,
+      customer_notes: notes || null,
     });
-  } catch (emailError) {
-    emailSent = false;
-    console.error(`[tours] Request ${id} was saved, but acknowledgement email failed:`, emailError);
-  }
+    if (error) {
+      throw new Error(`Could not submit your tour request: ${error.message}`);
+    }
 
-  return { id, emailSent };
+    let emailSent = true;
+    try {
+      await sendTourRequestReceived({
+        id,
+        title: tour.title,
+        name,
+        email,
+        travelDate: input.travelDate,
+        groupSize,
+      });
+    } catch (emailError) {
+      emailSent = false;
+      console.error(`[tours] Request ${id} was saved, but acknowledgement email failed:`, emailError);
+    }
+
+    return { id, emailSent };
+  });
 }
 
 export async function updateTourRequestDetails(input: {

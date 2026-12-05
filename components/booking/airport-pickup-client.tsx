@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { createAirportPickupRequest } from "@/lib/actions/airport-pickups";
+import { connectionFailure, reportActionError } from "@/lib/actions/report-action-error";
+import { surfacePath } from "@/lib/routing/surfaces";
 import { PaystackPaymentDialog } from "@/components/booking/paystack-payment-dialog";
 import { AnimatedNumber } from "@/components/motion/animated-number";
 import { BookingStepper } from "@/components/booking/booking-stepper";
@@ -83,7 +85,7 @@ export function AirportPickupClient({ rates }: AirportPickupClientProps) {
       return;
     }
 
-    const request = await createAirportPickupRequest({
+    const result = await createAirportPickupRequest({
       rateId: selectedRate.id,
       arrivalAt: new Date(arrivalAt).toISOString(),
       flightNumber,
@@ -91,15 +93,12 @@ export function AirportPickupClient({ rates }: AirportPickupClientProps) {
       luggageCount: Number(luggageCount),
       contactPhone,
       customerNotes,
-    }).catch((error: unknown) => {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : "Could not submit the request.",
-      );
-      return null;
-    });
-    if (!request) return;
+    }).catch(connectionFailure);
+    if (!result.ok) {
+      reportActionError(result, "Could not submit the request.");
+      return;
+    }
+    const request = result.data;
     setPickup(request);
 
     payment.start({
@@ -188,7 +187,7 @@ export function AirportPickupClient({ rates }: AirportPickupClientProps) {
           <p className="mt-3 text-xs text-white/75">
             Account sign-in is required to submit a pickup request.{" "}
             <Link
-              href="/auth/login"
+              href={`/auth/login?returnUrl=${encodeURIComponent(surfacePath("airport"))}`}
               className="font-semibold text-white underline underline-offset-4 hover:text-[#E6C795]"
             >
               Sign in
