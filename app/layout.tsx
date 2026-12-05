@@ -97,7 +97,13 @@ export const metadata: Metadata = {
       { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
       { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
     ],
-    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+    apple: [
+      {
+        url: "/icons/apple-touch-icon.png",
+        sizes: "180x180",
+        type: "image/png",
+      },
+    ],
   },
 };
 
@@ -211,13 +217,19 @@ export default function RootLayout({
           <AuthProvider>
             <RouteProgress />
             <Navbar />
-            <BusinessContextBar />
             {children}
             <CommandBar />
             <SlowNetworkNotice />
             <FloatingSupport />
             <Footer />
-            <Toaster richColors closeButton position="top-right" expand visibleToasts={3} duration={4200} />
+            <Toaster
+              richColors
+              closeButton
+              position="top-right"
+              expand
+              visibleToasts={3}
+              duration={4200}
+            />
           </AuthProvider>
         </ThemeProvider>
       </body>
