@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { createAirportPickupRequest } from "@/lib/actions/airport-pickups";
-import { connectionFailure, reportActionError } from "@/lib/actions/report-action-error";
+import { runCustomerAction } from "@/lib/actions/run-customer-action";
 import { surfacePath } from "@/lib/routing/surfaces";
 import { PaystackPaymentDialog } from "@/components/booking/paystack-payment-dialog";
 import { AnimatedNumber } from "@/components/motion/animated-number";
@@ -85,20 +85,18 @@ export function AirportPickupClient({ rates }: AirportPickupClientProps) {
       return;
     }
 
-    const result = await createAirportPickupRequest({
-      rateId: selectedRate.id,
-      arrivalAt: new Date(arrivalAt).toISOString(),
-      flightNumber,
-      passengerCount: Number(passengerCount),
-      luggageCount: Number(luggageCount),
-      contactPhone,
-      customerNotes,
-    }).catch(connectionFailure);
-    if (!result.ok) {
-      reportActionError(result, "Could not submit the request.");
-      return;
-    }
-    const request = result.data;
+    const request = await runCustomerAction(() =>
+      createAirportPickupRequest({
+        rateId: selectedRate.id,
+        arrivalAt: new Date(arrivalAt).toISOString(),
+        flightNumber,
+        passengerCount: Number(passengerCount),
+        luggageCount: Number(luggageCount),
+        contactPhone,
+        customerNotes,
+      }),
+    );
+    if (!request) return;
     setPickup(request);
 
     payment.start({

@@ -3,85 +3,142 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
-import { Clock3, CreditCard, X } from "lucide-react";
+import { AlertCircle, Clock3, X, type LucideIcon } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
+interface Reminder {
+  /** A dismissed reminder stays hidden until a different one appears. */
+  key: string;
+  Icon: LucideIcon;
+  iconClass: string;
+  title: string;
+  href: string;
+}
+
+const ATTENTION = { Icon: AlertCircle, iconClass: "bg-destructive/10 text-destructive" };
+const PENDING = { Icon: Clock3, iconClass: "bg-accent/10 text-accent" };
+
+/** The first unpaid or failed payment, in priority order: car hire, airport, wedding. */
+function pickReminder(
+  booking: { status?: string | null } | null,
+  airport: { status?: string | null } | null,
+  wedding: { status?: string | null } | null,
+): Reminder | null {
+  if (booking) {
+    return booking.status === "failed"
+      ? { key: "booking-failed", ...ATTENTION, title: "A car hire payment needs attention", href: "/dashboard" }
+      : { key: "booking-pending", ...PENDING, title: "A car hire payment is pending", href: "/dashboard" };
+  }
+  if (airport) {
+    return {
+      key: "airport-attention",
+      ...ATTENTION,
+      title: "An airport pickup payment needs attention",
+      href: "/airport-pickup",
+    };
+  }
+  if (wedding) {
+    return { key: "wedding-pending", ...PENDING, title: "A wedding transport payment is pending", href: "/wedding-events" };
+  }
+  return null;
+}
+
 export function BusinessContextBar() {
-  const [message, setMessage] = useState<string | null>(null);
-  const [href, setHref] = useState("/dashboard");
-  const [dismissed, setDismissed] = useState(false);
+  const [reminder, setReminder] = useState<Reminder | null>(null);
+  const [dismissedKey, setDismissedKey] = useState<string | null>(null);
 
   useEffect(() => {
     const supabase = createClient();
     let active = true;
 
-    const load = async () => {
-      const { data: sessionData } = await supabase.auth.getSession();
-      const user = sessionData.session?.user;
-      if (!user) return;
+    const load = async (userId: string | null) => {
+      if (!userId) {
+        if (active) setReminder(null);
+        return;
+      }
 
       const [booking, airport, wedding] = await Promise.all([
-        supabase.from("bookings").select("id,status").eq("profile_id", user.id).in("status", ["pending", "failed"]).limit(1).maybeSingle(),
-        supabase.from("airport_pickups").select("id,status").eq("customer_id", user.id).in("status", ["pending_payment", "payment_failed"]).limit(1).maybeSingle(),
-        supabase.from("wedding_event_requests").select("id,status,payment_status").eq("customer_id", user.id).eq("payment_status", "pending").limit(1).maybeSingle(),
+        supabase
+          .from("bookings")
+          .select("id,status")
+          .eq("profile_id", userId)
+          .in("status", ["pending", "failed"])
+          .limit(1)
+          .maybeSingle(),
+        supabase
+          .from("airport_pickups")
+          .select("id,status")
+          .eq("customer_id", userId)
+          .in("status", ["pending_payment", "payment_failed"])
+          .limit(1)
+          .maybeSingle(),
+        supabase
+          .from("wedding_event_requests")
+          .select("id,status,payment_status")
+          .eq("customer_id", userId)
+          .eq("payment_status", "pending")
+          .limit(1)
+          .maybeSingle(),
       ]);
 
       if (!active) return;
-      if (booking.data) {
-        setMessage(booking.data.status === "failed" ? "A car hire payment needs attention" : "A car hire payment is pending");
-      } else if (airport.data) {
-        setMessage("An airport pickup payment needs attention");
-      } else if (wedding.data) {
-        setMessage("A wedding transport payment is pending");
-      } else {
-        setMessage(null);
-      }
+      setReminder(pickReminder(booking.data, airport.data, wedding.data));
     };
 
-    void load();
+    // The bar lives in the layout, so reload it on sign-in and sign-out.
+    void supabase.auth.getSession().then(({ data }) => load(data.session?.user.id ?? null));
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      void load(session?.user.id ?? null);
+    });
+
     return () => {
       active = false;
+      listener.subscription.unsubscribe();
     };
   }, []);
 
-  useEffect(() => {
-    if (!message) return;
-    setHref(message.includes("airport") ? "/airport-pickup" : message.includes("wedding") ? "/wedding-events" : "/dashboard");
-  }, [message]);
+  const visible = reminder && reminder.key !== dismissedKey ? reminder : null;
 
   return (
-    <AnimatePresence>
-      {message && !dismissed && (
-        <motion.div
-          initial={{ opacity: 0, y: -12 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -12 }}
-          transition={{ duration: 0.24 }}
-          className="fixed left-1/2 top-[4.75rem] z-[45] w-[calc(100%-1.5rem)] max-w-2xl -translate-x-1/2"
+    <AnimatePresence initial={false}>
+      {visible && (
+        <motion.section
+          key={visible.key}
+          aria-label="Payment reminder"
+          initial={{ height: 0, opacity: 0 }}
+          animate={{ height: "auto", opacity: 1 }}
+          exit={{ height: 0, opacity: 0 }}
+          transition={{ duration: 0.22 }}
+          className="overflow-hidden"
         >
-          <Link
-            href={href}
-            className="flex items-center gap-3 rounded-full border border-border bg-card/95 px-3 py-2 shadow-lg backdrop-blur-xl transition-colors hover:border-accent/50"
-          >
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent/10 text-accent">
-              {message.includes("pending") ? <Clock3 className="h-4 w-4" /> : <CreditCard className="h-4 w-4" />}
-            </span>
-            <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{message}</span>
-            <span className="hidden text-xs font-medium text-accent sm:inline">View</span>
-            <button
-              type="button"
-              aria-label="Dismiss reminder"
-              onClick={(event) => {
-                event.preventDefault();
-                event.stopPropagation();
-                setDismissed(true);
-              }}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </Link>
-        </motion.div>
+          <div className="border-b border-border bg-card/95 backdrop-blur-xl">
+            <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2.5 sm:px-6">
+              <div className="flex min-w-0 flex-1 basis-[13rem] items-center gap-3">
+                <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${visible.iconClass}`}>
+                  <visible.Icon className="h-4 w-4" aria-hidden />
+                </span>
+                <p className="min-w-0 text-sm font-semibold leading-snug text-foreground">{visible.title}</p>
+              </div>
+
+              <div className="ml-auto flex shrink-0 items-center gap-1">
+                <Link
+                  href={visible.href}
+                  className="inline-flex min-h-9 items-center rounded-lg px-3 text-sm font-semibold text-accent underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  View
+                </Link>
+                <button
+                  type="button"
+                  aria-label="Dismiss reminder"
+                  onClick={() => setDismissedKey(visible.key)}
+                  className="flex h-9 w-9 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <X className="h-4 w-4" aria-hidden />
+                </button>
+              </div>
+            </div>
+          </div>
+        </motion.section>
       )}
     </AnimatePresence>
   );

@@ -8,7 +8,7 @@ import { Label } from "@/components/ui/label";
 import * as Dialog from "@radix-ui/react-dialog";
 import { toast } from "sonner";
 import { createTourRequest } from "@/lib/actions/tours";
-import { connectionFailure, reportActionError } from "@/lib/actions/report-action-error";
+import { runCustomerAction } from "@/lib/actions/run-customer-action";
 import { BookingStepper } from "@/components/booking/booking-stepper";
 import type { Tour } from "@/types";
 import {
@@ -189,17 +189,16 @@ export function ToursClient({ tours }: { tours: Tour[] }) {
     if (!selectedTour || submitting) return;
     setSubmitting(true);
     try {
-      const result = await createTourRequest({
-        tourId: selectedTour.id,
-        ...form,
-        groupSize: Number(form.groupSize),
-      }).catch(connectionFailure);
-      if (!result.ok) {
-        reportActionError(result, "Could not submit your tour request.");
-        return;
-      }
-      setRequestResult(result.data);
-      if (result.data.emailSent) {
+      const request = await runCustomerAction(() =>
+        createTourRequest({
+          tourId: selectedTour.id,
+          ...form,
+          groupSize: Number(form.groupSize),
+        }),
+      );
+      if (!request) return;
+      setRequestResult(request);
+      if (request.emailSent) {
         toast.success(
           "Tour request received. Check your email for confirmation.",
         );

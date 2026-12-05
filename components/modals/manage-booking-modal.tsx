@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cancelBookingAction, restoreBookingAction } from "@/lib/actions/bookings";
-import { connectionFailure, reportActionError } from "@/lib/actions/report-action-error";
+import { runCustomerAction } from "@/lib/actions/run-customer-action";
 import type { Booking } from "@/types";
 
 interface ManageBookingModalProps {
@@ -64,23 +64,16 @@ export function ManageBookingModal({
     setIsProcessing(true);
     try {
       const previousStatus = booking.status === "confirmed" ? "confirmed" : "pending";
-      const cancelled = await cancelBookingAction(booking.id).catch(connectionFailure);
-      if (!cancelled.ok) {
-        reportActionError(cancelled, "Failed to cancel booking. Please try again.");
-        return;
-      }
-      const updated = cancelled.data;
+      const updated = await runCustomerAction(() => cancelBookingAction(booking.id));
+      if (!updated) return;
       toast.success("Booking cancelled", {
         duration: 7000,
         action: {
           label: "Undo",
           onClick: async () => {
-            const restored = await restoreBookingAction(updated.id, previousStatus).catch(connectionFailure);
-            if (!restored.ok) {
-              reportActionError(restored, "Could not restore the booking");
-              return;
-            }
-            onSuccess?.(restored.data);
+            const restored = await runCustomerAction(() => restoreBookingAction(updated.id, previousStatus));
+            if (!restored) return;
+            onSuccess?.(restored);
             toast.success("Cancellation undone");
           },
         },

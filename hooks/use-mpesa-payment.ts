@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { RealtimeChannel } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
+import { openPaystackCheckout } from "@/lib/paystack-inline";
 
 /**
  * Shared M-Pesa payment engine for every service (bookings, airport pickups,
@@ -90,6 +91,19 @@ const SLOW_NOTICE_MS = 90_000;
 const RESEND_AFTER_MS = 45_000;
 /** After this, we stop auto-checking. The payment still updates in the database. */
 const MAX_POLL_MS = 10 * 60_000;
+
+/** Realtime and polling watch for a car hire booking. */
+export function bookingWatch(id: string): MpesaWatch {
+  return {
+    table: "bookings",
+    id,
+    statusColumn: "status",
+    paidValue: "confirmed",
+    failedValue: "failed",
+    reasonColumn: "payment_failure_reason",
+    receiptColumn: "mpesa_receipt_number",
+  };
+}
 
 export const MPESA_DEFAULT_WAITING_MESSAGE =
   "Complete checkout in the Paystack window. We will confirm once Paystack verifies the payment.";
@@ -218,6 +232,24 @@ export function useMpesaPayment(handlers: {
           }
         });
 
+      // The checkout is a popup. The listeners and polling above still settle the payment.
+      const openCheckout = (authorizationUrl: string) => {
+        setPhase("idle");
+        openPaystackCheckout(authorizationUrl, {
+          onSuccess: () => {
+            if (runRef.current !== run || run.settled) return;
+            setPhase("waiting");
+            setMessage("Payment received. Confirming it with Paystack...");
+          },
+          onCancel: () =>
+            settle(run, "failed", {
+              ...EMPTY_OUTCOME,
+              reason: "The payment window was closed before the payment was completed. You can try again.",
+            }),
+          onError: (reason) => settle(run, "failed", { ...EMPTY_OUTCOME, reason }),
+        }).catch((error: Error) => settle(run, "failed", { ...EMPTY_OUTCOME, reason: error.message }));
+      };
+
       // 2. Send the STK push. Its result decides only whether we wait or fail now.
       void (async () => {
         let result: MpesaInitiateResult;
@@ -240,7 +272,7 @@ export function useMpesaPayment(handlers: {
         }
 
         if (result.authorizationUrl) {
-          window.location.assign(result.authorizationUrl);
+          openCheckout(result.authorizationUrl);
           return;
         }
 
@@ -366,8 +398,11 @@ export function useMpesaPayment(handlers: {
           const body = (await response.json().catch(() => ({}))) as {
             state?: string;
             error?: string;
+            authorizationUrl?: string;
           };
-          if (body.state === "sent" || body.state === "paid") return { success: true };
+          if (body.state === "sent" || body.state === "paid") {
+            return { success: true, authorizationUrl: body.authorizationUrl };
+          }
           if (body.state === "open") {
             return { success: false, paymentMayBePending: true, error: body.error };
           }

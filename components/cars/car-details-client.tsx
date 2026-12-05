@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useCallback } from "react";
 import { AppImage } from "@/components/ui/app-image";
 import { AnimatedNumber } from "@/components/motion/animated-number";
 import Link from "next/link";
@@ -22,8 +22,6 @@ import {
   UserCheck,
   X,
   ArrowLeft,
-  Smartphone,
-  Wifi,
   Copy,
   Phone,
   XCircle,
@@ -38,8 +36,11 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import type { Car, RentalSearch } from "@/types";
-import type { RealtimeChannel } from "@supabase/supabase-js";
-import { useMpesaStatusPolling } from "@/hooks/use-mpesa-status-polling";
+import {
+  bookingWatch,
+  useMpesaPayment,
+  type MpesaInitiateResult,
+} from "@/hooks/use-mpesa-payment";
 import { BookingStepper } from "@/components/booking/booking-stepper";
 
 interface CarDetailsClientProps {
@@ -48,8 +49,7 @@ interface CarDetailsClientProps {
 }
 
 type BookingMode = "pay_now" | "pay_later";
-type ModalStep =
-  "form" | "summary" | "processing" | "waiting_pin" | "success" | "failed";
+type ModalStep = "form" | "summary" | "processing" | "checkout" | "success" | "failed";
 
 const MPESA_SUPPORT_NUMBER = "254758500943";
 
@@ -73,36 +73,12 @@ export function CarDetailsClient({ car, rentalSearch }: CarDetailsClientProps) {
   const [createdBookingId, setCreatedBookingId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const channelRef = useRef<RealtimeChannel | null>(null);
   const supabase = createClient();
-
-  useMpesaStatusPolling(
-    "booking",
-    createdBookingId,
-    modalStep === "waiting_pin",
-    async (result) => {
-      if (result.status === "confirmed") {
-        await supabase.from("cars").update({ available: false }).eq("id", car.id);
-        setReceiptNumber(result.receiptNumber ?? null);
-        setModalStep("success");
-        toast.success("Payment confirmed! Vehicle reserved.");
-        channelRef.current?.unsubscribe();
-      } else if (result.status === "failed") {
-        setPaymentMessage(result.reason ?? "M-Pesa could not complete the payment.");
-        setModalStep("failed");
-        channelRef.current?.unsubscribe();
-      }
-    },
-  );
-
-
-  useEffect(() => {
-    return () => {
-      if (channelRef.current) {
-        channelRef.current.unsubscribe();
-      }
-    };
-  }, []);
+  const payment = useMpesaPayment();
+  // The Paystack popup takes over the screen, so this modal steps aside while it is open.
+  const modalVisible = isModalOpen && !(modalStep === "checkout" && payment.phase === "idle");
+  const checkingOut = modalStep === "processing" || (modalStep === "checkout" && payment.phase === "processing");
+  const awaitingConfirmation = modalStep === "checkout" && payment.phase === "waiting";
 
   const sourceImage = images[selectedImage] ?? car.image;
   const activeImage =
@@ -174,148 +150,84 @@ export function CarDetailsClient({ car, rentalSearch }: CarDetailsClientProps) {
 
       const days = calcDays(formData);
       const total = days * car.price;
-      const modeLabel =
-        bookingMode === "pay_now"
-          ? "Pay Now (M-Pesa STK)"
-          : "Pay Later (In-Person)";
+      const payNow = bookingMode === "pay_now";
 
-      if (bookingMode === "pay_later") {
-        const { data: newBooking, error: bookingError } = await supabase
-          .from("bookings")
-          .insert({
-            car_id: car.id,
-            profile_id: user.id,
-            pickup_date: new Date(formData.pickupDate).toISOString(),
-            return_date: new Date(formData.returnDate).toISOString(),
-            pickup_location: formData.pickupLocation,
-            return_location: formData.returnLocation,
-            total_price: total,
-            status: "pending",
-            days,
-            notes: `Mode: ${modeLabel}`,
-          })
-          .select()
-          .single();
+      if (payNow) setModalStep("processing");
 
-        if (bookingError || !newBooking)
-          throw new Error(bookingError?.message ?? "Failed to create booking.");
+      const { data: newBooking, error: bookingError } = await supabase
+        .from("bookings")
+        .insert({
+          car_id: car.id,
+          profile_id: user.id,
+          pickup_date: new Date(formData.pickupDate).toISOString(),
+          return_date: new Date(formData.returnDate).toISOString(),
+          pickup_location: formData.pickupLocation,
+          return_location: formData.returnLocation,
+          total_price: total,
+          status: "pending",
+          days,
+          notes: `Mode: ${payNow ? "Pay Now (M-Pesa STK)" : "Pay Later (In-Person)"}`,
+        })
+        .select()
+        .single();
 
-        setCreatedBookingId(newBooking.id);
+      if (bookingError || !newBooking) {
+        throw new Error(bookingError?.message ?? "Failed to create booking.");
+      }
+
+      setCreatedBookingId(newBooking.id);
+
+      if (!payNow) {
         setModalStep("success");
         handleDownloadAgreement(newBooking.id);
-      } else {
-        setModalStep("processing");
-
-        const { data: newBooking, error: bookingError } = await supabase
-          .from("bookings")
-          .insert({
-            car_id: car.id,
-            profile_id: user.id,
-            pickup_date: new Date(formData.pickupDate).toISOString(),
-            return_date: new Date(formData.returnDate).toISOString(),
-            pickup_location: formData.pickupLocation,
-            return_location: formData.returnLocation,
-            total_price: total,
-            status: "pending",
-            days,
-            notes: `Mode: ${modeLabel}`,
-          })
-          .select()
-          .single();
-
-        if (bookingError || !newBooking) {
-          throw new Error(bookingError?.message ?? "Failed to create booking.");
-        }
-
-        setCreatedBookingId(newBooking.id);
-        if (channelRef.current) channelRef.current.unsubscribe();
-
-        const channel = supabase
-          .channel(`booking_status_${newBooking.id}`)
-          .on(
-            "postgres_changes",
-            {
-              event: "UPDATE",
-              schema: "public",
-              table: "bookings",
-              filter: `id=eq.${newBooking.id}`,
-            },
-            async (payload) => {
-              const updated = payload.new as {
-                status?: string;
-                mpesa_receipt_number?: string | null;
-                payment_failure_reason?: string | null;
-              };
-              if (updated.status === "confirmed") {
-                await supabase
-                  .from("cars")
-                  .update({ available: false })
-                  .eq("id", car.id);
-                setReceiptNumber(updated.mpesa_receipt_number ?? null);
-                setModalStep("success");
-                toast.success("Payment confirmed! Vehicle reserved.");
-                handleDownloadAgreement(newBooking.id);
-                channel.unsubscribe();
-              } else if (updated.status === "failed") {
-                setModalStep("failed");
-                setPaymentMessage(
-                  updated.payment_failure_reason ?? "Payment failed.",
-                );
-                channel.unsubscribe();
-              }
-            },
-          )
-          .subscribe();
-
-        channelRef.current = channel;
-
-        const stkResponse = await fetch("/api/payments", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            phone: formData.phone,
-            amount: total,
-            action: "initiate", kind: "booking", id: newBooking.id,
-          }),
-        });
-
-        const stkData = await stkResponse.json();
-
-        if ((!stkResponse.ok || !stkData.success) && !stkData.paymentMayBePending) {
-          channel.unsubscribe();
-          const { error: failureUpdateError } = await supabase
-            .from("bookings")
-            .update({ status: "failed", payment_failure_reason: stkData.error })
-            .eq("id", newBooking.id);
-          if (failureUpdateError) {
-            console.error("[CarDetails] Could not record rejected M-Pesa request:", failureUpdateError);
-          }
-          throw new Error(stkData.error ?? "Paystack checkout could not start.");
-        }
-
-        if (typeof stkData.authorizationUrl === "string" && stkData.authorizationUrl) {
-          window.location.assign(stkData.authorizationUrl);
-          return;
-        }
-        setModalStep("waiting_pin");
-
-        setTimeout(() => {
-          setModalStep((curr) => {
-            if (curr === "waiting_pin") {
-              setPaymentMessage(
-                "Still waiting for M-Pesa to confirm. Check your messages; if you approved the prompt, do not retry while we verify the payment.",
-              );
-            }
-            return curr;
-          });
-        }, 90_000);
+        return;
       }
+
+      setModalStep("checkout");
+      payment.start({
+        pollType: "booking",
+        watch: bookingWatch(newBooking.id),
+        initiate: async (): Promise<MpesaInitiateResult> => {
+          const response = await fetch("/api/payments", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              phone: formData.phone,
+              amount: total,
+              action: "initiate",
+              kind: "booking",
+              id: newBooking.id,
+            }),
+          });
+          const body: MpesaInitiateResult = await response.json();
+
+          if ((!response.ok || !body.success) && !body.paymentMayBePending) {
+            const { error: failureUpdateError } = await supabase
+              .from("bookings")
+              .update({ status: "failed", payment_failure_reason: body.error })
+              .eq("id", newBooking.id);
+            if (failureUpdateError) {
+              console.error("[CarDetails] Could not record rejected M-Pesa request:", failureUpdateError);
+            }
+          }
+          return body;
+        },
+        onPaid: async (outcome) => {
+          await supabase.from("cars").update({ available: false }).eq("id", car.id);
+          setReceiptNumber(outcome.receiptNumber);
+          setModalStep("success");
+          toast.success("Payment confirmed! Vehicle reserved.");
+          handleDownloadAgreement(newBooking.id);
+        },
+        onFailed: (outcome) => {
+          setPaymentMessage(outcome.reason ?? "Payment failed.");
+          setModalStep("failed");
+        },
+      });
     } catch (err: unknown) {
       console.error(err);
       setModalStep("failed");
-      setPaymentMessage(
-        err instanceof Error ? err.message : "An unexpected error occurred.",
-      );
+      setPaymentMessage(err instanceof Error ? err.message : "An unexpected error occurred.");
     } finally {
       setIsSubmitting(false);
     }
@@ -652,7 +564,7 @@ export function CarDetailsClient({ car, rentalSearch }: CarDetailsClientProps) {
         />
       )}
 
-      {isModalOpen && (
+      {modalVisible && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto">
           <div className="bg-card border border-border rounded-3xl shadow-2xl w-full max-w-2xl mx-auto overflow-hidden my-8 max-h-[90vh] flex flex-col">
             <div className="flex items-center justify-between p-6 border-b border-border shrink-0">
@@ -841,7 +753,7 @@ export function CarDetailsClient({ car, rentalSearch }: CarDetailsClientProps) {
                 </div>
               )}
 
-              {modalStep === "processing" && (
+              {checkingOut && (
                 <div className="py-12 flex flex-col items-center text-center gap-4">
                   <Loader2 className="w-12 h-12 text-primary animate-spin" />
                   <div>
@@ -855,25 +767,14 @@ export function CarDetailsClient({ car, rentalSearch }: CarDetailsClientProps) {
                 </div>
               )}
 
-              {modalStep === "waiting_pin" && (
-                <div className="py-8 flex flex-col items-center text-center gap-5">
-                  <div className="relative w-20 h-20 bg-card border border-border rounded-full flex items-center justify-center">
-                    <Smartphone className="w-9 h-9 text-primary" />
-                    <Wifi className="w-4 h-4 text-primary absolute -top-1 -right-1 animate-pulse" />
-                  </div>
+              {awaitingConfirmation && (
+                <div className="py-12 flex flex-col items-center text-center gap-4">
+                  <Loader2 className="w-12 h-12 text-primary animate-spin" />
                   <div>
-                    <h3 className="text-xl font-bold text-foreground mb-2">
-                      Check Your Phone
-                    </h3>
-                    <p className="text-sm text-muted-foreground">
-                      Enter M-Pesa PIN on phone{" "}
-                      <strong>{formData?.phone}</strong> to authorize charge.
+                    <h3 className="text-xl font-bold text-foreground">Confirming your payment</h3>
+                    <p role="status" className="text-sm text-muted-foreground">
+                      {payment.message}
                     </p>
-                    {paymentMessage && (
-                      <p role="status" className="mt-2 text-xs text-muted-foreground">
-                        {paymentMessage}
-                      </p>
-                    )}
                   </div>
                 </div>
               )}

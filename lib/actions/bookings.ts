@@ -7,6 +7,14 @@ import type { Booking, BookingStatusUpdate } from "@/types";
 
 const CANCELLABLE_STATUSES = ["pending", "confirmed"];
 
+/** The customer who owns a booking may change it. Anyone else needs a staff role. */
+async function assertCanChangeBooking(ownerId: string | null, userId: string) {
+  if (ownerId === userId) return;
+  await requireRole(STAFF_ROLES).catch(() => {
+    throw new ActionError("invalid", "You can only change your own bookings.");
+  });
+}
+
 /**
  * Customers may cancel their own pending or confirmed bookings; staff may
  * cancel any booking. Ownership is checked here, not only by RLS.
@@ -33,11 +41,7 @@ export async function cancelBookingAction(id: string): Promise<ActionResult<Book
       throw new ActionError("unavailable", "This booking can no longer be cancelled.");
     }
 
-    if (current.profile_id !== user.id) {
-      await requireRole(STAFF_ROLES).catch(() => {
-        throw new ActionError("invalid", "You can only change your own bookings.");
-      });
-    }
+    await assertCanChangeBooking(current.profile_id, user.id);
 
     const { data, error } = await supabase
       .from("bookings")
@@ -75,11 +79,7 @@ export async function restoreBookingAction(
       .single();
     if (lookupError || !current) throw new ActionError("unavailable", "Booking not found.");
     if (current.status !== "cancelled") throw new ActionError("unavailable", "This booking is no longer cancelled.");
-    if (current.profile_id !== user.id) {
-      await requireRole(STAFF_ROLES).catch(() => {
-        throw new ActionError("invalid", "You can only change your own bookings.");
-      });
-    }
+    await assertCanChangeBooking(current.profile_id, user.id);
 
     const { data, error } = await supabase
       .from("bookings")

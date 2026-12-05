@@ -33,6 +33,7 @@ export interface ResendBody {
   state: "sent" | "paid" | "open" | "failed";
   status?: string;
   error?: string;
+  authorizationUrl?: string;
 }
 
 export interface CallbackHint {
@@ -164,7 +165,12 @@ export async function checkPayment(kind: PaymentKind, id: string, actorId: strin
 
 export async function resendPrompt(input: InitiateInput): Promise<Reply<ResendBody>> {
   const result = await initiatePayment(input);
-  if (result.body.success) return { httpStatus: 200, body: { state: "sent", status: "pending" } };
+  if (result.body.success) {
+    return {
+      httpStatus: 200,
+      body: { state: "sent", status: "pending", authorizationUrl: result.body.authorizationUrl },
+    };
+  }
   return { httpStatus: result.httpStatus, body: { state: "failed", error: result.body.error } };
 }
 

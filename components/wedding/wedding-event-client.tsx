@@ -21,7 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { AppImage } from "@/components/ui/app-image";
 import { createWeddingEventRequest } from "@/lib/actions/wedding-events";
-import { connectionFailure, reportActionError } from "@/lib/actions/report-action-error";
+import { runCustomerAction } from "@/lib/actions/run-customer-action";
 import type { Car } from "@/types";
 
 const CAR_TYPES = [
@@ -228,17 +228,16 @@ export function WeddingEventClient({ cars }: WeddingEventClientProps) {
     }
     setIsSubmitting(true);
     try {
-      const result = await createWeddingEventRequest({
-        ...form,
-        budgetMin: Number(form.budgetMin),
-        budgetMax: Number(form.budgetMax),
-        carCount: Number(form.carCount),
-      }).catch(connectionFailure);
-      if (!result.ok) {
-        reportActionError(result, "Could not submit your wedding enquiry.");
-        return;
-      }
-      setRequestId(result.data.id);
+      const request = await runCustomerAction(() =>
+        createWeddingEventRequest({
+          ...form,
+          budgetMin: Number(form.budgetMin),
+          budgetMax: Number(form.budgetMax),
+          carCount: Number(form.carCount),
+        }),
+      );
+      if (!request) return;
+      setRequestId(request.id);
       toast.success("Wedding transport enquiry submitted.");
     } finally {
       setIsSubmitting(false);
