@@ -7,6 +7,8 @@ import { EmptyState } from "@/components/common/empty-state";
 import { AnimatePresence, motion } from "framer-motion";
 import { Car as CarIcon } from "lucide-react";
 import type { Car } from "@/types";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
 
 interface FilterableCarGridProps {
   initialCars: Car[];
@@ -101,6 +103,14 @@ export function FilterableCarGrid({
 
   return (
     <div className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-12">
+      <Link
+        href="/"
+        className="mb-7 inline-flex items-center gap-2 rounded-full border border-border/70 bg-card/60 px-4 py-2 text-xs font-semibold text-muted-foreground backdrop-blur transition-colors hover:border-accent/40 hover:text-accent"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" />
+        Back to Home
+      </Link>
+
       <div className="mb-8">
         <h1 className="text-4xl font-bold text-foreground mb-2">
           Browse Our Fleet
@@ -127,7 +137,8 @@ export function FilterableCarGrid({
                   <span className="text-xs">
                     {pickupLocationParam && `Pickup: ${pickupLocationParam}`}
                     {pickupLocationParam && dropoffLocationParam && " · "}
-                    {dropoffLocationParam && `Drop-off: ${dropoffLocationParam}`}
+                    {dropoffLocationParam &&
+                      `Drop-off: ${dropoffLocationParam}`}
                     {(pickupLocationParam || dropoffLocationParam) &&
                       fromParam &&
                       " · "}
@@ -140,7 +151,10 @@ export function FilterableCarGrid({
                   </span>
                 )}
               </div>
-              <motion.div layout className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <motion.div
+                layout
+                className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+              >
                 <AnimatePresence mode="popLayout" initial={false}>
                   {filteredCars.map((car, index) => (
                     <motion.div

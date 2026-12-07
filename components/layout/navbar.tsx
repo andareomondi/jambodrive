@@ -148,8 +148,8 @@ export function Navbar() {
   const [staffOpen, setStaffOpen] = useState(false);
 
   // Mobile accordion states
-  const [mobileServicesOpen, setMobileServicesOpen] = useState(true);
-  const [mobileStaffOpen, setMobileStaffOpen] = useState(true);
+  const [mobileServicesOpen, setMobileServicesOpen] = useState(false);
+  const [mobileStaffOpen, setMobileStaffOpen] = useState(false);
 
   const navRef = useRef<HTMLElement | null>(null);
   const menuOpenScrollYRef = useRef<number>(0);
