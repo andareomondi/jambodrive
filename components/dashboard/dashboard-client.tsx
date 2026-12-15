@@ -39,7 +39,7 @@ import {
   weddingAction,
   type ServiceKey,
 } from "@/components/dashboard/dashboard-config";
-import { surfacePath } from "@/lib/routing/surfaces";
+import { surfaceUrl } from "@/lib/routing/surfaces";
 import { createClient } from "@/lib/supabase/client";
 import { downloadWeddingAgreement } from "@/lib/reports/generate-wedding-agreement";
 import { useMpesaPayment, type MpesaWatch, type MpesaOutcome } from "@/hooks/use-mpesa-payment";
@@ -89,28 +89,28 @@ const SERVICE_META: Record<ServiceKey, { label: string; empty: string; body: str
     empty: "No car bookings yet",
     body: "Browse our fleet and reserve a car for your next trip.",
     cta: "Browse cars",
-    href: "/cars",
+    href: surfaceUrl("cars"),
   },
   airport: {
     label: "Airport transfers",
     empty: "No airport pickups yet",
     body: "Your transfer requests and live status updates will appear here.",
     cta: "Book an airport pickup",
-    href: surfacePath("airport"),
+    href: surfaceUrl("airport"),
   },
   wedding: {
     label: "Wedding transport",
     empty: "Planning wedding transport?",
     body: "Share your date, budget and vehicle ideas. Track your enquiry and pay the quote here.",
     cta: "Plan wedding transport",
-    href: surfacePath("weddings"),
+    href: surfaceUrl("weddings"),
   },
   tours: {
     label: "Tours",
     empty: "No tour requests yet",
     body: "Request a tour and follow its progress here, including the payment prompt.",
     cta: "Explore tours",
-    href: surfacePath("tours"),
+    href: surfaceUrl("tours"),
   },
 };
 

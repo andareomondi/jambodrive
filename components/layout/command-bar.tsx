@@ -4,11 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Command, CreditCard, LayoutDashboard, MapPin, Plane, Search, ShieldCheck, CarFront } from "lucide-react";
+import { surfaceUrl } from "@/lib/routing/surfaces";
 
 const actions = [
-  { title: "Browse available cars", detail: "Find a car for your next trip", href: "/cars", icon: CarFront },
-  { title: "Find a tour", detail: "Explore destinations across Kenya", href: "/tours", icon: MapPin },
-  { title: "Check airport pickups", detail: "View or plan airport transfers", href: "/airport-pickup", icon: Plane },
+  { title: "Browse available cars", detail: "Find a car for your next trip", href: surfaceUrl("cars"), icon: CarFront },
+  { title: "Find a tour", detail: "Explore destinations across Kenya", href: surfaceUrl("tours"), icon: MapPin },
+  { title: "Check airport pickups", detail: "View or plan airport transfers", href: surfaceUrl("airport"), icon: Plane },
   { title: "Open my dashboard", detail: "Bookings, payments and requests", href: "/dashboard", icon: LayoutDashboard },
   { title: "Payment and support", detail: "Get help with Paystack or a booking", href: "/contact", icon: CreditCard },
   { title: "Sign in", detail: "Access your Cosmara account", href: "/auth/login", icon: ShieldCheck },

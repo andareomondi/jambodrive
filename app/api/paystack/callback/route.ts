@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/payments-admin";
+import { surfaceUrl } from "@/lib/routing/surfaces";
 import {
   UnknownPaymentError,
   isPaymentKind,
@@ -27,8 +28,7 @@ type Outcome = "success" | "pending" | "missing_reference" | "unrecognized" | "n
 
 /** Fee payments return to the facilitator page; everything else returns to the customer dashboard. */
 function redirectTo(request: NextRequest, kind: PaymentKind | null, outcome: Outcome) {
-  const path = kind === "facilitator" ? "/dashboard/facilitator" : "/dashboard";
-  const url = new URL(path, publicOrigin(request));
+  const url = kind === "facilitator" ? new URL(surfaceUrl("facilitator")) : new URL("/dashboard", publicOrigin(request));
   if (outcome === "pending") {
     // Still with the customer's bank or mobile money provider. The webhook records the result.
     url.searchParams.set("payment", "pending");

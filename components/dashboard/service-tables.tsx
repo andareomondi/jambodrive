@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Banknote, ChevronDown, Download, Loader2, Phone, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { surfacePath } from "@/lib/routing/surfaces";
+import { surfaceUrl } from "@/lib/routing/surfaces";
 import type { AirportPickup, Booking, WeddingEventRequest } from "@/types";
 import type { CustomerTourRequest } from "@/lib/services/tours";
 import {
@@ -125,7 +125,7 @@ export function RecordActionButton({
   if (action === "request-again") {
     return (
       <Button asChild size="sm" variant="outline" className="min-h-9 rounded-xl">
-        <Link href={surfacePath("airport")} onClick={stopRowToggle}>
+        <Link href={surfaceUrl("airport")} onClick={stopRowToggle}>
           Request another pickup
         </Link>
       </Button>
@@ -425,7 +425,7 @@ export function CarHireTable({
                         : "No payment received yet"}
                   </DetailItem>
                   <DetailItem label="Car">
-                    <Link href={`/cars/${booking.car_id}`} onClick={stopRowToggle} className="font-medium text-accent underline-offset-4 hover:underline">
+                    <Link href={surfaceUrl("cars", `/${booking.car_id}`)} onClick={stopRowToggle} className="font-medium text-accent underline-offset-4 hover:underline">
                       View car
                     </Link>
                   </DetailItem>
@@ -491,7 +491,7 @@ export function CarHireTable({
                         : "No payment received yet"}
                   </DetailItem>
                   <DetailItem label="Car">
-                    <Link href={`/cars/${booking.car_id}`} className="font-medium text-accent underline-offset-4 hover:underline">
+                    <Link href={surfaceUrl("cars", `/${booking.car_id}`)} className="font-medium text-accent underline-offset-4 hover:underline">
                       View car
                     </Link>
                   </DetailItem>

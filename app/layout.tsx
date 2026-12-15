@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { surfaceUrl } from "@/lib/routing/surfaces";
+import { listedServices } from "@/lib/platform/registry";
 import Script from "next/script";
 import { Cormorant_Garamond, Manrope } from "next/font/google";
 import { ThemeProvider } from "next-themes";
@@ -29,13 +30,21 @@ const cormorant = Cormorant_Garamond({
   weight: ["400", "500", "600", "700"],
 });
 
+const GROUP_DESCRIPTION =
+  "Cosmara Group brings car hire, airport transfers, wedding transport, tours and more under one account.";
+
+const groupServices = listedServices().map((service) => ({
+  "@type": "Organization",
+  name: `Cosmara ${service.name}`,
+  url: surfaceUrl(service.key),
+}));
+
 export const metadata: Metadata = {
   title: {
-    default: "Affordable Car Hire in Nairobi & Kenya | Cosmara",
-    template: "%s | Cosmara Car Hire",
+    default: "Cosmara Group | Car hire, airport transfers, weddings and tours in Kenya",
+    template: "%s | Cosmara",
   },
-  description:
-    "Book affordable car hire in Nairobi, request a wedding transport quote, or arrange a Nairobi airport pickup with an upfront fare. Explore available vehicles and pay securely with Paystack.",
+  description: GROUP_DESCRIPTION,
   keywords: [
     "car hire Nairobi",
     "car rental Kenya",
@@ -66,9 +75,8 @@ export const metadata: Metadata = {
   ],
   metadataBase: new URL("https://cosmara.co.ke"),
   openGraph: {
-    title: "Affordable Car Hire in Nairobi & Kenya | Cosmara",
-    description:
-      "Find a car for your journey, request tailored wedding transport in Nairobi, or book an airport pickup with an upfront fare and secure M-Pesa payment.",
+    title: "Cosmara Group | Car hire, airport transfers, weddings and tours in Kenya",
+    description: GROUP_DESCRIPTION,
     url: "https://cosmara.co.ke",
     siteName: "Cosmara",
     locale: "en_KE",
@@ -76,9 +84,8 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "Affordable Car Hire in Nairobi & Kenya | Cosmara",
-    description:
-      "Explore car hire, Nairobi airport pickups and tailored wedding transport enquiries with Cosmara.",
+    title: "Cosmara Group | Car hire, airport transfers, weddings and tours in Kenya",
+    description: GROUP_DESCRIPTION,
     images: ["/hero/car1.webp"],
   },
   robots: {
@@ -126,14 +133,12 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{
             __html: JSON.stringify({
               "@context": "https://schema.org",
-              "@type": "AutoRental",
-              "@id": "https://cosmara.co.ke/#business",
-              name: "Cosmara Car Hire",
+              "@type": "Organization",
+              "@id": "https://cosmara.co.ke/#organization",
+              name: "Cosmara Group",
               url: "https://cosmara.co.ke",
               logo: "https://cosmara.co.ke/favicon.ico",
-              image: "https://cosmara.co.ke/hero/car1.webp",
-              description:
-                "Car hire, Nairobi airport pickups and wedding transport planning in Nairobi and across Kenya, with economy, SUV and premium vehicle options.",
+              description: GROUP_DESCRIPTION,
               telephone: "+254758500943",
               email: "cosmaragroup@gmail.com",
               address: {
@@ -141,54 +146,8 @@ export default function RootLayout({
                 addressLocality: "Nairobi",
                 addressCountry: "KE",
               },
-              areaServed: [
-                { "@type": "City", name: "Nairobi" },
-                { "@type": "Country", name: "Kenya" },
-              ],
-              currenciesAccepted: "KES",
-              hasOfferCatalog: {
-                "@type": "OfferCatalog",
-                name: "Transport services",
-                itemListElement: [
-                  {
-                    "@type": "OfferCatalog",
-                    name: "Car rental",
-                    itemListElement: [
-                      {
-                        "@type": "Offer",
-                        itemOffered: {
-                          "@type": "Service",
-                          name: "Economy car hire in Nairobi",
-                        },
-                      },
-                      {
-                        "@type": "Offer",
-                        itemOffered: {
-                          "@type": "Service",
-                          name: "SUV and premium car hire in Kenya",
-                        },
-                      },
-                    ],
-                  },
-                  {
-                    "@type": "Offer",
-                    itemOffered: {
-                      "@type": "Service",
-                      name: "Airport pickup and transfer in Nairobi",
-                      areaServed: "Nairobi, Kenya",
-                    },
-                  },
-                  {
-                    "@type": "Offer",
-                    itemOffered: {
-                      "@type": "Service",
-                      name: "Wedding transport planning and vehicle quotes",
-                      areaServed: "Nairobi, Kenya",
-                      url: surfaceUrl("weddings"),
-                    },
-                  },
-                ],
-              },
+              areaServed: { "@type": "Country", name: "Kenya" },
+              subOrganization: groupServices,
             }).replace(/</g, "\\u003c"),
           }}
         />

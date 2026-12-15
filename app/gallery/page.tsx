@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { getGalleryEvents, getCarGalleryImages } from "@/lib/services/gallery";
 import { GalleryClient } from "@/components/gallery/gallery-client";
 import { BackToHome } from "@/components/layout/back-to-home";
+import { surfaceUrl } from "@/lib/routing/surfaces";
 
 export const revalidate = 900; // Enable ISR for fast edge delivery
 
@@ -11,13 +12,13 @@ export const metadata: Metadata = {
   description:
     "View Cosmara rental cars in Nairobi, Kenya, including premium vehicles and event transport. Explore fleet photos before you book.",
   alternates: {
-    canonical: "/gallery",
+    canonical: surfaceUrl("gallery"),
   },
   openGraph: {
     title: "Cosmara Car Rental Fleet Gallery | Nairobi, Kenya",
     description:
       "See photos of Cosmara's car hire fleet and event transport in Nairobi and across Kenya.",
-    url: "https://cosmara.co.ke/gallery",
+    url: surfaceUrl("gallery"),
     type: "website",
     images: ["/hero/car1.webp"],
   },

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertCircle, Clock3, X, type LucideIcon } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { surfaceUrl } from "@/lib/routing/surfaces";
 
 interface Reminder {
   /** A dismissed reminder stays hidden until a different one appears. */
@@ -34,11 +35,11 @@ function pickReminder(
       key: "airport-attention",
       ...ATTENTION,
       title: "An airport pickup payment needs attention",
-      href: "/airport-pickup",
+      href: surfaceUrl("airport"),
     };
   }
   if (wedding) {
-    return { key: "wedding-pending", ...PENDING, title: "A wedding transport payment is pending", href: "/wedding-events" };
+    return { key: "wedding-pending", ...PENDING, title: "A wedding transport payment is pending", href: surfaceUrl("weddings") };
   }
   return null;
 }

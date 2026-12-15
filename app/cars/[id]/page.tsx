@@ -4,6 +4,7 @@ import { getCarById, getAvailableCars } from "@/lib/services/cars";
 import { CarDetailsClient } from "@/components/cars/car-details-client";
 import type { Metadata } from "next";
 import type { Car, RentalSearch } from "@/types";
+import { surfaceUrl } from "@/lib/routing/surfaces";
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -44,12 +45,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title: `${car.name} ${car.model} for Hire in Nairobi`,
       description,
       alternates: {
-        canonical: `/cars/${encodeURIComponent(id)}`,
+        canonical: surfaceUrl("cars", `/${encodeURIComponent(id)}`),
       },
       openGraph: {
         title: `${car.name} ${car.model} Car Hire | Cosmara Nairobi`,
         description,
-        url: `https://cosmara.co.ke/cars/${encodeURIComponent(id)}`,
+        url: surfaceUrl("cars", `/${encodeURIComponent(id)}`),
         type: "website",
         images: [image],
       },
@@ -106,10 +107,10 @@ async function CarDetailsData({
       { "@type": "City", name: "Nairobi" },
       { "@type": "Country", name: "Kenya" },
     ],
-    provider: { "@id": "https://cosmara.co.ke/#business" },
+    provider: { "@id": "https://cosmara.co.ke/#organization" },
     offers: {
       "@type": "Offer",
-      url: `https://cosmara.co.ke/cars/${encodeURIComponent(car.id)}`,
+      url: surfaceUrl("cars", `/${encodeURIComponent(car.id)}`),
       price: car.price,
       priceCurrency: "KES",
       description: "Daily vehicle rental rate; confirm dates and availability when booking.",

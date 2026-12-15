@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Mail, Phone, MapPin } from "lucide-react";
 import { AppImage } from "@/components/ui/app-image";
 import { ThemeSwitcher } from "@/components/theme-switcher";
-import { surfacePath } from "@/lib/routing/surfaces";
+import { surfaceUrl } from "@/lib/routing/surfaces";
 
 export function Footer() {
   const currentYear = 2026;
@@ -35,7 +35,7 @@ export function Footer() {
             <ul className="space-y-2 text-sm">
               <li>
                 <Link
-                  href="https://cosmara.co.ke"
+                  href={surfaceUrl("main")}
                   className="text-muted-foreground hover:text-accent transition-colors"
                   title="Back to Homepage"
                 >
@@ -44,7 +44,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  href="https://cosmara.co.ke/cars"
+                  href={surfaceUrl("cars")}
                   className="text-muted-foreground hover:text-accent transition-colors"
                   title="View our cars"
                 >
@@ -53,7 +53,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  href={surfacePath("gallery")}
+                  href={surfaceUrl("gallery")}
                   className="text-muted-foreground hover:text-accent transition-colors"
                   title="View our catalogue"
                 >
@@ -80,7 +80,7 @@ export function Footer() {
             <ul className="space-y-2 text-sm">
               <li>
                 <Link
-                  href="https://cosmara.co.ke/cars?service=self-chauffeured"
+                  href={surfaceUrl("cars", "/?service=self-chauffeured")}
                   className="text-muted-foreground hover:text-accent transition-colors"
                   title="Self Drive"
                 >
@@ -89,7 +89,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  href="https://cosmara.co.ke/cars?service=chauffeured"
+                  href={surfaceUrl("cars", "/?service=chauffeured")}
                   className="text-muted-foreground hover:text-accent transition-colors"
                   title="Get Personal Driver"
                 >
@@ -99,7 +99,7 @@ export function Footer() {
 
               <li>
                 <Link
-                  href={surfacePath("airport")}
+                  href={surfaceUrl("airport")}
                   prefetch={true}
                   className="text-muted-foreground hover:text-accent transition-colors cursor-not-allowed"
                   title="Airport Transfers"
@@ -110,7 +110,7 @@ export function Footer() {
 
               <li>
                 <Link
-                  href={surfacePath("weddings")}
+                  href={surfaceUrl("weddings")}
                   prefetch={true}
                   className="text-muted-foreground hover:text-accent transition-colors cursor-not-allowed"
                   title="Planning Your Wedding? We Got You Covered!s"
@@ -120,7 +120,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  href={surfacePath("tours")}
+                  href={surfaceUrl("tours")}
                   className="text-muted-foreground hover:text-accent transition-colors"
                   title="Explore tours and excursions"
                 >
@@ -146,7 +146,7 @@ export function Footer() {
             <ul className="space-y-2 text-sm">
               <li>
                 <Link
-                  href="https://cosmara.co.ke/faq"
+                  href={surfaceUrl("main", "/faq")}
                   className="text-muted-foreground hover:text-accent transition-colors"
                   title="Frequently Asked Questions"
                 >
@@ -155,7 +155,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  href="https://cosmara.co.ke/contact"
+                  href={surfaceUrl("main", "/contact")}
                   className="text-muted-foreground hover:text-accent transition-colors"
                   title="Reach out to Us"
                 >
@@ -164,7 +164,7 @@ export function Footer() {
               </li>
               <li>
                 <Link
-                  href="https://cosmara.co.ke/terms"
+                  href={surfaceUrl("main", "/terms")}
                   className="text-muted-foreground hover:text-accent transition-colors"
                   title="Terms and Conditions"
                 >

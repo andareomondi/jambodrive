@@ -13,7 +13,7 @@ import {
 import { toast } from "sonner";
 import { createAirportPickupRequest } from "@/lib/actions/airport-pickups";
 import { runCustomerAction } from "@/lib/actions/run-customer-action";
-import { surfacePath } from "@/lib/routing/surfaces";
+import { surfaceUrl } from "@/lib/routing/surfaces";
 import { PaystackPaymentDialog } from "@/components/booking/paystack-payment-dialog";
 import { AnimatedNumber } from "@/components/motion/animated-number";
 import { BookingStepper } from "@/components/booking/booking-stepper";
@@ -209,7 +209,7 @@ export function AirportPickupClient({ rates }: AirportPickupClientProps) {
           <p className="mt-3 text-xs text-white/75">
             Account sign-in is required to submit a pickup request.{" "}
             <Link
-              href={`/auth/login?returnUrl=${encodeURIComponent(surfacePath("airport"))}`}
+              href={`/auth/login?returnUrl=${encodeURIComponent(surfaceUrl("airport"))}`}
               className="font-semibold text-white underline underline-offset-4 hover:text-[#E6C795]"
             >
               Sign in
@@ -233,7 +233,7 @@ export function AirportPickupClient({ rates }: AirportPickupClientProps) {
               shortly or browse available fleet vehicles.
             </p>
             <Button asChild className="mt-6 rounded-xl">
-              <Link href="/cars">Browse fleet</Link>
+              <Link href={surfaceUrl("cars")}>Browse fleet</Link>
             </Button>
           </Card>
         </div>

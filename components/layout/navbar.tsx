@@ -11,12 +11,6 @@ import {
   Menu,
   X,
   ArrowUpRight,
-  CarFront,
-  UserCheck,
-  Map as MapIcon,
-  Plane,
-  Building,
-  PartyPopper,
   ChevronDown,
   ShieldCheck,
   Briefcase,
@@ -27,96 +21,31 @@ import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import type { User } from "@supabase/supabase-js";
-import { surfacePath } from "@/lib/routing/surfaces";
+import { surfaceUrl } from "@/lib/routing/surfaces";
+import { listedServices } from "@/lib/platform/registry";
+import { serviceIcon } from "@/components/platform/service-icons";
 
-const BOOKING_SERVICES = [
-  {
-    href: "https://cosmara.co.ke/cars?service=self-chauffeured",
-    title: "Self-Chauffeured",
-    desc: "Drive yourself at your own pace",
-    icon: CarFront,
-    comingSoon: false,
-  },
-  {
-    href: "https://cosmara.co.ke/cars?service=chauffeured",
-    title: "Chauffeured",
-    desc: "Sit back and let our experts drive",
-    icon: UserCheck,
-    comingSoon: false,
-  },
-  {
-    href: surfacePath("airport"),
-    title: "Airport Pickups",
-    desc: "Seamless airport transfers",
-    icon: Plane,
-    comingSoon: false,
-  },
-  {
-    href: surfacePath("weddings"),
-    title: "Wedding Events",
-    desc: "Make your special day perfect",
-    icon: PartyPopper,
-    comingSoon: false,
-  },
-  {
-    href: surfacePath("tours"),
-    title: "Tours",
-    desc: "Explore amazing destinations",
-    icon: MapIcon,
-    comingSoon: false,
-  },
-  {
-    href: "#",
-    title: "Hotel Bookings",
-    desc: "Comfortable stays guaranteed",
-    icon: Building,
-    comingSoon: true,
-  },
-] as const;
-
-const OUR_SERVICES_LINKS = [
-  {
-    href: "https://cosmara.co.ke/cars",
-    title: "Car Hire",
-    desc: "Self-drive & chauffeured fleet",
-    icon: CarFront,
-    comingSoon: false,
-  },
-  {
-    href: surfacePath("tours"),
-    title: "Tours",
-    desc: "Curated trips & destinations",
-    icon: MapIcon,
-    comingSoon: false,
-  },
-  {
-    href: surfacePath("airport"),
-    title: "Airport Pickups",
-    desc: "Punctual terminal transfers",
-    icon: Plane,
-    comingSoon: false,
-  },
-  {
-    href: surfacePath("weddings"),
-    title: "Wedding Events",
-    desc: "Bridal & convoy fleet packages",
-    icon: PartyPopper,
-    comingSoon: false,
-  },
-] as const;
+/** Every listed service, generated from the registry. Adding a service adds it here too. */
+const SERVICE_MENU = listedServices().map((service) => ({
+  href: surfaceUrl(service.key),
+  title: service.name,
+  desc: service.tagline,
+  icon: serviceIcon(service.icon),
+  comingSoon: service.status !== "live",
+}));
 
 // Toggle or customize car categories as needed
 const CAR_CATEGORIES = [
   {
     label: "SUVs & Crossovers",
-    href: "https://cosmara.co.ke/cars?category=suv",
+    href: surfaceUrl("cars", "/?category=suv"),
   },
   {
     label: "Luxury & Executive",
-    href: "https://cosmara.co.ke/cars?category=luxury",
+    href: surfaceUrl("cars", "/?category=luxury"),
   },
-  { label: "4x4 & Safari", href: "https://cosmara.co.ke/cars?category=4x4" },
-  { label: "Sedans & City", href: "https://cosmara.co.ke/cars?category=sedan" },
+  { label: "4x4 & Safari", href: surfaceUrl("cars", "/?category=4x4") },
+  { label: "Sedans & City", href: surfaceUrl("cars", "/?category=sedan") },
 ] as const;
 
 const SHOW_CATEGORIES_IN_MENU = true;
@@ -314,7 +243,7 @@ export function Navbar() {
         <div className="flex h-[4.5rem] items-center justify-between gap-4">
           {/* Logo */}
           <Link
-            href="https://cosmara.co.ke"
+            href={surfaceUrl("main")}
             onClick={closeAll}
             className="group flex shrink-0 items-center gap-3 rounded-full pr-3 transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
@@ -339,7 +268,7 @@ export function Navbar() {
           {/* Desktop nav */}
           <div className="hidden items-center gap-1 lg:flex">
             <Link
-              href="https://cosmara.co.ke"
+              href={surfaceUrl("main")}
               prefetch={true}
               onClick={closeAll}
               className={`relative ${desktopNavLinkClass}`}
@@ -354,7 +283,7 @@ export function Navbar() {
             </Link>
 
             <Link
-              href="https://cosmara.co.ke/cars"
+              href={surfaceUrl("cars")}
               onClick={closeAll}
               className={`relative ${desktopNavLinkClass}`}
               prefetch={true}
@@ -408,7 +337,7 @@ export function Navbar() {
                     className="absolute left-0 top-full z-50 mt-2 w-[22rem] rounded-2xl border border-white/15 bg-background/90 p-2.5 shadow-2xl shadow-black/25 backdrop-blur-2xl"
                   >
                     <div className="grid grid-cols-1 gap-1">
-                      {OUR_SERVICES_LINKS.map((item) => {
+                      {SERVICE_MENU.map((item) => {
                         const Icon = item.icon;
                         return (
                           <Link
@@ -461,7 +390,7 @@ export function Navbar() {
 
             {/* Gallery (kept visible at top level) */}
             <Link
-              href={surfacePath("gallery")}
+              href={surfaceUrl("gallery")}
               onClick={closeAll}
               className={`relative ${desktopNavLinkClass}`}
             >
@@ -510,7 +439,7 @@ export function Navbar() {
                     >
                       {isAdmin && (
                         <Link
-                          href={surfacePath("admin")}
+                          href={surfaceUrl("admin")}
                           prefetch={false}
                           onClick={closeAll}
                           className="group flex items-center gap-3 rounded-xl p-2.5 transition-colors hover:bg-accent/10"
@@ -531,7 +460,7 @@ export function Navbar() {
 
                       {isFacilitator && (
                         <Link
-                          href={surfacePath("facilitator")}
+                          href={surfaceUrl("facilitator")}
                           prefetch={false}
                           onClick={closeAll}
                           className="group flex items-center gap-3 rounded-xl p-2.5 transition-colors hover:bg-accent/10"
@@ -572,7 +501,7 @@ export function Navbar() {
                       "text-white/90 hover:bg-white/12 hover:text-white",
                   )}
                 >
-                  <Link href="https://cosmara.co.ke/dashboard" prefetch={false}>
+                  <Link href={surfaceUrl("main", "/dashboard")} prefetch={false}>
                     Profile
                   </Link>
                 </Button>
@@ -600,7 +529,7 @@ export function Navbar() {
                     "text-white/90 hover:bg-white/12 hover:text-white",
                 )}
               >
-                <Link href="https://cosmara.co.ke/auth/login" prefetch={false}>
+                <Link href={surfaceUrl("main", "/auth/login")} prefetch={false}>
                   Sign In
                 </Link>
               </Button>
@@ -653,7 +582,7 @@ export function Navbar() {
 
                   <div className="relative flex flex-col gap-1">
                     <Link
-                      href="https://cosmara.co.ke"
+                      href={surfaceUrl("main")}
                       onClick={closeAll}
                       prefetch={true}
                       className="font-display flex items-center justify-between rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-white/10 hover:text-accent"
@@ -662,7 +591,7 @@ export function Navbar() {
                     </Link>
 
                     <Link
-                      href="https://cosmara.co.ke/cars"
+                      href={surfaceUrl("cars")}
                       onClick={closeAll}
                       prefetch={true}
                       className="font-display flex items-center justify-between rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-white/10 hover:text-accent"
@@ -671,7 +600,7 @@ export function Navbar() {
                     </Link>
 
                     <Link
-                      href={surfacePath("gallery")}
+                      href={surfaceUrl("gallery")}
                       onClick={closeAll}
                       className="font-display flex items-center justify-between rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-white/10 hover:text-accent"
                     >
@@ -708,7 +637,7 @@ export function Navbar() {
                             className="overflow-hidden"
                           >
                             <div className="mt-1 flex flex-col gap-0.5 px-1 pb-1">
-                              {OUR_SERVICES_LINKS.map((item) => {
+                              {SERVICE_MENU.map((item) => {
                                 const Icon = item.icon;
                                 return (
                                   <Link
@@ -778,7 +707,7 @@ export function Navbar() {
                               <div className="mt-1 flex flex-col gap-0.5 px-1 pb-1">
                                 {isAdmin && (
                                   <Link
-                                    href={surfacePath("admin")}
+                                    href={surfaceUrl("admin")}
                                     prefetch={false}
                                     onClick={closeAll}
                                     className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-foreground/90 transition-colors hover:bg-accent/15 hover:text-accent"
@@ -789,7 +718,7 @@ export function Navbar() {
                                 )}
                                 {isFacilitator && (
                                   <Link
-                                    href={surfacePath("facilitator")}
+                                    href={surfaceUrl("facilitator")}
                                     prefetch={false}
                                     onClick={closeAll}
                                     className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-foreground/90 transition-colors hover:bg-accent/15 hover:text-accent"
@@ -821,7 +750,7 @@ export function Navbar() {
                           className="h-11 flex-1 rounded-full border-white/15 bg-background/50 font-bold backdrop-blur-md hover:bg-white/10"
                         >
                           <Link
-                            href="https://cosmara.co.ke/dashboard"
+                            href={surfaceUrl("main", "/dashboard")}
                             prefetch={false}
                             onClick={closeAll}
                           >
@@ -843,7 +772,7 @@ export function Navbar() {
                         className="h-11 w-full rounded-full border-white/15 bg-background/50 font-bold backdrop-blur-md hover:bg-white/10"
                       >
                         <Link
-                          href="https://cosmara.co.ke/auth/login"
+                          href={surfaceUrl("main", "/auth/login")}
                           prefetch={false}
                           onClick={closeAll}
                         >
@@ -897,7 +826,7 @@ export function Navbar() {
             </div>
 
             <div className="grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-6">
-              {BOOKING_SERVICES.map((item) => {
+              {SERVICE_MENU.map((item) => {
                 const IconComponent = item.icon;
                 return (
                   <Link

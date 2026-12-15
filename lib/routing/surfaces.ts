@@ -1,50 +1,28 @@
-/**
- * Every service lives on the main domain under its own path. There are no
- * subdomains.
- *
- *   cosmara.co.ke/                 main        (car hire, home, contact, FAQ)
- *   cosmara.co.ke/tours            tours
- *   cosmara.co.ke/airport-pickup   airport
- *   cosmara.co.ke/wedding-events   weddings
- *   cosmara.co.ke/gallery          gallery
- *   cosmara.co.ke/dashboard/admin  admin
- *   cosmara.co.ke/dashboard/facilitator  facilitator
- */
+import { SERVICES, type ServiceKey } from "@/lib/platform/registry";
 
-export type Surface = "main" | "gallery" | "admin" | "facilitator" | "tours" | "airport" | "weddings";
+/** "main" is the root domain (the hub, sign-in, shared pages). Every other surface is a service. */
+export type Surface = "main" | ServiceKey;
 
 const RAW_ROOT = process.env.NEXT_PUBLIC_ROOT_DOMAIN?.trim() || "localhost:3000";
 export const ROOT_HOST = RAW_ROOT.split(":")[0];
 export const IS_LOCAL_ROOT = ROOT_HOST === "localhost";
 const PROTOCOL = IS_LOCAL_ROOT ? "http" : "https";
 
-/** Cookies are scoped to the root domain, so sign-in carries across every path. */
+/** Cookies are scoped to the root domain, so one sign-in covers every service subdomain. */
 export const COOKIE_DOMAIN = IS_LOCAL_ROOT ? undefined : `.${ROOT_HOST}`;
 
-/** The path each service is served from. The main site has no prefix. */
-export const SURFACE_PREFIX: Record<Exclude<Surface, "main">, string> = {
-  gallery: "/gallery",
-  admin: "/dashboard/admin",
-  facilitator: "/dashboard/facilitator",
-  tours: "/tours",
-  airport: "/airport-pickup",
-  weddings: "/wedding-events",
-};
-
-const SURFACE_BASE: Record<Surface, string> = {
-  main: "",
-  ...SURFACE_PREFIX,
-};
-
-/** Site-relative path to a page on a surface, e.g. surfacePath("tours") or surfacePath("main", "/cars"). */
-export function surfacePath(surface: Surface, path = "/"): string {
-  const suffix = path === "/" ? "" : path;
-  return `${SURFACE_BASE[surface]}${suffix}` || "/";
+/** The host name of a surface, e.g. "airport.cosmara.co.ke". */
+export function surfaceHost(surface: Surface): string {
+  return surface === "main" ? RAW_ROOT : `${SERVICES[surface].subdomain}.${RAW_ROOT}`;
 }
 
-/** Absolute URL to a page on a surface, for emails, sitemaps and canonical links. */
+/**
+ * Absolute URL of a path on a surface. The path is relative to that surface, so
+ * surfaceUrl("cars", "/123") is the car page for car 123, and surfaceUrl("main", "/faq")
+ * is the FAQ. Use this for every link to another service, and for canonical URLs.
+ */
 export function surfaceUrl(surface: Surface, path = "/"): string {
-  return `${PROTOCOL}://${RAW_ROOT}${surfacePath(surface, path)}`;
+  return `${PROTOCOL}://${surfaceHost(surface)}${path}`;
 }
 
 /**

@@ -4,6 +4,7 @@ import { FilterableCarGrid } from "@/components/cars/filterable-car-grid";
 import { Card } from "@/components/ui/card";
 import { Metadata } from "next";
 import { Car } from "@/types";
+import { surfaceUrl } from "@/lib/routing/surfaces";
 
 export const revalidate = 900; // Keep ISR enabled for fast edge delivery
 
@@ -12,13 +13,13 @@ export const metadata: Metadata = {
   description:
     "Browse cars for hire in Nairobi, Kenya. Compare available economy, compact, executive, SUV and premium vehicles, check daily rates and book online.",
   alternates: {
-    canonical: "/cars",
+    canonical: surfaceUrl("cars"),
   },
   openGraph: {
     title: "Cars for Hire in Nairobi | Cosmara",
     description:
       "Compare available rental cars and daily rates in Nairobi, Kenya, from economy vehicles to SUVs and premium cars.",
-    url: "https://cosmara.co.ke/cars",
+    url: surfaceUrl("cars"),
     type: "website",
   },
   twitter: {

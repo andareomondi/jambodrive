@@ -1,74 +1,46 @@
 import type { MetadataRoute } from "next";
 import { getAvailableCars } from "@/lib/services/cars";
-import { surfaceUrl, type Surface } from "@/lib/routing/surfaces";
+import { SERVICES, SERVICE_KEYS } from "@/lib/platform/registry";
+import { surfaceUrl } from "@/lib/routing/surfaces";
 
-const SITE_URL = "https://cosmara.co.ke";
-const SERVICE_SURFACES: Record<string, Surface> = {
-  "/airport-pickup": "airport",
-  "/wedding-events": "weddings",
-  "/tours": "tours",
-};
-const CAR_CATEGORIES = [
-  "compact",
-  "economy",
-  "executive",
-  "suv",
-  "ssuv",
-  "vans",
-  "trucks",
-];
+const CAR_CATEGORIES = ["compact", "economy", "executive", "suv", "ssuv", "vans", "trucks"];
 
 export const dynamic = "force-dynamic";
 
+type Entry = MetadataRoute.Sitemap[number];
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const lastModified = new Date();
-  const staticRoutes = [
-    "",
-    "/cars",
-    "/airport-pickup",
-    "/wedding-events",
-    "/tours",
-    "/faq",
-    "/contact",
-    "/terms",
-    ...CAR_CATEGORIES.map((category) => `/cars/category/${category}`),
-  ].map((route) => ({
-    url: SERVICE_SURFACES[route] ? surfaceUrl(SERVICE_SURFACES[route]) : `${SITE_URL}${route}`,
+  const entry = (url: string, priority: number, changeFrequency: Entry["changeFrequency"]): Entry => ({
+    url,
     lastModified,
-    changeFrequency:
-      route === "" || route === "/cars" ? ("daily" as const) : ("weekly" as const),
-    priority:
-      route === ""
-        ? 1
-        : route === "/cars" ||
-            route === "/airport-pickup" ||
-            route === "/wedding-events" ||
-            route === "/tours"
-          ? 0.9
-          : 0.7,
-  }));
+    changeFrequency,
+    priority,
+  });
 
-  const gallery = {
-    url: surfaceUrl("gallery"),
-    lastModified,
-    changeFrequency: "weekly" as const,
-    priority: 0.7,
-  };
+  const routes: Entry[] = [
+    entry(surfaceUrl("main"), 1, "daily"),
+    entry(surfaceUrl("main", "/contact"), 0.5, "monthly"),
+    entry(surfaceUrl("main", "/faq"), 0.5, "monthly"),
+    entry(surfaceUrl("main", "/terms"), 0.3, "yearly"),
+  ];
+
+  // Every live service's home page, from the registry.
+  for (const key of SERVICE_KEYS) {
+    if (SERVICES[key].status !== "live" || !SERVICES[key].listed) continue;
+    routes.push(entry(surfaceUrl(key), 0.9, "weekly"));
+  }
+
+  routes.push(...CAR_CATEGORIES.map((category) => entry(surfaceUrl("cars", `/category/${category}`), 0.7, "weekly")));
 
   try {
     const cars = await getAvailableCars();
-    return [
-      ...staticRoutes,
-      gallery,
-      ...cars.map((car) => ({
-        url: `${SITE_URL}/cars/${encodeURIComponent(car.id)}`,
-        lastModified,
-        changeFrequency: "weekly" as const,
-        priority: 0.6,
-      })),
-    ];
+    routes.push(
+      ...cars.map((car) => entry(surfaceUrl("cars", `/${encodeURIComponent(car.id)}`), 0.6, "weekly")),
+    );
   } catch (error) {
     console.error("[sitemap] Could not load car detail routes:", error);
-    return [...staticRoutes, gallery];
   }
+
+  return routes;
 }

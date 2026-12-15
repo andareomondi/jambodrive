@@ -6,6 +6,7 @@ import { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { Car } from "@/types";
 import { BackToHome } from "@/components/layout/back-to-home";
+import { surfaceUrl } from "@/lib/routing/surfaces";
 
 type Props = {
   params: Promise<{ type: string }>;
@@ -27,7 +28,7 @@ function formatDisplayTitle(type: string) {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { type } = await params;
   const title = formatDisplayTitle(type);
-  const canonical = `/cars/category/${encodeURIComponent(type)}`;
+  const canonical = surfaceUrl("cars", `/category/${encodeURIComponent(type)}`);
 
   return {
     title: `Affordable ${title} Hire in Nairobi`,

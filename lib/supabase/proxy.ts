@@ -1,27 +1,21 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { safeRedirectTarget } from "@/lib/auth/safe-redirect";
-import {
-  COOKIE_DOMAIN,
-  ROOT_HOST,
-  SURFACE_PREFIX,
-  requestOrigin,
-} from "@/lib/routing/surfaces";
+import { SERVICES, type ServiceKey } from "@/lib/platform/registry";
+import { COOKIE_DOMAIN, ROOT_HOST, requestOrigin, surfaceUrl } from "@/lib/routing/surfaces";
 import { ADMIN_ROLES, STAFF_ROLES } from "@/lib/auth/roles";
 import type { ProfileRole } from "@/types";
 
+/** Services anyone can browse without signing in. Admin and operations are staff-only. */
+const PUBLIC_SERVICES: ServiceKey[] = ["cars", "airport", "weddings", "tours", "gallery"];
 
-/** Paths anyone can open without signing in. */
+/** Paths anyone can open without signing in, as seen by the app (after host routing). */
 const PUBLIC_ROUTES = new Set([
   "/",
-  "/gallery",
   "/contact",
-  "/cars",
   "/faq",
   "/terms",
-  "/airport-pickup",
-  "/wedding-events",
-  "/tours",
+  ...PUBLIC_SERVICES.map((key) => SERVICES[key].basePath),
   "/auth/login",
   "/auth/sign-up",
   "/auth/sign-up-success",
@@ -35,36 +29,41 @@ const PUBLIC_PREFIXES = ["/cars/", "/api/paystack/", "/_next/", "/favicon", "/he
 
 const AUTH_ONLY_ROUTES = new Set(["/auth/login", "/auth/sign-up", "/auth/forgot-password"]);
 
-/** Which role may open each path prefix. */
+/** Which role may open each service folder. */
 const ROLE_ROUTES: { prefix: string; roles: ProfileRole[] }[] = [
-  { prefix: SURFACE_PREFIX.admin, roles: ADMIN_ROLES },
-  { prefix: SURFACE_PREFIX.facilitator, roles: STAFF_ROLES },
+  { prefix: SERVICES.admin.basePath, roles: ADMIN_ROLES },
+  { prefix: SERVICES.facilitator.basePath, roles: STAFF_ROLES },
 ];
 
 function isPublic(pathname: string): boolean {
-  return PUBLIC_ROUTES.has(pathname) || PUBLIC_PREFIXES.some((p) => pathname.startsWith(p));
+  return PUBLIC_ROUTES.has(pathname) || PUBLIC_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 }
 
 function fallbackFor(role: ProfileRole | null): string {
-  if (role === "facilitator") return SURFACE_PREFIX.facilitator;
-  return "/dashboard";
+  if (role === "facilitator") return surfaceUrl("facilitator");
+  return surfaceUrl("main", "/dashboard");
 }
 
-export async function updateSession(request: NextRequest) {
+/**
+ * Checks the session and applies the access rules.
+ * `rewriteTo` is set when host routing has moved the request into a service folder.
+ * The access rules then run against that internal path, so they are the same on
+ * every host.
+ */
+export async function updateSession(request: NextRequest, rewriteTo?: URL) {
   const search = request.nextUrl.search;
-  const pathname = request.nextUrl.pathname;
+  const pathname = rewriteTo ? rewriteTo.pathname : request.nextUrl.pathname;
   const origin = requestOrigin(request);
 
   // Static files and images pass straight through.
   if (/\.[a-z0-9]+$/i.test(pathname)) return NextResponse.next({ request });
 
-  const base = NextResponse.next({ request });
+  const base = rewriteTo ? NextResponse.rewrite(rewriteTo, { request }) : NextResponse.next({ request });
 
   if (isPublic(pathname)) return base;
 
   const isPrefetch =
-    request.headers.get("purpose") === "prefetch" ||
-    request.headers.get("next-router-prefetch") === "1";
+    request.headers.get("purpose") === "prefetch" || request.headers.get("next-router-prefetch") === "1";
   if (isPrefetch) return base;
 
   const supabaseResponse = base;
@@ -82,9 +81,7 @@ export async function updateSession(request: NextRequest) {
           // Write every refreshed cookie to the same response. Recreating the
           // response would drop cookies set earlier in this request.
           cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
-          cookiesToSet.forEach(({ name, value, options }) =>
-            supabaseResponse.cookies.set(name, value, options),
-          );
+          cookiesToSet.forEach(({ name, value, options }) => supabaseResponse.cookies.set(name, value, options));
         },
       },
     },
@@ -103,29 +100,21 @@ export async function updateSession(request: NextRequest) {
     const roleRestricted = ROLE_ROUTES.some(({ prefix }) => pathname.startsWith(prefix));
     if (transientFailure && !roleRestricted) return supabaseResponse;
 
-    const loginUrl = new URL("/auth/login", origin);
-    loginUrl.searchParams.set("returnUrl", `${pathname}${search}`);
+    // Sign-in always happens on the root domain. The return address is absolute, so the
+    // customer comes back to the service they asked for.
+    const loginUrl = new URL(surfaceUrl("main", "/auth/login"));
+    loginUrl.searchParams.set("returnUrl", `${origin}${request.nextUrl.pathname}${search}`);
     return NextResponse.redirect(loginUrl);
   }
 
   if (AUTH_ONLY_ROUTES.has(pathname)) {
-    const target = safeRedirectTarget(
-      request.nextUrl.searchParams.get("returnUrl"),
-      "/dashboard",
-      ROOT_HOST,
-    );
-    return NextResponse.redirect(
-      /^https?:\/\//.test(target) ? target : new URL(target, origin),
-    );
+    const target = safeRedirectTarget(request.nextUrl.searchParams.get("returnUrl"), surfaceUrl("main", "/dashboard"), ROOT_HOST);
+    return NextResponse.redirect(/^https?:\/\//.test(target) ? target : new URL(target, origin));
   }
 
   const matchedRole = ROLE_ROUTES.find(({ prefix }) => pathname.startsWith(prefix));
   if (matchedRole) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", user.id)
-      .single();
+    const { data: profile } = await supabase.from("profiles").select("role").eq("id", user.id).single();
     const userRole = (profile?.role ?? null) as ProfileRole | null;
     const allowed = userRole !== null && matchedRole.roles.includes(userRole);
     if (!allowed) {

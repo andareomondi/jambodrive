@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { surfaceUrl } from "@/lib/routing/surfaces";
 
 const TONE = {
   /** For pages on the theme background. */
@@ -18,7 +19,7 @@ export function BackToHome({
 }) {
   return (
     <Link
-      href="/"
+      href={surfaceUrl("main")}
       className={cn(
         "inline-flex items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold backdrop-blur transition-colors",
         TONE[tone],

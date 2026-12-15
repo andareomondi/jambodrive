@@ -32,6 +32,7 @@ import {
 import { adminUpsertCar } from "@/lib/actions/admin-car";
 import { cn } from "@/lib/utils";
 import type { Car, TransmissionType, FuelType } from "@/types";
+import { surfaceUrl } from "@/lib/routing/surfaces";
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -382,7 +383,7 @@ export function CarModal({
               {/* ⚡ View Details link button if editing an existing car */}
               {isEditing && car?.id && (
                 <Link
-                  href={`/cars/${car.id}`}
+                  href={surfaceUrl("cars", `/${car.id}`)}
                   target="_blank"
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-background text-xs font-semibold text-foreground hover:bg-muted transition-colors shadow-xs"
                   title="View Public Details Page"
