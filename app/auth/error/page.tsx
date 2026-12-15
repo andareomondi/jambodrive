@@ -40,7 +40,7 @@ export default function AuthErrorPage({
                 <AlertCircle className="h-6 w-6" />
               </div>
               <AppImage
-                src="/logo.ico"
+                src="/favicon.ico"
                 alt="Cosmara"
                 width={22}
                 height={22}
@@ -70,7 +70,6 @@ export default function AuthErrorPage({
               variant="outline"
               className="h-10 w-full rounded-xl"
             >
-              <Link href="/">Go home</Link>
             </Button>
           </div>
         </Card>

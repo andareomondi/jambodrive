@@ -1,16 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
-import { verifyPaystackTransaction } from "@/lib/paystack";
 import { createAdminClient } from "@/lib/payments-admin";
-import { settlePaystackPayment, PAYSTACK_RECORD_CONFIG, type PaymentKind } from "@/lib/paystack";
+import {
+  UnknownPaymentError,
+  isPaymentKind,
+  settleTransaction,
+  verifyPaystackTransaction,
+  type PaymentKind,
+} from "@/lib/paystack";
 
 export const runtime = "nodejs";
 
 /**
- * The public address of the site, e.g. https://cosmara.co.ke. Redirects must use
- * this, not request.url: behind a reverse proxy the server sees its own internal
- * address (such as https://localhost:8080) and redirects the customer there.
- *
- * Set APP_PUBLIC_URL on the server. It is read at runtime, so it works without a rebuild.
+ * The public address of the site. Redirects must use it, not request.url: behind a
+ * reverse proxy the server sees its own internal address.
  */
 function publicOrigin(request: NextRequest): string {
   const configured = (process.env.APP_PUBLIC_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "").trim().replace(/\/$/, "");
@@ -21,44 +23,35 @@ function publicOrigin(request: NextRequest): string {
   return host ? `${proto}://${host}` : request.nextUrl.origin;
 }
 
-/**
- * Short, URL-safe codes for why a payment did not confirm. The dashboard maps
- * each to a plain-language toast; none of this repeats a raw Paystack or
- * database error to the customer.
- */
-type FailureReason = "missing_reference" | "unrecognized" | "not_successful" | "error";
+type Outcome = "success" | "pending" | "missing_reference" | "unrecognized" | "not_successful" | "error";
 
-function redirectResult(request: NextRequest, outcome: "success" | FailureReason) {
-  const url = new URL("/dashboard", publicOrigin(request));
-  if (outcome === "success") {
-    url.searchParams.set("payment", "success");
+/** Fee payments return to the facilitator page; everything else returns to the customer dashboard. */
+function redirectTo(request: NextRequest, kind: PaymentKind | null, outcome: Outcome) {
+  const path = kind === "facilitator" ? "/dashboard/facilitator" : "/dashboard";
+  const url = new URL(path, publicOrigin(request));
+  if (outcome === "pending") {
+    // Still with the customer's bank or mobile money provider. The webhook records the result.
+    url.searchParams.set("payment", "pending");
   } else {
-    url.searchParams.set("payment", "failed");
-    url.searchParams.set("reason", outcome);
+    url.searchParams.set("payment", outcome === "success" ? "success" : "failed");
+    if (outcome !== "success") url.searchParams.set("reason", outcome);
   }
   return NextResponse.redirect(url);
 }
 
 export async function GET(request: NextRequest) {
   const reference = request.nextUrl.searchParams.get("reference") ?? request.nextUrl.searchParams.get("trxref");
-  if (!reference) {
-    return redirectResult(request, "missing_reference");
-  }
+  if (!reference) return redirectTo(request, null, "missing_reference");
 
   try {
     const transaction = await verifyPaystackTransaction(reference);
-    const metadata = transaction.metadata as Record<string, unknown> | null;
-    const kind = metadata?.payment_kind as PaymentKind | undefined;
-    const id = typeof metadata?.record_id === "string" ? metadata.record_id : null;
-
-    if (!kind || !id || !(kind in PAYSTACK_RECORD_CONFIG)) {
-      return redirectResult(request, "unrecognized");
-    }
-
-    await settlePaystackPayment(createAdminClient(), kind, id);
-    return redirectResult(request, transaction.status === "success" ? "success" : "not_successful");
+    const kind = transaction.metadata?.payment_kind;
+    const outcome = await settleTransaction(createAdminClient(), transaction);
+    const result: Outcome = outcome.paid ? "success" : outcome.pending ? "pending" : "not_successful";
+    return redirectTo(request, isPaymentKind(kind) ? kind : null, result);
   } catch (error) {
-    console.error("[Paystack callback] Verification failed:", error);
-    return redirectResult(request, "error");
+    if (error instanceof UnknownPaymentError) return redirectTo(request, null, "unrecognized");
+    console.error("[Paystack callback] Could not record the payment:", error);
+    return redirectTo(request, null, "error");
   }
 }

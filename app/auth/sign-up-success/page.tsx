@@ -27,7 +27,7 @@ async function SuccessContent({
             <CheckCircle2 className="h-6 w-6" />
           </div>
           <AppImage
-            src="/logo.ico"
+            src="/favicon.ico"
             alt="Cosmara"
             width={22}
             height={22}

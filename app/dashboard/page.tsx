@@ -10,6 +10,7 @@ import { getUserWeddingEventRequests } from "@/lib/actions/wedding-events";
 import { getUserTourRequests } from "@/lib/services/tours";
 import { DashboardClient } from "@/components/dashboard/dashboard-client";
 import type { Metadata } from "next";
+import { BackToHome } from "@/components/layout/back-to-home";
 
 export const dynamic = "force-dynamic";
 
@@ -58,6 +59,9 @@ async function DashboardContent() {
 
   return (
     <>
+      <div className="mx-auto w-full max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
+        <BackToHome />
+      </div>
       <DashboardClient
         profile={profile}
         bookings={bookings}

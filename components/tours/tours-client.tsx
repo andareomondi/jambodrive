@@ -7,14 +7,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import * as Dialog from "@radix-ui/react-dialog";
 import { toast } from "sonner";
-import Link from "next/link";
 import { createTourRequest } from "@/lib/actions/tours";
 import { runCustomerAction } from "@/lib/actions/run-customer-action";
 import { BookingStepper } from "@/components/booking/booking-stepper";
 import type { Tour } from "@/types";
 import {
   ArrowRight,
-  ArrowLeft,
   CalendarDays,
   Check,
   CheckCircle2,
@@ -25,6 +23,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { BackToHome } from "@/components/layout/back-to-home";
 
 const CATEGORIES = [
   "All journeys",
@@ -236,13 +235,7 @@ export function ToursClient({ tours }: { tours: Tour[] }) {
       <section className="mx-auto max-w-7xl px-4 pb-10 pt-24 text-white sm:px-6 sm:pt-28 lg:px-8">
         <div className="flex flex-col gap-8 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
-            <Link
-              href="/"
-              className="mb-7 inline-flex items-center gap-2 rounded-full border border-border/70 bg-card/60 px-4 py-2 text-xs font-semibold text-muted-foreground backdrop-blur transition-colors hover:border-accent/40 hover:text-accent"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              Back to Home
-            </Link>
+            <BackToHome tone="onDark" className="mb-7" />
 
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#E6C795]">
               Private Tours &amp; Excursions · Kenya

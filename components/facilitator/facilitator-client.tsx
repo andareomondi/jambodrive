@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useRef, useCallback, useEffect } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { createClient } from "@/lib/supabase/client";
@@ -16,9 +16,6 @@ import {
   AlertTriangle,
   Car as CarIcon,
   Settings,
-  Smartphone,
-  Wifi,
-  XCircle,
   CheckCircle,
   X,
   Phone,
@@ -33,12 +30,10 @@ import {
 } from "lucide-react";
 import type { AirportPickup, AirportPickupStatus, Booking } from "@/types";
 import { useMpesaPayment } from "@/hooks/use-mpesa-payment";
+import { lateReturnFee } from "@/lib/domain/late-fee";
 import { PaystackPaymentDialog } from "@/components/booking/paystack-payment-dialog";
 
 // ── Types ─────────────────────────────────────────────────────────────────────
-
-type PaymentState =
-  "idle" | "processing" | "waiting_for_pin" | "success" | "failed";
 
 type BookingWithCarPrice = Booking & {
   cars: { name: string; image: string | null; price: number } | null;
@@ -109,116 +104,6 @@ const DEFAULT_CHECKLIST: ChecklistState = {
   fuel: "Full",
 };
 
-// ── Payment overlay ───────────────────────────────────────────────────────────
-
-function PaymentOverlay({
-  state,
-  message,
-  phone,
-  amount,
-  onRetry,
-}: {
-  state: PaymentState;
-  message: string;
-  phone: string | null | undefined;
-  amount: number;
-  onRetry: () => void;
-}) {
-  if (state === "idle") return null;
-
-  return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-background/85 backdrop-blur-md p-4">
-      <div className="bg-card border border-border rounded-3xl shadow-2xl w-full max-w-sm mx-auto overflow-hidden animate-in fade-in zoom-in-95 duration-200">
-        {state === "processing" && (
-          <div className="p-8 flex flex-col items-center text-center gap-4">
-            <Loader2 className="w-12 h-12 text-accent animate-spin" />
-            <div>
-              <h2 className="text-xl font-bold text-foreground mb-1">
-                {amount > 0 ? "Connecting to M-Pesa" : "Processing Return"}
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                {amount > 0
-                  ? "Securing connection with Safaricom..."
-                  : "Completing vehicle return..."}
-              </p>
-            </div>
-          </div>
-        )}
-
-        {state === "waiting_for_pin" && (
-          <div className="p-8 flex flex-col items-center text-center gap-5 relative overflow-hidden">
-            <div className="absolute top-0 left-0 w-full h-1 bg-accent animate-pulse" />
-            <div className="relative">
-              <div className="absolute inset-0 bg-accent/20 rounded-full animate-ping" />
-              <div className="relative w-20 h-20 bg-accent/10 border border-accent/30 rounded-full flex items-center justify-center shadow-inner">
-                <Smartphone className="w-9 h-9 text-accent" />
-                <Wifi className="w-4 h-4 text-accent absolute top-2 right-2 animate-pulse" />
-              </div>
-            </div>
-            <div>
-              <h2 className="text-xl font-bold text-foreground mb-2">
-                Check Customer&apos;s Phone
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                An M-Pesa prompt has been sent to{" "}
-                <span className="font-medium text-foreground">{phone}</span> for{" "}
-                <strong className="text-foreground">
-                  Ksh {amount.toLocaleString()}
-                </strong>
-                .
-              </p>
-            </div>
-            <div className="bg-muted/50 rounded-xl p-4 w-full flex items-center justify-center gap-3">
-              <Loader2 className="w-4 h-4 text-muted-foreground animate-spin" />
-              <span className="text-sm font-medium text-muted-foreground">
-                {message || "Waiting for confirmation..."}
-              </span>
-            </div>
-          </div>
-        )}
-
-        {state === "success" && (
-          <div className="p-8 flex flex-col items-center text-center gap-5">
-            <div className="w-20 h-20 rounded-full bg-accent/10 flex items-center justify-center border border-accent/20">
-              <CheckCircle className="w-12 h-12 text-accent" />
-            </div>
-            <div>
-              <h2 className="text-xl font-bold text-foreground">
-                Return Complete
-              </h2>
-              <p className="text-sm text-muted-foreground mt-1">
-                Car returned and marked available in the fleet.
-              </p>
-            </div>
-          </div>
-        )}
-
-        {state === "failed" && (
-          <div className="p-8 flex flex-col items-center text-center gap-5">
-            <div className="w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center border border-destructive/20">
-              <XCircle className="w-8 h-8 text-destructive" />
-            </div>
-            <div>
-              <h2 className="text-xl font-bold text-foreground mb-2">
-                Payment Failed
-              </h2>
-              <p className="text-sm text-muted-foreground">
-                {message || "The payment was cancelled or timed out."}
-              </p>
-            </div>
-            <button
-              onClick={onRetry}
-              className="w-full px-6 py-3 bg-secondary text-foreground hover:bg-secondary/80 rounded-xl font-medium transition-colors"
-            >
-              Try Again
-            </button>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
 // ── Main component ────────────────────────────────────────────────────────────
 
 export function FacilitatorClient({
@@ -233,44 +118,20 @@ export function FacilitatorClient({
   const [updatingPickupId, setUpdatingPickupId] = useState<string | null>(null);
   const [selectedBooking, setSelectedBooking] =
     useState<BookingWithCarPrice | null>(null);
-  const [paymentState, setPaymentState] = useState<PaymentState>("idle");
-  const [paymentMessage, setPaymentMessage] = useState("");
   const [checklist, setChecklist] = useState<ChecklistState>(DEFAULT_CHECKLIST);
   const [customNotes, setCustomNotes] = useState("");
   const [damageFee, setDamageFee] = useState(0);
-  const [overridePhone, setOverridePhone] = useState("");
+  const [completing, setCompleting] = useState(false);
 
-  // Fee payments (M-Pesa) run through the shared engine. The no-fee return uses paymentState.
+  // Fee payments run through the shared Paystack engine.
   const payment = useMpesaPayment();
   const resetPayment = payment.reset;
-  const [returnError, setReturnError] = useState<string | null>(null);
-  const compiledNotesRef = useRef("");
-  const totalFeesRef = useRef(0);
-  const finalizedFeePaymentsRef = useRef(new Set<string>());
 
   // ── Late fee calculation (50% extra per day, exempting return day) ────────
 
   const lateFeeDetails = useMemo(() => {
     if (!selectedBooking) return { daysLate: 0, fee: 0 };
-    const returnDate = new Date(selectedBooking.return_date);
-    returnDate.setHours(0, 0, 0, 0);
-
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    if (today > returnDate) {
-      // Calculate days late (exempting the expected day of return)
-      const diffTime = today.getTime() - returnDate.getTime();
-      const daysLate = Math.floor(diffTime / 86_400_000);
-
-      if (daysLate > 0) {
-        const dailyRate = selectedBooking.cars?.price ?? 0;
-        // 50% extra per day: dailyRate * 1.5 per late day
-        const fee = Math.round(daysLate * (dailyRate * 1.5));
-        return { daysLate, fee };
-      }
-    }
-    return { daysLate: 0, fee: 0 };
+    return lateReturnFee(selectedBooking.return_date, selectedBooking.cars?.price ?? 0);
   }, [selectedBooking]);
 
   const totalAdditionalFees = damageFee + lateFeeDetails.fee;
@@ -368,11 +229,24 @@ export function FacilitatorClient({
     };
   }, []);
 
+  // Paystack can send the staff member back here after a redirect-based payment.
+  useEffect(() => {
+    const outcome = new URLSearchParams(window.location.search).get("payment");
+    if (!outcome) return;
+    if (outcome === "success") {
+      toast.success("Payment received. The return is complete.");
+    } else if (outcome === "pending") {
+      toast.info("Payment is being confirmed. The return completes automatically.");
+    } else {
+      toast.error("The fee payment was not completed. Inspect the return again to retry.");
+    }
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
+
   // ── Modal Open handler ────────────────────────────────────────────────────
 
   const handleOpenInspect = (booking: BookingWithCarPrice) => {
     setSelectedBooking(booking);
-    setOverridePhone(booking.profiles?.phone ?? "");
     setChecklist(DEFAULT_CHECKLIST);
     setCustomNotes("");
     setDamageFee(0);
@@ -381,24 +255,12 @@ export function FacilitatorClient({
   // ── Close + reset ─────────────────────────────────────────────────────────
 
   const closeModal = useCallback(() => {
-    if (
-      paymentState === "processing" ||
-      payment.phase === "processing" ||
-      payment.phase === "waiting"
-    )
-      return;
     setSelectedBooking(null);
-    setPaymentState("idle");
-    setPaymentMessage("");
-    setReturnError(null);
-    resetPayment();
     setChecklist(DEFAULT_CHECKLIST);
     setCustomNotes("");
     setDamageFee(0);
-    setOverridePhone("");
-    compiledNotesRef.current = "";
-    totalFeesRef.current = 0;
-  }, [paymentState, payment.phase, resetPayment]);
+    resetPayment();
+  }, [resetPayment]);
 
   // ── Build inspection note ────────────────────────────────────────────────
 
@@ -419,51 +281,33 @@ ${customNotes || "None."}
 
   // ── Return flow ───────────────────────────────────────────────────────────
 
-  const handleProcessReturn = async () => {
-    if (!selectedBooking) return;
+  const handleCompleteReturn = async () => {
+    const booking = selectedBooking;
+    if (!booking?.car_id) {
+      toast.error("This booking has no vehicle attached.");
+      return;
+    }
+    const carId = booking.car_id;
+    const notes = buildNotes();
 
-    const compiledNotes = buildNotes();
-    compiledNotesRef.current = compiledNotes;
-    totalFeesRef.current = totalAdditionalFees;
-
-    // No fees — skip STK, complete return directly
     if (totalAdditionalFees <= 0) {
-      setPaymentState("processing");
+      setCompleting(true);
       try {
-        const res = await processCarReturn(
-          selectedBooking.id,
-          selectedBooking.car_id!,
-          compiledNotes,
-          0,
-        );
-        if (!res.success) throw new Error(res.error);
-        setPaymentState("success");
-        setTimeout(() => {
-          setBookings((prev) =>
-            prev.filter((b) => b.id !== selectedBooking.id),
-          );
-          closeModal();
-        }, 2500);
-      } catch (err: unknown) {
-        setPaymentState("failed");
-        setPaymentMessage(
-          err instanceof Error ? err.message : "Failed to complete return.",
-        );
+        const result = await processCarReturn(booking.id, carId, notes, 0);
+        if (!result.success) throw new Error(result.error ?? "Could not complete the return.");
+        toast.success("Return completed. The car is back in the fleet.");
+        setBookings((prev) => prev.filter((item) => item.id !== booking.id));
+        closeModal();
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Could not complete the return.");
+      } finally {
+        setCompleting(false);
       }
       return;
     }
 
-    const targetPhone = overridePhone.trim() || selectedBooking.profiles?.phone;
-    if (!targetPhone) {
-      toast.error(
-        "A valid customer phone number is required for M-Pesa STK push.",
-      );
-      return;
-    }
-
-    const booking = selectedBooking;
-    setReturnError(null);
-
+    // The fee is paid through Paystack. The server completes the return once the
+    // payment is confirmed, so this still works if the screen is closed first.
     payment.start({
       pollType: "facilitator",
       watch: {
@@ -477,42 +321,15 @@ ${customNotes || "None."}
         amountColumn: "additional_fee_amount",
       },
       initiate: async () => {
-        const stkResponse = await initiateFacilitatorCharge(
-          booking.id,
-          targetPhone,
-          totalAdditionalFees,
-          booking.id.slice(0, 12),
-        );
+        const result = await initiateFacilitatorCharge(booking.id, carId, notes, damageFee);
         return {
-          success: Boolean(stkResponse.success),
-          authorizationUrl: stkResponse.authorizationUrl,
-          error: stkResponse.error ?? null,
-          paymentMayBePending: Boolean(stkResponse.paymentMayBePending),
+          success: result.success,
+          authorizationUrl: result.authorizationUrl,
+          error: result.error ?? null,
         };
       },
-      onPaid: async () => {
-        if (finalizedFeePaymentsRef.current.has(booking.id)) return;
-        finalizedFeePaymentsRef.current.add(booking.id);
-        try {
-          const result = await processCarReturn(
-            booking.id,
-            booking.car_id!,
-            compiledNotesRef.current,
-            totalFeesRef.current,
-          );
-          if (!result.success) throw new Error(result.error);
-          setTimeout(() => {
-            payment.reset();
-            setBookings((prev) => prev.filter((b) => b.id !== booking.id));
-            closeModal();
-          }, 2500);
-        } catch (error: unknown) {
-          setReturnError(
-            error instanceof Error
-              ? `Payment received, but the vehicle return could not be completed: ${error.message}`
-              : "Payment received, but the vehicle return could not be completed. Contact support.",
-          );
-        }
+      onPaid: () => {
+        setBookings((prev) => prev.filter((item) => item.id !== booking.id));
       },
     });
   };
@@ -858,38 +675,21 @@ ${customNotes || "None."}
         </section>
       </main>
 
-      {/* Payment overlay */}
-      <PaymentOverlay
-        state={paymentState}
-        message={paymentMessage}
-        phone={overridePhone || selectedBooking?.profiles?.phone}
-        amount={totalFeesRef.current}
-        onRetry={() => setPaymentState("idle")}
-      />
-
-      {/* Fee payments: shared M-Pesa modal */}
+      {/* Fee payments run through the shared Paystack dialog */}
       <PaystackPaymentDialog
         open={payment.phase !== "idle"}
-        state={returnError ? "failed" : payment.phase === "idle" ? "processing" : payment.phase}
-        phone={overridePhone || selectedBooking?.profiles?.phone}
+        state={payment.phase === "idle" ? "processing" : payment.phase}
         amount={totalAdditionalFees}
         description="vehicle return"
-        message={returnError ?? payment.message}
+        message={payment.message}
         receiptNumber={payment.outcome.receiptNumber}
         canDismiss={payment.slow}
-        onClose={() => {
-          payment.reset();
-          setReturnError(null);
-          closeModal();
-        }}
-        onRetry={() => {
-          payment.reset();
-          setReturnError(null);
-        }}
+        onClose={closeModal}
+        onRetry={payment.reset}
       />
 
       {/* Inspection modal */}
-      {selectedBooking && paymentState === "idle" && payment.phase === "idle" && (
+      {selectedBooking && payment.phase === "idle" && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-card w-full max-w-2xl max-h-[90vh] overflow-y-auto overscroll-contain rounded-2xl shadow-xl animate-in fade-in slide-in-from-bottom-4 duration-200">
             {/* Modal header */}
@@ -914,25 +714,6 @@ ${customNotes || "None."}
             </div>
 
             <div className="p-6 space-y-8">
-              {/* Customer Phone Prompt Field */}
-              <section className="bg-muted/30 rounded-2xl p-4 border border-border space-y-2">
-                <label className="text-xs font-semibold text-muted-foreground uppercase flex items-center gap-1.5">
-                  <Phone className="w-3.5 h-3.5 text-accent" /> M-Pesa Payment
-                  Phone Number
-                </label>
-                <Input
-                  type="text"
-                  placeholder="e.g. 254712345678"
-                  value={overridePhone}
-                  onChange={(e) => setOverridePhone(e.target.value)}
-                  className="bg-background border-border rounded-xl h-10 text-sm"
-                />
-                <p className="text-[11px] text-muted-foreground">
-                  Verify or update the phone number to prompt the customer for
-                  extra return balances.
-                </p>
-              </section>
-
               {/* Vehicle checklist */}
               <section>
                 <h3 className="font-semibold flex items-center gap-2 mb-4 text-foreground">
@@ -1044,12 +825,12 @@ ${customNotes || "None."}
                 Discard
               </Button>
               <Button
+                disabled={completing}
                 className="flex-1 bg-accent hover:bg-accent/90 text-accent-foreground rounded-xl h-11 font-medium"
-                onClick={handleProcessReturn}
+                onClick={handleCompleteReturn}
               >
-                {totalAdditionalFees > 0
-                  ? "Send STK & Complete Return"
-                  : "Complete Return"}
+                {completing && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                {totalAdditionalFees > 0 ? "Pay Fee & Complete Return" : "Complete Return"}
               </Button>
             </div>
           </div>

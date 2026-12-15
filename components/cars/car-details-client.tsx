@@ -42,6 +42,7 @@ import {
   type MpesaInitiateResult,
 } from "@/hooks/use-mpesa-payment";
 import { BookingStepper } from "@/components/booking/booking-stepper";
+import { BackToHome } from "@/components/layout/back-to-home";
 
 interface CarDetailsClientProps {
   car: Car;
@@ -272,13 +273,16 @@ export function CarDetailsClient({ car, rentalSearch }: CarDetailsClientProps) {
     <div className="relative min-h-screen overflow-x-clip bg-background pb-20">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-[34rem] bg-[radial-gradient(ellipse_at_top,rgba(236,173,110,0.12),transparent_65%)]" />
       <div className="relative mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 sm:py-12 lg:px-8">
-        <Link
-          href="/cars"
-          className="mb-7 inline-flex items-center gap-2 rounded-full border border-border/70 bg-card/60 px-4 py-2 text-xs font-semibold text-muted-foreground backdrop-blur transition-colors hover:border-accent/40 hover:text-accent"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          Back to fleet
-        </Link>
+        <div className="mb-7 flex flex-wrap items-center gap-3">
+          <BackToHome />
+          <Link
+            href="/cars"
+            className="inline-flex items-center gap-2 rounded-full border border-border/70 bg-card/60 px-4 py-2 text-xs font-semibold text-muted-foreground backdrop-blur transition-colors hover:border-accent/40 hover:text-accent"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Back to fleet
+          </Link>
+        </div>
 
         <header className="mb-8 flex flex-col gap-5 md:mb-10 md:flex-row md:items-end md:justify-between">
           <div>

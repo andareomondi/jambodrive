@@ -319,7 +319,7 @@ export function Navbar() {
             className="group flex shrink-0 items-center gap-3 rounded-full pr-3 transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           >
             <AppImage
-              src="/logo.ico"
+              src="/favicon.ico"
               alt="Cosmara Logo"
               width={38}
               height={38}

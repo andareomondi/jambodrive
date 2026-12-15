@@ -7,8 +7,7 @@ import { EmptyState } from "@/components/common/empty-state";
 import { AnimatePresence, motion } from "framer-motion";
 import { Car as CarIcon } from "lucide-react";
 import type { Car } from "@/types";
-import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+import { BackToHome } from "@/components/layout/back-to-home";
 
 interface FilterableCarGridProps {
   initialCars: Car[];
@@ -103,13 +102,7 @@ export function FilterableCarGrid({
 
   return (
     <div className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-12">
-      <Link
-        href="/"
-        className="mb-7 inline-flex items-center gap-2 rounded-full border border-border/70 bg-card/60 px-4 py-2 text-xs font-semibold text-muted-foreground backdrop-blur transition-colors hover:border-accent/40 hover:text-accent"
-      >
-        <ArrowLeft className="h-3.5 w-3.5" />
-        Back to Home
-      </Link>
+      <BackToHome className="mb-7" />
 
       <div className="mb-8">
         <h1 className="text-4xl font-bold text-foreground mb-2">

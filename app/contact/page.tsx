@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Mail, Phone, MapPin } from "lucide-react";
 import ContactForm from "@/components/contact/contact-form";
+import { BackToHome } from "@/components/layout/back-to-home";
 
 export const metadata: Metadata = {
   title: "Contact Cosmara Car Hire in Nairobi",
@@ -23,6 +24,9 @@ export default function ContactPage() {
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <main className="flex-1">
+        <div className="mx-auto w-full max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
+          <BackToHome />
+        </div>
         {/* Hero Section */}
         <section className="py-12 md:py-16 px-4 sm:px-6 lg:px-8 bg-secondary/50">
           <div className="max-w-7xl mx-auto">

@@ -1,9 +1,10 @@
 import { AppImage } from "@/components/ui/app-image";
+import { BackToHome } from "@/components/layout/back-to-home";
 
 export function BrandLogo({ size = 40 }: { size?: number }) {
   return (
     <AppImage
-      src="/logo.ico"
+      src="/favicon.ico"
       alt="Cosmara logo"
       width={size}
       height={size}
@@ -31,7 +32,10 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
         <div className="absolute inset-0 bg-gradient-to-b from-black/75 via-black/65 to-black/85" />
       </div>
 
-      <div className="w-full max-w-sm">{children}</div>
+      <div className="w-full max-w-sm">
+        <BackToHome tone="onDark" className="mb-6" />
+        {children}
+      </div>
     </div>
   );
 }

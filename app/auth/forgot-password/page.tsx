@@ -16,7 +16,7 @@ function BrandMark() {
   return (
     <div className="mx-auto mb-3.5 inline-flex h-12 w-12 items-center justify-center rounded-2xl border border-accent/25 bg-accent/10 p-1.5 shadow-sm transition-transform duration-300 hover:scale-105">
       <AppImage
-        src="/logo.ico"
+        src="/favicon.ico"
         alt="Cosmara"
         width={34}
         height={34}

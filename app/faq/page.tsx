@@ -1,5 +1,6 @@
 import { Metadata } from "next";
 import { ChevronDown } from "lucide-react";
+import { BackToHome } from "@/components/layout/back-to-home";
 
 export const metadata: Metadata = {
   title: "Car Hire & Airport Pickup FAQs in Kenya",
@@ -73,6 +74,9 @@ export default function FAQPage() {
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <main className="flex-1">
+        <div className="mx-auto w-full max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
+          <BackToHome />
+        </div>
         {/* Hero Section */}
         <section className="py-12 md:py-16 px-4 sm:px-6 lg:px-8 bg-secondary/50">
           <div className="max-w-7xl mx-auto">

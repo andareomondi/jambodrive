@@ -5,6 +5,7 @@ import { Car as CarIcon, Loader2 } from "lucide-react";
 import { Metadata } from "next";
 import { createClient } from "@/lib/supabase/server";
 import { Car } from "@/types";
+import { BackToHome } from "@/components/layout/back-to-home";
 
 type Props = {
   params: Promise<{ type: string }>;
@@ -106,6 +107,9 @@ export default function CategoryPage({ params }: Props) {
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <main className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-12">
+        <div className="mb-8">
+          <BackToHome />
+        </div>
         <Suspense
           fallback={
             <div className="flex-1 flex items-center justify-center min-h-[50vh]">

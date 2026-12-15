@@ -9,6 +9,7 @@ import { getAdminWeddingEventRequests } from "@/lib/actions/wedding-events";
 import { getAdminTourData } from "@/lib/actions/tours";
 import { AdminDashboardClient } from "@/components/admin/admin-dashboard-client";
 import type { Metadata } from "next";
+import { BackToHome } from "@/components/layout/back-to-home";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +66,9 @@ async function AdminContent() {
 
   return (
     <>
+      <div className="mx-auto w-full max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
+        <BackToHome />
+      </div>
       <AdminDashboardClient
         initialCars={cars}
         initialBookings={bookings}

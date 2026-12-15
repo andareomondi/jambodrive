@@ -15,7 +15,7 @@ export function Footer() {
           <div className="sm:col-span-2 lg:col-span-1">
             <div className="flex items-center gap-2 mb-4">
               <AppImage
-                src="/logo.ico"
+                src="/favicon.ico"
                 alt="Cosmara Logo"
                 width={32}
                 height={32}

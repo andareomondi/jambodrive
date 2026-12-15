@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { getGalleryEvents, getCarGalleryImages } from "@/lib/services/gallery";
 import { GalleryClient } from "@/components/gallery/gallery-client";
+import { BackToHome } from "@/components/layout/back-to-home";
 
 export const revalidate = 900; // Enable ISR for fast edge delivery
 
@@ -41,6 +42,9 @@ async function GalleryContent() {
 export default function GalleryPage() {
   return (
     <main className="min-h-screen bg-background">
+      <div className="mx-auto w-full max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
+        <BackToHome />
+      </div>
       <Suspense
         fallback={
           <div className="min-h-[70vh] flex items-center justify-center bg-background">

@@ -14,7 +14,6 @@ import type { ProfileRole } from "@/types";
 /** Paths anyone can open without signing in. */
 const PUBLIC_ROUTES = new Set([
   "/",
-  "/about",
   "/gallery",
   "/contact",
   "/cars",
@@ -30,10 +29,9 @@ const PUBLIC_ROUTES = new Set([
   "/auth/update-password",
   "/auth/confirm",
   "/auth/error",
-  "/offline",
 ]);
 
-const PUBLIC_PREFIXES = ["/cars/", "/api/paystack/", "/_next/", "/favicon", "/logo", "/hero/", "/car/"];
+const PUBLIC_PREFIXES = ["/cars/", "/api/paystack/", "/_next/", "/favicon", "/hero/", "/car/"];
 
 const AUTH_ONLY_ROUTES = new Set(["/auth/login", "/auth/sign-up", "/auth/forgot-password"]);
 
