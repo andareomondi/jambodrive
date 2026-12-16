@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
 import { submitContactMessage } from "@/lib/actions/contact";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -10,11 +11,14 @@ import { toast } from "sonner";
 
 export default function ContactForm() {
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
+  const turnstileRef = useRef<TurnstileInstance>(null);
   const [formData, setFormData] = useState({
     name: "",
     email: "",
     subject: "",
     message: "",
+    website: "", // Honeypot: hidden from people, filled in by bots.
   });
 
   const handleInputChange = (
@@ -39,18 +43,33 @@ export default function ContactForm() {
       return;
     }
 
+    if (!captchaToken) {
+      toast.error("Please complete the security check.");
+      return;
+    }
+
     setIsSubmitting(true);
     try {
-      const result = await submitContactMessage(formData);
+      const result = await submitContactMessage({
+        name: formData.name,
+        email: formData.email,
+        subject: formData.subject,
+        message: formData.message,
+        website: formData.website,
+        captchaToken,
+      });
       if (result.ok) {
         toast.success("Message sent successfully! We will get back to you soon.");
-        setFormData({ name: "", email: "", subject: "", message: "" });
+        setFormData({ name: "", email: "", subject: "", message: "", website: "" });
       } else {
         toast.error(result.message);
       }
     } catch {
       toast.error("Something went wrong. Please try again.");
     } finally {
+      // Turnstile tokens are single-use, so get a fresh one for the next attempt.
+      setCaptchaToken(null);
+      turnstileRef.current?.reset();
       setIsSubmitting(false);
     }
   };
@@ -136,6 +155,30 @@ export default function ContactForm() {
             className="w-full px-3 py-2 border border-input rounded-md bg-background text-foreground transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-accent/50 resize-none"
           />
         </div>
+
+        {/* Honeypot: hidden from people; bots that fill it are rejected. */}
+        <div aria-hidden="true" className="h-0 overflow-hidden">
+          <label htmlFor="website">Leave this field empty</label>
+          <input
+            id="website"
+            name="website"
+            type="text"
+            tabIndex={-1}
+            autoComplete="off"
+            value={formData.website}
+            onChange={handleInputChange}
+          />
+        </div>
+
+        {/* Security check */}
+        <Turnstile
+          ref={turnstileRef}
+          siteKey={process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY!}
+          onSuccess={(token) => setCaptchaToken(token)}
+          onExpire={() => setCaptchaToken(null)}
+          onError={() => setCaptchaToken(null)}
+          options={{ theme: "auto" }}
+        />
 
         {/* Submit Button */}
         <Button

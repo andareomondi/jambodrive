@@ -10,13 +10,32 @@ export interface ContactMessageInput {
   email: string;
   subject: string;
   message: string;
+  website?: string;
+  captchaToken: string;
 }
 
 const CONTACT_INBOX = "cosmaragroup@gmail.com";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
 function clean(value: unknown, max: number): string {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
+}
+
+/** Confirms a Turnstile token with Cloudflare. Tokens are single-use and expire quickly. */
+async function verifyCaptcha(token: string): Promise<boolean> {
+  const secret = process.env.TURNSTILE_SECRET_KEY;
+  if (!secret) throw new Error("TURNSTILE_SECRET_KEY is not configured.");
+
+  const response = await fetch(TURNSTILE_VERIFY_URL, {
+    method: "POST",
+    body: new URLSearchParams({ secret, response: token }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  if (!response.ok) return false;
+
+  const result = (await response.json()) as { success?: boolean };
+  return result.success === true;
 }
 
 export async function submitContactMessage(
@@ -27,6 +46,15 @@ export async function submitContactMessage(
     const email = clean(input?.email, 254).toLowerCase();
     const subject = clean(input?.subject, 200);
     const message = clean(input?.message, 2000);
+
+    // Honeypot filled in: a bot. Report success without saving or emailing anything.
+    if (clean(input?.website, 200) !== "") return { saved: true as const };
+
+    const captchaToken = clean(input?.captchaToken, 2048);
+    if (!captchaToken) throw new ActionError("invalid", "Please complete the security check.");
+    if (!(await verifyCaptcha(captchaToken))) {
+      throw new ActionError("invalid", "The security check failed. Please try again.");
+    }
 
     if (name.length < 2) throw new ActionError("invalid", "Please enter your name.");
     if (!EMAIL_PATTERN.test(email)) throw new ActionError("invalid", "Please enter a valid email address.");
