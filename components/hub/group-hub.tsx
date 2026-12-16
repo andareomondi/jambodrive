@@ -5,6 +5,7 @@ import { listedServices, type ListedService } from "@/lib/platform/registry";
 import { surfaceUrl } from "@/lib/routing/surfaces";
 import { getRecentApprovedReviews } from "@/lib/services/reviews";
 import { StarRating } from "@/components/reviews/star-rating";
+import { ServicePreview } from "@/components/hub/service-previews";
 
 /** The group landing page: the Cosmara mark, what the group is, and one card per service. */
 export async function GroupHub() {
@@ -75,6 +76,7 @@ function ServiceCard({ service }: { service: ListedService }) {
 
   const body = (
     <>
+      <ServicePreview serviceKey={service.key} />
       <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-accent/10 text-accent">
         <Icon className="h-6 w-6" aria-hidden="true" />
       </span>
