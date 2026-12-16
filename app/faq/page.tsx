@@ -3,21 +3,61 @@ import { ChevronDown } from "lucide-react";
 import { BackToHome } from "@/components/layout/back-to-home";
 
 export const metadata: Metadata = {
-  title: "Car Hire & Airport Pickup FAQs in Kenya",
+  title: "Cosmara Group FAQs | Car Hire, Airport Pickups, Weddings and Tours in Kenya",
   description:
-    "Answers about car hire in Nairobi and Kenya, rental requirements, payments, cancellations, vehicle options and Cosmara airport pickup bookings.",
+    "Answers about Cosmara Group's services in Kenya: car hire, airport pickups, wedding transport and tours, plus one account, payments, cancellations and bookings.",
   alternates: {
     canonical: "/faq",
   },
   openGraph: {
-    title: "Car Rental FAQs | Cosmara Kenya",
+    title: "Cosmara Group FAQs | Kenya",
     description:
-      "Learn how to book a rental car or airport pickup with Cosmara in Nairobi, Kenya.",
+      "Learn how to book car hire, airport pickups, wedding transport and tours with Cosmara Group in Kenya.",
     url: "https://cosmara.co.ke/faq",
   },
 };
 
 const faqs = [
+  {
+    question: "What is Cosmara Group?",
+    answer:
+      "Cosmara Group is a family of services under one name: car hire, airport pickups, wedding transport, tours and excursions, and more to come. Each service has its own page, and one Cosmara account works across all of them.",
+  },
+  {
+    question: "Do I need a separate account for each service?",
+    answer:
+      "No. Sign in once with your Cosmara account and you can book any of our services, view your bookings, and make payments from one place.",
+  },
+  {
+    question: "How do I pay?",
+    answer:
+      "We accept card payments and M-Pesa through our secure payment partners. Prices are shown in Kenyan shillings (KES). Some services, such as wedding transport and tours, are quoted individually before you pay.",
+  },
+  {
+    question: "Do I need to pay before my booking is confirmed?",
+    answer:
+      "Bookings are confirmed once payment is received or a written confirmation is issued. For services that are quoted, your booking is confirmed after you accept the quote and the required payment or deposit is made.",
+  },
+  {
+    question: "How do I book an airport pickup?",
+    answer:
+      "Choose your airport and destination, enter your flight details and arrival time, and pay the upfront fare. Please give accurate flight information so that our driver can meet you on time. If your flight is delayed, we will try to adjust the pickup, but we cannot guarantee it if the change is too late.",
+  },
+  {
+    question: "What is wedding transport and how do I book it?",
+    answer:
+      "We provide wedding cars and convoys. Share your date, budget, number of cars, preferred car types, colour scheme and venue, and we will send you a tailored quote. Your booking is confirmed when you accept the quote and the required payment or deposit is made.",
+  },
+  {
+    question: "How do tours and excursions work?",
+    answer:
+      "Tell us what you would like to see, such as a safari, a coast trip or a day trip, along with your travel date and group size. We will prepare an itinerary and quote. Once you accept it and pay, your tour is confirmed. Schedules can change because of weather or park closures, and we will tell you as soon as possible if they do.",
+  },
+  {
+    question: "Can I change or cancel a tour, wedding or airport booking?",
+    answer:
+      "Each service shows its own cancellation and change terms before you confirm. Changes to dates, locations or group size may change the price and depend on availability. Contact our support team if you need to change a booking.",
+  },
   {
     question: "How do I book a car?",
     answer:
@@ -29,7 +69,7 @@ const faqs = [
       "You will need a valid government-issued ID, a valid driver's license, proof of insurance, and a credit card for the security deposit. International renters may need additional documentation.",
   },
   {
-    question: "Can I modify or cancel my booking?",
+    question: "Can I modify or cancel my car hire booking?",
     answer:
       "You can modify or cancel your booking through your dashboard up to 24 hours before pickup. Cancellations made within 24 hours may incur fees. Confirmed bookings cannot be modified—you would need to cancel and rebook.",
   },
@@ -49,17 +89,12 @@ const faqs = [
       "Minor damages may be covered under your insurance plan. Report any damage immediately to our support team. You may be charged for damages not covered by your insurance plan based on the extent of damage.",
   },
   {
-    question: "Can I extend my rental period?",
+    question: "Can I extend my car rental period?",
     answer:
       "Yes, you can extend your rental period through your dashboard if the vehicle is available. Extensions are subject to availability and may have different pricing. Contact support for assistance with long-term extensions.",
   },
   {
-    question: "What payment methods do you accept?",
-    answer:
-      "We accept all major credit cards (Visa, Mastercard, American Express), debit cards, and digital payment methods. A security deposit is required and will be refunded after vehicle return.",
-  },
-  {
-    question: "Is fuel included in the rental?",
+    question: "Is fuel included in the car rental?",
     answer:
       "Rentals include a full tank of fuel. You must return the vehicle with a full tank as well. If the vehicle is returned with less than a full tank, you will be charged for fuel refill at standard rates.",
   },
@@ -84,7 +119,7 @@ export default function FAQPage() {
               Frequently Asked Questions
             </h1>
             <p className="text-muted-foreground text-lg max-w-2xl text-balance">
-              Find answers to common questions about renting with Cosmara. Can&apos;t
+              Find answers to common questions about Cosmara Group&apos;s services, including car hire, airport pickups, wedding transport and tours. Can&apos;t
               find what you&apos;re looking for? Contact our support team.
             </p>
           </div>
