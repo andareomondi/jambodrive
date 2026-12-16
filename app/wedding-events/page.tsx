@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { surfaceUrl } from "@/lib/routing/surfaces";
 import { getCars } from "@/lib/services/cars";
 import { WeddingEventClient } from "@/components/wedding/wedding-event-client";
+import { WeddingsLanding } from "@/components/services/landings";
 
 export const metadata: Metadata = {
   title: "Wedding Transport & Car Hire in Nairobi, Kenya",
@@ -37,7 +38,10 @@ export default async function WeddingEventsPage() {
 
   return (
     <main className="min-h-screen bg-background">
-      <WeddingEventClient cars={cars} />
+      <WeddingsLanding />
+      <div id="book" className="scroll-mt-16">
+        <WeddingEventClient cars={cars} />
+      </div>
     </main>
   );
 }

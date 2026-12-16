@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { surfaceUrl } from "@/lib/routing/surfaces";
 import { ToursClient } from "@/components/tours/tours-client";
 import { getTours } from "@/lib/services/tours";
+import { ToursLanding } from "@/components/services/landings";
 
 export const revalidate = 300;
 
@@ -38,5 +39,12 @@ export const metadata: Metadata = {
 
 export default async function ToursPage() {
   const tours = await getTours();
-  return <ToursClient tours={tours} />;
+  return (
+    <main className="bg-neutral-950">
+      <ToursLanding />
+      <div id="book" className="scroll-mt-16">
+        <ToursClient tours={tours} />
+      </div>
+    </main>
+  );
 }

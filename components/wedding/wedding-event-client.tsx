@@ -272,9 +272,9 @@ export function WeddingEventClient({ cars }: WeddingEventClientProps) {
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600">
               <CheckCircle2 className="h-6 w-6" />
             </div>
-            <h1 className="mt-4 font-display text-2xl font-semibold text-foreground sm:text-3xl">
+            <h2 className="mt-4 font-display text-2xl font-semibold text-foreground sm:text-3xl">
               Enquiry received
-            </h1>
+            </h2>
             <p className="mt-2.5 text-sm leading-relaxed text-muted-foreground">
               Our events and fleet team will check availability for your date
               and send a tailored quote. Submitting this form does not reserve
@@ -302,9 +302,9 @@ export function WeddingEventClient({ cars }: WeddingEventClientProps) {
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#E6C795]">
                 Nairobi &amp; Surroundings · Wedding Fleet
               </p>
-              <h1 className="mt-2 font-display text-3xl font-medium tracking-tight sm:text-5xl">
+              <h2 className="mt-2 font-display text-3xl font-medium tracking-tight sm:text-5xl">
                 Wedding transport &amp; convoy planning.
-              </h1>
+              </h2>
               <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/80 sm:text-base">
                 Share your event date, budget range, vehicle preferences, and
                 styling notes to request a custom quote from our team.

@@ -105,9 +105,9 @@ export function FilterableCarGrid({
       <BackToHome className="mb-7" />
 
       <div className="mb-8">
-        <h1 className="text-4xl font-bold text-foreground mb-2">
+        <h2 className="text-4xl font-bold text-foreground mb-2">
           Browse Our Fleet
-        </h1>
+        </h2>
         <p className="text-muted-foreground">
           Choose from {initialCars.length} premium vehicles for your next
           journey

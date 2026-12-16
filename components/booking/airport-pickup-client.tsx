@@ -199,9 +199,9 @@ export function AirportPickupClient({ rates }: AirportPickupClientProps) {
             <Plane className="h-3.5 w-3.5" aria-hidden="true" />
             Airport Transfers
           </p>
-          <h1 className="mt-2 font-display text-3xl font-medium tracking-tight sm:text-5xl">
+          <h2 className="mt-2 font-display text-3xl font-medium tracking-tight sm:text-5xl">
             Scheduled airport pickups &amp; drop-offs.
-          </h1>
+          </h2>
           <p className="mt-3 max-w-xl text-sm leading-relaxed text-white/80 sm:text-base">
             Select your airport and destination, enter your flight and arrival
             time, and pay via M-Pesa STK Push.

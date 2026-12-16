@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { surfaceUrl } from "@/lib/routing/surfaces";
 import { AirportPickupClient } from "@/components/booking/airport-pickup-client";
+import { AirportLanding } from "@/components/services/landings";
 import { getActiveAirportPickupRates } from "@/lib/services/airport-pickups";
 
 export const dynamic = "force-dynamic";
@@ -42,7 +43,10 @@ export default async function AirportPickupPage() {
 
   return (
     <main className="min-h-screen bg-background">
-      <AirportPickupClient rates={rates} />
+      <AirportLanding rates={rates} />
+      <div id="book" className="scroll-mt-16">
+        <AirportPickupClient rates={rates} />
+      </div>
     </main>
   );
 }

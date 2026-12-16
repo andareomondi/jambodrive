@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Metadata } from "next";
 import { Car } from "@/types";
 import { surfaceUrl } from "@/lib/routing/surfaces";
+import { CarsLanding } from "@/components/services/landings";
 
 export const revalidate = 900; // Keep ISR enabled for fast edge delivery
 
@@ -102,6 +103,13 @@ async function FleetContent({ searchParams }: { searchParams: SearchParams }) {
   );
 }
 
+/** The landing shows on a plain visit. Arriving with search or filter params means the visitor wants the fleet. */
+async function CarsLandingGate({ searchParams }: { searchParams: SearchParams }) {
+  const params = await searchParams;
+  if (Object.keys(params).length > 0) return null;
+  return <CarsLanding />;
+}
+
 export default function CarsPage({
   searchParams,
 }: {
@@ -109,9 +117,14 @@ export default function CarsPage({
 }) {
   return (
     <div className="min-h-screen flex flex-col bg-background">
-      <Suspense fallback={<CarCatalogSkeletonGrid />}>
-        <FleetContent searchParams={searchParams} />
+      <Suspense fallback={null}>
+        <CarsLandingGate searchParams={searchParams} />
       </Suspense>
+      <div id="book" className="flex flex-1 scroll-mt-16 flex-col">
+        <Suspense fallback={<CarCatalogSkeletonGrid />}>
+          <FleetContent searchParams={searchParams} />
+        </Suspense>
+      </div>
     </div>
   );
 }

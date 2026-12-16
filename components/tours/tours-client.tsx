@@ -214,7 +214,7 @@ export function ToursClient({ tours }: { tours: Tour[] }) {
   };
 
   return (
-    <main className="relative isolate min-h-screen overflow-hidden bg-neutral-950">
+    <div className="relative isolate min-h-screen overflow-hidden bg-neutral-950">
       {/* Background Image + Scrim (everything above the footer) */}
       <div
         aria-hidden="true"
@@ -240,9 +240,9 @@ export function ToursClient({ tours }: { tours: Tour[] }) {
             <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#E6C795]">
               Private Tours &amp; Excursions · Kenya
             </p>
-            <h1 className="mt-3 font-display text-4xl font-medium leading-[1.05] tracking-tight sm:text-6xl">
+            <h2 className="mt-3 font-display text-4xl font-medium leading-[1.05] tracking-tight sm:text-6xl">
               Tailored safaris, day trips &amp; coastal escapes.
-            </h1>
+            </h2>
             <p className="mt-4 max-w-xl text-base leading-relaxed text-white/80">
               Explore curated routes across Kenya with dedicated vehicles,
               experienced drivers, and itineraries built around your dates.
@@ -649,6 +649,6 @@ export function ToursClient({ tours }: { tours: Tour[] }) {
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-    </main>
+    </div>
   );
 }
