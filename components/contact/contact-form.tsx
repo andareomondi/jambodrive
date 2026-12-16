@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { submitContactMessage } from "@/lib/actions/contact";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -40,10 +41,13 @@ export default function ContactForm() {
 
     setIsSubmitting(true);
     try {
-      // Replace this simulation with an API handler or Server Action later if needed
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-      toast.success("Message sent successfully! We will get back to you soon.");
-      setFormData({ name: "", email: "", subject: "", message: "" });
+      const result = await submitContactMessage(formData);
+      if (result.ok) {
+        toast.success("Message sent successfully! We will get back to you soon.");
+        setFormData({ name: "", email: "", subject: "", message: "" });
+      } else {
+        toast.error(result.message);
+      }
     } catch {
       toast.error("Something went wrong. Please try again.");
     } finally {
