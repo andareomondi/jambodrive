@@ -3,6 +3,7 @@
 import { useForm, Controller, useWatch } from "react-hook-form";
 import * as Select from "@radix-ui/react-select";
 import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { toast } from "sonner";
@@ -99,8 +100,8 @@ export function BookingForm({
             aria-invalid={Boolean(errors[name])}
             aria-describedby={errors[name] ? `${id}-error` : undefined}
             className={cn(
-              "flex h-12 w-full items-center justify-between rounded-xl border bg-card px-4 text-base text-foreground transition-colors hover:border-foreground/30 focus:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background data-[placeholder]:text-muted-foreground",
-              errors[name] ? "border-destructive" : "border-border",
+              "flex h-10 w-full items-center justify-between rounded-md border bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-accent",
+              errors[name] ? "border-destructive" : "border-input",
             )}
           >
             <Select.Value placeholder={placeholder} />
@@ -146,45 +147,72 @@ export function BookingForm({
     />
   );
 
-  const fieldError = (id: string, message?: string) =>
-    message ? (
-      <p id={`${id}-error`} role="alert" className="mt-2 text-sm text-destructive">
-        {message}
-      </p>
-    ) : null;
-
-  const inputClass = (invalid: boolean) =>
-    cn(
-      "h-12 w-full rounded-xl border bg-card px-4 text-base text-foreground placeholder:text-muted-foreground transition-colors hover:border-foreground/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-      invalid ? "border-destructive" : "border-border",
-    );
-
-  const fieldLabel = "mb-2 block text-sm font-medium text-foreground";
-
   return (
-    <form onSubmit={handleSubmit(onSubmitForm)} aria-busy={isLoading} className="grid gap-10 lg:grid-cols-[1fr_340px] lg:gap-14">
-      <div className="space-y-12">
-        <section aria-labelledby="step-dates">
-          <StepHeading id="step-dates" n={1} title="When do you need it?" />
-          <div className="mt-6 grid overflow-hidden rounded-2xl border border-border bg-card sm:grid-cols-2 sm:divide-x sm:divide-border">
-            <div className="p-5">
-              <Label htmlFor="pickupDate" className={fieldLabel}>Pickup</Label>
+    <form onSubmit={handleSubmit(onSubmitForm)} aria-busy={isLoading}>
+      <Card className="mb-6 flex flex-col gap-3 border-border bg-card p-5 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-6">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Selected vehicle
+          </p>
+          <h2 className="mt-1 text-lg font-bold text-foreground">{carName}</h2>
+          {showPriceEstimate && (
+            <p className="text-sm text-muted-foreground">
+              KSh {dailyRate.toLocaleString("en-KE")} per day
+            </p>
+          )}
+        </div>
+        {showPriceEstimate && (
+          <div className="sm:text-right" aria-live="polite">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Estimated rental total
+          </p>
+          <p className="mt-1 text-2xl font-bold text-accent">
+            {estimateDays > 0
+              ? `KSh ${estimatedTotal.toLocaleString("en-KE")}`
+              : "Select your dates"}
+          </p>
+          {estimateDays > 0 && (
+            <p className="text-xs text-muted-foreground">
+              {estimateDays} {estimateDays === 1 ? "day" : "days"} · excludes
+              optional extras
+            </p>
+          )}
+          </div>
+        )}
+      </Card>
+      <Card className="p-6 shadow-sm mb-6 bg-card border-none">
+        <h3 className="font-semibold text-lg text-foreground mb-4">
+          Rental Details
+        </h3>
+
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="pickupDate">Pickup Date</Label>
               <Input
                 id="pickupDate"
                 type="date"
                 min={todayLocal}
                 {...register("pickupDate", {
                   required: "Pickup date is required",
-                  min: { value: todayLocal, message: "Pickup date cannot be in the past" },
+                  min: {
+                    value: todayLocal,
+                    message: "Pickup date cannot be in the past",
+                  },
                 })}
                 aria-invalid={Boolean(errors.pickupDate)}
                 aria-describedby={errors.pickupDate ? "pickupDate-error" : undefined}
-                className="h-11 border-0 bg-transparent px-0 text-lg font-medium shadow-none focus-visible:ring-0"
+                className={errors.pickupDate ? "border-destructive" : ""}
               />
-              {fieldError("pickupDate", errors.pickupDate?.message)}
+              {errors.pickupDate && (
+                <p id="pickupDate-error" role="alert" className="text-xs text-destructive">
+                  {errors.pickupDate.message}
+                </p>
+              )}
             </div>
-            <div className="border-t border-border p-5 sm:border-t-0">
-              <Label htmlFor="returnDate" className={fieldLabel}>Return</Label>
+
+            <div className="space-y-2">
+              <Label htmlFor="returnDate">Return Date</Label>
               <Input
                 id="returnDate"
                 type="date"
@@ -198,158 +226,159 @@ export function BookingForm({
                 })}
                 aria-invalid={Boolean(errors.returnDate)}
                 aria-describedby={errors.returnDate ? "returnDate-error" : undefined}
-                className="h-11 border-0 bg-transparent px-0 text-lg font-medium shadow-none focus-visible:ring-0"
+                className={errors.returnDate ? "border-destructive" : ""}
               />
-              {fieldError("returnDate", errors.returnDate?.message)}
+              {errors.returnDate && (
+                <p id="returnDate-error" role="alert" className="text-xs text-destructive">
+                  {errors.returnDate.message}
+                </p>
+              )}
             </div>
           </div>
-        </section>
 
-        <section aria-labelledby="step-places">
-          <StepHeading id="step-places" n={2} title="Where will you collect and return it?" />
-          <div className="mt-6 grid gap-5 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="pickupLocation" className={fieldLabel}>Pickup location</Label>
-              <LocationSelect id="pickupLocation" name="pickupLocation" placeholder="Choose a pickup point" />
-              {fieldError("pickupLocation", errors.pickupLocation?.message)}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="pickupLocation">Pickup Location</Label>
+              <LocationSelect
+                id="pickupLocation"
+                name="pickupLocation"
+                placeholder="Select pickup location"
+              />
+              {errors.pickupLocation && (
+                <p id="pickupLocation-error" role="alert" className="text-xs text-destructive">
+                  {errors.pickupLocation.message}
+                </p>
+              )}
             </div>
-            <div>
-              <Label htmlFor="returnLocation" className={fieldLabel}>Return location</Label>
-              <LocationSelect id="returnLocation" name="returnLocation" placeholder="Choose a return point" />
-              {fieldError("returnLocation", errors.returnLocation?.message)}
+
+            <div className="space-y-2">
+              <Label htmlFor="returnLocation">Return Location</Label>
+              <LocationSelect
+                id="returnLocation"
+                name="returnLocation"
+                placeholder="Select return location"
+              />
+              {errors.returnLocation && (
+                <p id="returnLocation-error" role="alert" className="text-xs text-destructive">
+                  {errors.returnLocation.message}
+                </p>
+              )}
             </div>
           </div>
-        </section>
+        </div>
+      </Card>
 
-        <section aria-labelledby="step-you">
-          <StepHeading id="step-you" n={3} title="Who is driving?" />
-          <div className="mt-6 grid gap-5 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="firstName" className={fieldLabel}>First name</Label>
+      <Card className="p-6 shadow-sm mb-6 bg-card border-none">
+        <h3 className="font-semibold text-lg text-foreground mb-4">
+          Personal Information
+        </h3>
+
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="firstName">First Name</Label>
               <Input
                 id="firstName"
                 autoComplete="given-name"
-                {...register("firstName", { required: "First name is required" })}
+                {...register("firstName", {
+                  required: "First name is required",
+                })}
+                className={errors.firstName ? "border-destructive" : ""}
                 aria-invalid={Boolean(errors.firstName)}
                 aria-describedby={errors.firstName ? "firstName-error" : undefined}
-                className={inputClass(Boolean(errors.firstName))}
               />
-              {fieldError("firstName", errors.firstName?.message)}
+              {errors.firstName && (
+                <p id="firstName-error" role="alert" className="text-xs text-destructive">
+                  {errors.firstName.message}
+                </p>
+              )}
             </div>
-            <div>
-              <Label htmlFor="lastName" className={fieldLabel}>Last name</Label>
+
+            <div className="space-y-2">
+              <Label htmlFor="lastName">Last Name</Label>
               <Input
                 id="lastName"
                 autoComplete="family-name"
                 {...register("lastName", { required: "Last name is required" })}
+                className={errors.lastName ? "border-destructive" : ""}
                 aria-invalid={Boolean(errors.lastName)}
                 aria-describedby={errors.lastName ? "lastName-error" : undefined}
-                className={inputClass(Boolean(errors.lastName))}
               />
-              {fieldError("lastName", errors.lastName?.message)}
+              {errors.lastName && (
+                <p id="lastName-error" role="alert" className="text-xs text-destructive">
+                  {errors.lastName.message}
+                </p>
+              )}
             </div>
-            <div>
-              <Label htmlFor="email" className={fieldLabel}>Email</Label>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
               <Input
                 id="email"
                 type="email"
                 autoComplete="email"
                 {...register("email", {
                   required: "Email is required",
-                  pattern: { value: /^\S+@\S+$/i, message: "Invalid email address" },
+                  pattern: {
+                    value: /^\S+@\S+$/i,
+                    message: "Invalid email address",
+                  },
                 })}
+                className={errors.email ? "border-destructive" : ""}
                 aria-invalid={Boolean(errors.email)}
                 aria-describedby={errors.email ? "email-error" : undefined}
-                className={inputClass(Boolean(errors.email))}
               />
-              {fieldError("email", errors.email?.message)}
+              {errors.email && (
+                <p id="email-error" role="alert" className="text-xs text-destructive">
+                  {errors.email.message}
+                </p>
+              )}
             </div>
-            <div>
-              <Label htmlFor="phone" className={fieldLabel}>Phone for M-Pesa</Label>
+
+            <div className="space-y-2">
+              <Label htmlFor="phone">Paystack Phone / Contact Number</Label>
               <Input
                 id="phone"
                 type="tel"
                 placeholder="07XX XXX XXX"
                 autoComplete="tel"
                 {...register("phone", { required: "Phone number is required" })}
+                className={errors.phone ? "border-destructive" : ""}
                 aria-invalid={Boolean(errors.phone)}
                 aria-describedby={errors.phone ? "phone-error" : undefined}
-                className={inputClass(Boolean(errors.phone))}
               />
-              {fieldError("phone", errors.phone?.message)}
-            </div>
-          </div>
-        </section>
-
-        <div className="border-t border-border pt-8">
-          <Button
-            type="submit"
-            size="lg"
-            className="h-14 w-full rounded-full bg-accent text-base font-semibold text-accent-foreground shadow-none hover:bg-accent/90 disabled:opacity-60"
-            disabled={isLoading}
-            aria-busy={isLoading}
-          >
-            {isLoading ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
-                {loadingLabel}
-              </>
-            ) : showPriceEstimate && estimateDays > 0 ? (
-              `Continue to payment · KSh ${estimatedTotal.toLocaleString("en-KE")}`
-            ) : !showPriceEstimate ? (
-              "Submit viewing request"
-            ) : (
-              "Continue to payment"
-            )}
-          </Button>
-          <p className="mt-4 text-center text-sm text-muted-foreground">
-            You pay securely on the next step. Nothing is charged yet.
-          </p>
-        </div>
-      </div>
-
-      <aside className="lg:sticky lg:top-28 lg:self-start" aria-label="Booking summary">
-        <div className="rounded-3xl border border-border bg-card p-6 sm:p-7">
-          <p className="font-display text-2xl font-medium leading-tight text-foreground">{carName}</p>
-          {showPriceEstimate && (
-            <p className="mt-1 text-sm text-muted-foreground">
-              KSh {dailyRate.toLocaleString("en-KE")} a day
-            </p>
-          )}
-          {showPriceEstimate && (
-            <div className="mt-6 border-t border-border pt-6" aria-live="polite">
-              {estimateDays > 0 ? (
-                <>
-                  <p className="text-sm text-muted-foreground">
-                    {estimateDays} {estimateDays === 1 ? "day" : "days"} × KSh {dailyRate.toLocaleString("en-KE")}
-                  </p>
-                  <p className="mt-1 font-display text-4xl font-medium text-foreground">
-                    KSh {estimatedTotal.toLocaleString("en-KE")}
-                  </p>
-                  <p className="mt-2 text-sm text-muted-foreground">Extras are added separately.</p>
-                </>
-              ) : (
-                <p className="text-sm leading-6 text-muted-foreground">
-                  Choose your dates to see the total for this car.
+              {errors.phone && (
+                <p id="phone-error" role="alert" className="text-xs text-destructive">
+                  {errors.phone.message}
                 </p>
               )}
             </div>
-          )}
+          </div>
         </div>
-      </aside>
-    </form>
-  );
-}
+      </Card>
 
-function StepHeading({ id, n, title }: { id: string; n: number; title: string }) {
-  return (
-    <div className="flex items-baseline gap-4">
-      <span aria-hidden="true" className="font-display text-3xl font-medium text-accent">
-        {n}
-      </span>
-      <h3 id={id} className="font-display text-2xl font-medium text-foreground sm:text-3xl">
-        {title}
-      </h3>
-    </div>
+      <Button
+        type="submit"
+        size="lg"
+        className="w-full bg-primary hover:bg-primary/90 text-primary-foreground font-semibold"
+        disabled={isLoading}
+        aria-busy={isLoading}
+      >
+        {isLoading ? (
+          <>
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" />
+            {loadingLabel}
+          </>
+        ) : showPriceEstimate && estimateDays > 0 ? (
+          `Continue · KSh ${estimatedTotal.toLocaleString("en-KE")}`
+        ) : !showPriceEstimate ? (
+          "Submit viewing request"
+        ) : (
+          "Continue to payment"
+        )}
+      </Button>
+    </form>
   );
 }
