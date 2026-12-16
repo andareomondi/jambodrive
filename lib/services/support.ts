@@ -12,16 +12,13 @@ export async function getSupportRequests(): Promise<SupportRequest[]> {
   return data;
 }
 
-export async function createSupportRequest(
-  requestData: SupportRequestInsert,
-): Promise<SupportRequest> {
+/**
+ * Inserts a support request. Does not select the row back: anonymous visitors
+ * can insert but cannot read rows, so returning the inserted row fails RLS.
+ */
+export async function createSupportRequest(requestData: SupportRequestInsert): Promise<void> {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("support_requests")
-    .insert([requestData])
-    .select()
-    .single();
+  const { error } = await supabase.from("support_requests").insert([requestData]);
 
   if (error) throw new Error(`createSupportRequest: ${error.message}`);
-  return data;
 }

@@ -21,7 +21,7 @@ function clean(value: unknown, max: number): string {
 
 export async function submitContactMessage(
   input: ContactMessageInput,
-): Promise<ActionResult<{ id: number }>> {
+): Promise<ActionResult<{ saved: true }>> {
   return runAction("submitContactMessage", async () => {
     const name = clean(input?.name, 120);
     const email = clean(input?.email, 254).toLowerCase();
@@ -36,7 +36,7 @@ export async function submitContactMessage(
     // The table has no name or email columns, so the sender details are stored in the message text.
     const storedMessage = `From: ${name} <${email}>\n\n${message}`;
 
-    const saved = await createSupportRequest({
+    await createSupportRequest({
       subject,
       category: "contact_form",
       message: storedMessage,
@@ -44,7 +44,7 @@ export async function submitContactMessage(
 
     try {
       await sendEmail({
-        idempotencyKey: `contact-${saved.id}-${randomUUID()}`,
+        idempotencyKey: `contact-${randomUUID()}`,
         to: CONTACT_INBOX,
         subject: `Website enquiry: ${subject}`,
         html: [
@@ -59,6 +59,6 @@ export async function submitContactMessage(
       console.error("[action:submitContactMessage] email failed", error);
     }
 
-    return { id: saved.id };
+    return { saved: true };
   });
 }
