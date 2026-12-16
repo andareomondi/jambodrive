@@ -7,6 +7,7 @@ import { useRef, useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Users, Fuel, Zap, ArrowRight, UserCheck, CalendarDays } from "lucide-react";
 import type { Car, RentalSearch } from "@/types";
+import { StarRating } from "@/components/reviews/star-rating";
 
 interface CarCardProps {
   car: Car;
@@ -175,6 +176,14 @@ export function CarCard({
               <p className="text-xs text-muted-foreground font-medium mt-0.5">
                 {car.model}
               </p>
+              {(car.reviews ?? 0) > 0 && car.rating ? (
+                <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <StarRating value={car.rating} size={12} />
+                  <span>
+                    {car.rating.toFixed(1)} ({car.reviews})
+                  </span>
+                </p>
+              ) : null}
             </div>
 
             {/* Specs Line with Driver Indicator */}

@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { getCarById, getAvailableCars } from "@/lib/services/cars";
+import { getApprovedReviewsForCar } from "@/lib/services/reviews";
 import { CarDetailsClient } from "@/components/cars/car-details-client";
 import type { Metadata } from "next";
 import type { Car, RentalSearch } from "@/types";
@@ -123,6 +124,8 @@ async function CarDetailsData({
     },
   };
 
+  const reviews = await getApprovedReviewsForCar(car.id);
+
   return (
     <>
       <script
@@ -131,7 +134,7 @@ async function CarDetailsData({
           __html: JSON.stringify(vehicleData).replace(/</g, "\\u003c"),
         }}
       />
-      <CarDetailsClient car={car} rentalSearch={rentalSearch} />
+      <CarDetailsClient car={car} rentalSearch={rentalSearch} reviews={reviews} />
     </>
   );
 }

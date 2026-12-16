@@ -11,6 +11,7 @@ import { getUserTourRequests } from "@/lib/services/tours";
 import { DashboardClient } from "@/components/dashboard/dashboard-client";
 import type { Metadata } from "next";
 import { BackToHome } from "@/components/layout/back-to-home";
+import { MyTripReviews } from "@/components/reviews/my-trip-reviews";
 
 export const dynamic = "force-dynamic";
 
@@ -77,6 +78,7 @@ async function DashboardContent() {
           tourResult.error ? "Tour requests could not be loaded. Please try again later." : undefined
         }
       />
+      <MyTripReviews />
     </>
   );
 }

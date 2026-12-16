@@ -10,6 +10,7 @@ import { getAdminTourData } from "@/lib/actions/tours";
 import { AdminDashboardClient } from "@/components/admin/admin-dashboard-client";
 import type { Metadata } from "next";
 import { BackToHome } from "@/components/layout/back-to-home";
+import { ReviewModeration } from "@/components/reviews/review-moderation";
 
 export const dynamic = "force-dynamic";
 
@@ -88,6 +89,7 @@ async function AdminContent() {
             : undefined
         }
       />
+      <ReviewModeration />
     </>
   );
 }

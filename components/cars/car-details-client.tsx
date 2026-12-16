@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useCallback } from "react";
+import { CarReviews } from "@/components/reviews/car-reviews";
+import type { PublicReview } from "@/lib/services/reviews";
 import { AppImage } from "@/components/ui/app-image";
 import { AnimatedNumber } from "@/components/motion/animated-number";
 import Link from "next/link";
@@ -46,6 +48,7 @@ import { BackToHome } from "@/components/layout/back-to-home";
 
 interface CarDetailsClientProps {
   car: Car;
+  reviews: PublicReview[];
   rentalSearch?: RentalSearch;
 }
 
@@ -55,7 +58,7 @@ type ModalStep =
 
 const MPESA_SUPPORT_NUMBER = "254758500943";
 
-export function CarDetailsClient({ car, rentalSearch }: CarDetailsClientProps) {
+export function CarDetailsClient({ car, rentalSearch, reviews }: CarDetailsClientProps) {
   const images = car.images ?? (car.image ? [car.image] : []);
   const features = car.features ?? [];
 
@@ -560,6 +563,8 @@ export function CarDetailsClient({ car, rentalSearch }: CarDetailsClientProps) {
             </Card>
           </aside>
         </div>
+
+        <CarReviews reviews={reviews} rating={car.rating} count={car.reviews} />
 
         <section className="mt-16 border-t border-border/70 pt-10 sm:mt-20 sm:pt-14">
           <div className="mb-8 flex items-end justify-between gap-5">

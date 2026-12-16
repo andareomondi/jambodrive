@@ -3,10 +3,13 @@ import { HeroCarousel } from "@/components/home/hero-carousel";
 import { serviceIcon } from "@/components/platform/service-icons";
 import { listedServices, type ListedService } from "@/lib/platform/registry";
 import { surfaceUrl } from "@/lib/routing/surfaces";
+import { getRecentApprovedReviews } from "@/lib/services/reviews";
+import { StarRating } from "@/components/reviews/star-rating";
 
 /** The group landing page: the Cosmara mark, what the group is, and one card per service. */
-export function GroupHub() {
+export async function GroupHub() {
   const services = listedServices();
+  const recentReviews = await getRecentApprovedReviews(6);
 
   return (
     <div className="min-h-screen bg-background">
@@ -27,6 +30,24 @@ export function GroupHub() {
           ))}
         </div>
       </section>
+
+      {recentReviews.length > 0 && (
+        <section className="border-t border-border">
+          <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+            <h2 className="font-display text-3xl font-medium tracking-tight text-foreground md:text-4xl">What customers say</h2>
+            <ul className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+              {recentReviews.map((review) => (
+                <li key={review.id} className="rounded-2xl border border-border bg-card p-6">
+                  <StarRating value={review.rating} size={14} />
+                  {review.title && <p className="mt-3 font-semibold text-foreground">{review.title}</p>}
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">{review.comment}</p>
+                  <p className="mt-4 text-xs font-medium text-accent">{review.author_name ?? "Cosmara customer"}</p>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </section>
+      )}
 
       <section className="border-t border-border bg-secondary/30">
         <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-12 sm:px-6 md:flex-row md:items-center md:justify-between">
