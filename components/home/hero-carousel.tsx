@@ -65,7 +65,7 @@ export function HeroCarousel() {
             hidden: {},
             visible: { transition: { staggerChildren: 0.11, delayChildren: 0.18 } },
           }}
-          className="max-w-3xl"
+          className="mx-auto flex max-w-3xl flex-col items-center text-center"
         >
           <motion.div
             variants={{ hidden: { opacity: 0, y: 12 }, visible: { opacity: 1, y: 0 } }}
