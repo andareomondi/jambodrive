@@ -77,11 +77,13 @@ function ServiceCard({ service }: { service: ListedService }) {
   const body = (
     <>
       <ServicePreview serviceKey={service.key} />
-      <span className="inline-flex h-12 w-12 items-center justify-center rounded-xl bg-accent/10 text-accent">
-        <Icon className="h-6 w-6" aria-hidden="true" />
-      </span>
-      <h3 className="mt-5 font-display text-2xl font-medium text-foreground">{service.name}</h3>
-      <p className="mt-1 text-sm font-medium text-accent">{service.tagline}</p>
+      <div className="flex items-center gap-3">
+        <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10 text-accent">
+          <Icon className="h-5 w-5" aria-hidden="true" />
+        </span>
+        <h3 className="font-display text-2xl font-medium text-foreground">{service.name}</h3>
+      </div>
+      <p className="mt-2 text-sm font-medium text-accent">{service.tagline}</p>
       <p className="mt-3 flex-1 text-sm leading-6 text-muted-foreground">{service.description}</p>
       <span className="mt-6 text-sm font-semibold text-foreground">
         {isLive ? "Open " + service.name + " →" : "Coming soon"}
