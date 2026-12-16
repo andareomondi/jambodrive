@@ -103,3 +103,24 @@
     animation: lightbox-in 220ms ease-out;
   }
 }
+
+/* Homepage gallery tile: a slow, endless roll of photos. The track holds two copies, so -50% loops without a jump. */
+@keyframes hub-roll {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+.hub-roll {
+  animation: hub-roll 50s linear infinite;
+}
+
+.hub-roll-wrap:hover .hub-roll {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hub-roll {
+    animation: none;
+  }
+}

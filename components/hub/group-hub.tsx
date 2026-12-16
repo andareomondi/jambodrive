@@ -1,16 +1,20 @@
 import Link from "next/link";
 import { HeroCarousel } from "@/components/home/hero-carousel";
-import { serviceIcon } from "@/components/platform/service-icons";
-import { listedServices, type ListedService } from "@/lib/platform/registry";
+import { listedServices } from "@/lib/platform/registry";
 import { surfaceUrl } from "@/lib/routing/surfaces";
 import { getRecentApprovedReviews } from "@/lib/services/reviews";
+import { getGalleryEvents } from "@/lib/services/gallery";
+import { ServiceGrid } from "@/components/hub/service-grid";
 import { StarRating } from "@/components/reviews/star-rating";
-import { ServicePreview } from "@/components/hub/service-previews";
 
 /** The group landing page: the Cosmara mark, what the group is, and one card per service. */
 export async function GroupHub() {
   const services = listedServices();
-  const recentReviews = await getRecentApprovedReviews(6);
+  const [recentReviews, galleryEvents] = await Promise.all([
+    getRecentApprovedReviews(6),
+    getGalleryEvents(0, 12).catch(() => []),
+  ]);
+  const galleryImages = galleryEvents.map((event) => event.image_url).filter(Boolean);
 
   return (
     <div className="min-h-screen bg-background">
@@ -25,11 +29,7 @@ export async function GroupHub() {
             Each service has its own page, and your Cosmara account works in all of them.
           </p>
         </div>
-        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {services.map((service) => (
-            <ServiceCard key={service.key} service={service} />
-          ))}
-        </div>
+        <ServiceGrid services={services} galleryImages={galleryImages} />
       </section>
 
       {recentReviews.length > 0 && (
@@ -67,44 +67,5 @@ export async function GroupHub() {
         </div>
       </section>
     </div>
-  );
-}
-
-function ServiceCard({ service }: { service: ListedService }) {
-  const Icon = serviceIcon(service.icon);
-  const isLive = service.status === "live";
-
-  const body = (
-    <>
-      <ServicePreview serviceKey={service.key} />
-      <div className="flex items-center gap-3">
-        <span className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-accent/10 text-accent">
-          <Icon className="h-5 w-5" aria-hidden="true" />
-        </span>
-        <h3 className="font-display text-2xl font-medium text-foreground">{service.name}</h3>
-      </div>
-      <p className="mt-2 text-sm font-medium text-accent">{service.tagline}</p>
-      <p className="mt-3 flex-1 text-sm leading-6 text-muted-foreground">{service.description}</p>
-      <span className="mt-6 text-sm font-semibold text-foreground">
-        {isLive ? "Open " + service.name + " →" : "Coming soon"}
-      </span>
-    </>
-  );
-
-  if (!isLive) {
-    return (
-      <div className="flex flex-col rounded-2xl border border-dashed border-border bg-card/60 p-6 opacity-80">
-        {body}
-      </div>
-    );
-  }
-
-  return (
-    <Link
-      href={surfaceUrl(service.key)}
-      className="group flex flex-col rounded-2xl border border-border bg-card p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:border-accent/50 hover:shadow-md"
-    >
-      {body}
-    </Link>
   );
 }
