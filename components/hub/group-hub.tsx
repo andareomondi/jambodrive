@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AppImage } from "@/components/ui/app-image";
+import { HeroCarousel } from "@/components/home/hero-carousel";
 import { serviceIcon } from "@/components/platform/service-icons";
 import { listedServices, type ListedService } from "@/lib/platform/registry";
 import { surfaceUrl } from "@/lib/routing/surfaces";
@@ -10,32 +10,9 @@ export function GroupHub() {
 
   return (
     <div className="min-h-screen bg-background">
-      <section className="border-b border-border bg-gradient-to-b from-secondary/60 to-background">
-        <div className="mx-auto flex max-w-4xl flex-col items-center px-4 py-20 text-center sm:px-6 md:py-28">
-          <AppImage
-            src="/favicon.ico"
-            alt="Cosmara logo"
-            width={96}
-            height={96}
-            priority
-            className="rounded-full shadow-lg ring-1 ring-border"
-          />
-          <p className="mt-8 text-xs font-semibold uppercase tracking-[0.25em] text-accent">Cosmara Group</p>
-          <h1 className="mt-4 font-display text-4xl font-medium tracking-tight text-foreground text-balance md:text-6xl">
-            One family of services. One account.
-          </h1>
-          <p className="mt-6 max-w-2xl text-base leading-7 text-muted-foreground md:text-lg">
-            Car hire, airport transfers, wedding transport, tours and the services we add next, all under one
-            name. Sign in once and move between them.
-          </p>
-          <a
-            href="#services"
-            className="mt-10 inline-flex items-center rounded-full bg-accent px-6 py-3 text-sm font-semibold text-accent-foreground transition-opacity hover:opacity-90"
-          >
-            Explore our services
-          </a>
-        </div>
-      </section>
+      <div className="relative">
+        <HeroCarousel />
+      </div>
 
       <section id="services" className="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-20">
         <div className="mb-10 max-w-2xl">
