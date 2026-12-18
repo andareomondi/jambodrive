@@ -294,7 +294,7 @@ export function AdminDashboardClient({
       figure: shopProductCount,
       caption: "Products listed. Manage products, vendors, orders and returns.",
       attention: 0,
-      href: surfaceUrl("facilitator", "/shop"),
+      href: surfaceUrl("facilitator", "/shop-admin"),
     },
   ];
 
