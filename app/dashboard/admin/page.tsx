@@ -8,6 +8,7 @@ import { getGalleryEvents } from "@/lib/services/gallery";
 import { getAdminWeddingEventRequests } from "@/lib/actions/wedding-events";
 import { getAdminTourData } from "@/lib/actions/tours";
 import { getAdminAirportPickupData } from "@/lib/actions/airport-pickups";
+import { getShopProducts } from "@/lib/services/shop";
 import { AdminDashboardClient } from "@/components/admin/admin-dashboard-client";
 import type { Metadata } from "next";
 import { BackToHome } from "@/components/layout/back-to-home";
@@ -49,6 +50,7 @@ async function AdminContent() {
     weddingEventRequests,
     tourData,
     airportData,
+    shopProducts,
   ] = await Promise.all([
     getCars(),
     getBookings(),
@@ -68,6 +70,10 @@ async function AdminContent() {
     getAdminAirportPickupData().catch((loadError: unknown) => {
       console.error("[AdminPage] could not load airport pickups:", loadError);
       return null;
+    }),
+    getShopProducts().catch((loadError: unknown) => {
+      console.error("[AdminPage] could not load shop products:", loadError);
+      return [];
     }),
   ]);
 
@@ -89,6 +95,7 @@ async function AdminContent() {
         }
         initialAirportPickups={airportData?.pickups ?? []}
         initialTours={tourData?.tours ?? []}
+        shopProductCount={shopProducts.length}
         initialTourRequests={tourData?.requests ?? []}
         tourLoadError={
           tourData === null

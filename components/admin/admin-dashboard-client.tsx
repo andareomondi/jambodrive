@@ -73,6 +73,7 @@ export interface AdminDashboardClientProps {
   initialAirportPickups: AirportPickup[];
   initialTourRequests: TourRequest[];
   tourLoadError?: string;
+  shopProductCount: number;
 }
 
 const STATUS_STYLES: Record<string, string> = {
@@ -210,6 +211,7 @@ export function AdminDashboardClient({
   initialAirportPickups,
   initialTourRequests,
   tourLoadError,
+  shopProductCount,
 }: AdminDashboardClientProps) {
   const [cars, setCars] = useState<Car[]>(initialCars);
   const [bookings, setBookings] = useState<Booking[]>(initialBookings);
@@ -285,6 +287,14 @@ export function AdminDashboardClient({
       caption: `Requests received. ${initialTours.length} tours listed.`,
       attention: tourNew,
       href: "#section-tours",
+    },
+    {
+      key: "shop",
+      label: "Shop",
+      figure: shopProductCount,
+      caption: "Products listed. Manage products, vendors, orders and returns.",
+      attention: 0,
+      href: surfaceUrl("facilitator", "/shop"),
     },
   ];
 
