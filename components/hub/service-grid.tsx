@@ -117,6 +117,16 @@ function AirportTile({ service }: { service: ListedService }) {
   return (
     <Tile service={service} className="min-h-[26rem] bg-foreground text-background lg:col-span-2 lg:min-h-[30rem]">
       <Go tone="dark" />
+      <div className="relative h-40 shrink-0 overflow-hidden sm:h-48">
+        <AppImage
+          src="/service/airport-jkia-gate.jpg"
+          alt=""
+          fill
+          sizes={SIZES}
+          className="object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/10 via-black/30 to-foreground" />
+      </div>
       <div className="p-6 pr-20 sm:p-8 sm:pr-20">
         <h3 className="font-display text-3xl font-medium leading-tight sm:text-4xl">{service.name}</h3>
         <p className="mt-1 text-base font-medium text-background/80">{service.tagline}</p>
@@ -149,7 +159,7 @@ function WeddingsTile({ service }: { service: ListedService }) {
   return (
     <Tile service={service} className="min-h-[24rem] md:min-h-[26rem] lg:col-span-3">
       <AppImage
-        src="/car/7.jpeg"
+        src="/service/wedding-beach-rings.jpg"
         alt=""
         fill
         sizes={SIZES}
@@ -230,22 +240,23 @@ function ShopTile({ service, photos }: { service: ListedService; photos: string[
           <p className="mt-3 max-w-md text-sm leading-6 text-muted-foreground">{service.description}</p>
         </div>
         <div className="grid grid-cols-3 gap-3" aria-hidden="true">
-          {(shown.length ? shown : [null, null, null]).map((src, i) => (
-            <div
-              key={src ?? `empty-${i}`}
-              className={`relative overflow-hidden rounded-2xl bg-muted ${i === 1 ? "mt-6" : ""} aspect-[3/4]`}
-            >
-              {src && (
-                <AppImage
-                  src={src}
-                  alt=""
-                  fill
-                  sizes="(min-width: 1024px) 14vw, 30vw"
-                  className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
-                />
-              )}
-            </div>
-          ))}
+          {shown.length === 0 && (
+          <div className="col-span-3 flex aspect-[3/2] flex-col items-center justify-center gap-3 rounded-2xl bg-gradient-to-br from-accent/15 via-secondary to-muted text-center">
+            <ShoppingBag className="h-8 w-8 text-accent" aria-hidden />
+            <span className="text-xs font-medium text-muted-foreground">Products coming soon</span>
+          </div>
+        )}
+        {shown.map((src, i) => (
+          <div key={src} className={`relative overflow-hidden rounded-2xl bg-muted ${i === 1 ? "mt-6" : ""} aspect-[3/4]`}>
+            <AppImage
+              src={src}
+              alt=""
+              fill
+              sizes="(min-width: 1024px) 14vw, 30vw"
+              className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+            />
+          </div>
+        ))}
         </div>
       </div>
     </Tile>
