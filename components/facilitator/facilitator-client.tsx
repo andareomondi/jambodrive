@@ -344,7 +344,7 @@ ${customNotes || "None."}
           <div className="absolute -right-2 -top-12 h-48 w-48 rounded-full border border-white/10" />
           <div className="relative flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
             <div>
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-white/65">
+              <p className="text-sm font-medium text-white/70">
                 Operations · {isSuperAdmin ? "Super admin view" : "Facilitator"}
               </p>
               <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">

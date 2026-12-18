@@ -18,7 +18,6 @@ import {
   Users,
   Banknote,
   Calendar,
-  Car as CarIcon,
   Search,
   Plus,
   Edit,
@@ -56,7 +55,9 @@ import type {
   WeddingEventRequest,
   Tour,
   TourRequest,
+  AirportPickup,
 } from "@/types";
+import { ServiceOverview, type ServiceOverviewItem } from "@/components/dashboard/service-overview";
 import { surfaceUrl } from "@/lib/routing/surfaces";
 
 // ── Props Interface ───────────────────────────────────────────────────────────
@@ -69,6 +70,7 @@ export interface AdminDashboardClientProps {
   initialWeddingEventRequests: WeddingEventRequest[];
   weddingEventLoadError?: string;
   initialTours: Tour[];
+  initialAirportPickups: AirportPickup[];
   initialTourRequests: TourRequest[];
   tourLoadError?: string;
 }
@@ -205,6 +207,7 @@ export function AdminDashboardClient({
   initialWeddingEventRequests,
   weddingEventLoadError,
   initialTours,
+  initialAirportPickups,
   initialTourRequests,
   tourLoadError,
 }: AdminDashboardClientProps) {
@@ -243,6 +246,48 @@ export function AdminDashboardClient({
         .reduce((sum, b) => sum + (b.additional_fee_amount ?? 0), 0),
     [bookings],
   );
+  const weddingNew = initialWeddingEventRequests.filter((r) => r.status === "new").length;
+  const weddingQuoted = initialWeddingEventRequests.filter((r) => r.status === "quoted").length;
+  const weddingConfirmed = initialWeddingEventRequests.filter((r) => r.status === "confirmed").length;
+  const tourNew = initialTourRequests.filter((r) => r.status === "new").length;
+  const airportPaid = initialAirportPickups.filter((p) => p.payment_status === "paid").length;
+  const airportRequested = initialAirportPickups.filter((p) => p.status === "requested").length;
+
+  const serviceOverview: ServiceOverviewItem[] = [
+    {
+      key: "car",
+      label: "Car hire",
+      figure: bookings.length,
+      caption: `${cars.length} cars. KSh ${totalRevenue.toLocaleString()} confirmed, KSh ${totalAdditionalFees.toLocaleString()} in extra fees.`,
+      attention: 0,
+      href: "#section-car-hire",
+    },
+    {
+      key: "airport",
+      label: "Airport pickups",
+      figure: airportPaid,
+      caption: `Paid pickups. ${initialAirportPickups.length} requests in total.`,
+      attention: airportRequested,
+      href: "#section-airport",
+    },
+    {
+      key: "weddings",
+      label: "Wedding transport",
+      figure: initialWeddingEventRequests.length,
+      caption: `${weddingQuoted} quoted, ${weddingConfirmed} confirmed.`,
+      attention: weddingNew,
+      href: "#section-weddings",
+    },
+    {
+      key: "tours",
+      label: "Tours",
+      figure: initialTourRequests.length,
+      caption: `Requests received. ${initialTours.length} tours listed.`,
+      attention: tourNew,
+      href: "#section-tours",
+    },
+  ];
+
   const totalCustomers = useMemo(
     () => profiles.filter((p) => p.role === "customer").length,
     [profiles],
@@ -382,52 +427,21 @@ export function AdminDashboardClient({
     <div className="min-h-screen bg-background">
       <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-foreground">
-            Super Admin Dashboard
-          </h1>
+          <h1 className="text-2xl sm:text-3xl font-bold text-foreground">Cosmara admin</h1>
           <p className="text-sm text-muted-foreground mt-1">
-            Manage fleet assets, user directories, and active bookings
-            seamlessly.
+            {totalCustomers} customers across car hire, airport pickups, wedding transport and tours.
           </p>
         </div>
 
-        {/* Stats Grid */}
-        <div className="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
-          {[
-            { icon: Calendar, label: "Bookings", value: bookings.length },
-            {
-              icon: Banknote,
-              label: "Base Revenue",
-              value: `Ksh ${totalRevenue.toLocaleString()}`,
-            },
-            {
-              icon: Receipt,
-              label: "Extra Fees",
-              value: `Ksh ${totalAdditionalFees.toLocaleString()}`,
-            },
-            { icon: CarIcon, label: "Fleet", value: cars.length },
-            { icon: Users, label: "Customers", value: totalCustomers },
-          ].map(({ icon: Icon, label, value }) => (
-            <Card key={label} className="p-4 sm:p-5 border-border shadow-sm">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-xs font-medium text-muted-foreground mb-1">
-                    {label}
-                  </p>
-                  <p className="text-lg sm:text-xl font-bold text-foreground">
-                    {value}
-                  </p>
-                </div>
-                <div className="p-2 rounded-full bg-accent/10 hidden sm:flex">
-                  <Icon className="w-5 h-5 text-accent" />
-                </div>
-              </div>
-            </Card>
-          ))}
-        </div>
+        <section aria-labelledby="overview-heading" className="space-y-4">
+          <h2 id="overview-heading" className="text-lg font-semibold text-foreground">
+            Services
+          </h2>
+          <ServiceOverview items={serviceOverview} />
+        </section>
 
         {/* ── Fleet Management Section ── */}
-        <Card className="border-border shadow-sm overflow-hidden">
+        <Card id="section-car-hire" className="scroll-mt-24 border-border shadow-sm overflow-hidden">
           <div className="p-4 sm:p-6 border-b border-border flex items-center justify-between">
             <h2 className="text-xl font-bold text-foreground">
               Fleet Management
@@ -989,17 +1003,23 @@ export function AdminDashboardClient({
           />
         </Card>
 
-        <AirportPickupsSection />
-        <WeddingEventsSection
+        <div id="section-airport" className="scroll-mt-24">
+          <AirportPickupsSection />
+        </div>
+        <div id="section-weddings" className="scroll-mt-24">
+          <WeddingEventsSection
           initialRequests={initialWeddingEventRequests}
           cars={cars}
           initialLoadError={weddingEventLoadError}
         />
-        <ToursSection
+        </div>
+        <div id="section-tours" className="scroll-mt-24">
+          <ToursSection
           initialTours={initialTours}
           initialRequests={initialTourRequests}
           initialLoadError={tourLoadError}
         />
+        </div>
         <AdminGallerySection initialEvents={initialGalleryEvents} />
       </main>
 

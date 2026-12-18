@@ -7,6 +7,7 @@ import { getProfiles } from "@/lib/services/profile";
 import { getGalleryEvents } from "@/lib/services/gallery";
 import { getAdminWeddingEventRequests } from "@/lib/actions/wedding-events";
 import { getAdminTourData } from "@/lib/actions/tours";
+import { getAdminAirportPickupData } from "@/lib/actions/airport-pickups";
 import { AdminDashboardClient } from "@/components/admin/admin-dashboard-client";
 import type { Metadata } from "next";
 import { BackToHome } from "@/components/layout/back-to-home";
@@ -47,6 +48,7 @@ async function AdminContent() {
     galleryEvents,
     weddingEventRequests,
     tourData,
+    airportData,
   ] = await Promise.all([
     getCars(),
     getBookings(),
@@ -61,6 +63,10 @@ async function AdminContent() {
     }),
     getAdminTourData().catch((loadError: unknown) => {
       console.error("[AdminPage] could not load tours:", loadError);
+      return null;
+    }),
+    getAdminAirportPickupData().catch((loadError: unknown) => {
+      console.error("[AdminPage] could not load airport pickups:", loadError);
       return null;
     }),
   ]);
@@ -81,6 +87,7 @@ async function AdminContent() {
             ? "Wedding enquiries could not be loaded. Confirm wedding_events.sql has been run in Supabase, then refresh."
             : undefined
         }
+        initialAirportPickups={airportData?.pickups ?? []}
         initialTours={tourData?.tours ?? []}
         initialTourRequests={tourData?.requests ?? []}
         tourLoadError={

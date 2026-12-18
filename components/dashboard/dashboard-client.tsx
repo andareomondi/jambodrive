@@ -600,9 +600,9 @@ export function DashboardClient({
               </div>
             </div>
 
-            <div className="flex min-w-[160px] shrink-0 flex-col items-center justify-center rounded-xl border border-border bg-muted/50 p-6 text-center">
-              <p className="mb-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">Total Bookings</p>
-              <span className="text-4xl font-bold text-accent">
+            <div className="shrink-0 text-center md:text-right">
+              <p className="text-sm text-muted-foreground">Bookings and requests</p>
+              <span className="font-display text-4xl font-medium text-foreground tabular-nums">
                 <CountUp value={totalBookings} />
               </span>
             </div>
