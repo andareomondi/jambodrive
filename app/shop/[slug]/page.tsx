@@ -3,10 +3,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AppImage } from "@/components/ui/app-image";
 import { BackToHome } from "@/components/layout/back-to-home";
-import { ProductCheckout } from "@/components/shop/product-checkout";
+import { AddToCart } from "@/components/shop/add-to-cart";
+import { CartLink } from "@/components/shop/cart-link";
 import { ShopProductCard, shopFromPrice } from "@/components/shop/product-card";
 import { ShopFooter } from "@/components/shop/shop-footer";
-import { getShopProductBySlug, getShopProducts, getShopSettings } from "@/lib/services/shop";
+import { getShopProductBySlug, getShopProducts } from "@/lib/services/shop";
 import { surfaceUrl } from "@/lib/routing/surfaces";
 
 type Params = Promise<{ slug: string }>;
@@ -26,11 +27,7 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 
 export default async function ShopProductPage({ params }: { params: Params }) {
   const { slug } = await params;
-  const [product, settings, allProducts] = await Promise.all([
-    getShopProductBySlug(slug),
-    getShopSettings(),
-    getShopProducts(),
-  ]);
+  const [product, allProducts] = await Promise.all([getShopProductBySlug(slug), getShopProducts()]);
   if (!product) notFound();
 
   const url = encodeURIComponent(surfaceUrl("shop", `/${product.slug}`));
@@ -53,7 +50,7 @@ export default async function ShopProductPage({ params }: { params: Params }) {
         <BackToHome />
         <nav className="flex items-center gap-5 text-sm font-medium text-muted-foreground" aria-label="Shop help">
           <Link href="/orders" className="hover:text-foreground">Track order</Link>
-          <Link href={surfaceUrl("main", "/contact")} className="hover:text-foreground">Contact</Link>
+          <CartLink />
         </nav>
       </div>
 
@@ -114,7 +111,7 @@ export default async function ShopProductPage({ params }: { params: Params }) {
           <div className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-7">
             <h2 className="font-display text-2xl font-medium">Order yours</h2>
             <div className="mt-6">
-              <ProductCheckout product={product} courierFee={settings.courier_fee} pickupAddress={settings.pickup_address} />
+              <AddToCart product={product} />
             </div>
           </div>
         </aside>

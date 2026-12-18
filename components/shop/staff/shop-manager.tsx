@@ -39,10 +39,8 @@ export interface StaffProduct {
 
 export interface StaffOrder {
   id: string;
-  product_name: string;
-  option_label: string;
-  quantity: number;
-  unit_price: number;
+  subtotal: number;
+  items: { id: string; product_name: string; option_label: string; quantity: number; unit_price: number }[];
   delivery_method: "pickup" | "courier";
   delivery_fee: number;
   total_amount: number;
@@ -198,7 +196,7 @@ function OrderRow({ order }: { order: StaffOrder }) {
       <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h2 className="font-semibold">
-            {order.product_name} · {order.option_label} × {order.quantity}
+            {order.items.map((item) => `${item.product_name} · ${item.option_label} × ${item.quantity}`).join(", ")}
           </h2>
           <p className="text-sm text-muted-foreground">
             {order.recipient_name} · <a className="underline" href={`tel:${order.recipient_phone}`}>{order.recipient_phone}</a>

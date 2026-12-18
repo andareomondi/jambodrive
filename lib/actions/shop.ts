@@ -5,6 +5,7 @@ import { ActionError, runAction, type ActionResult } from "@/lib/actions/outcome
 import { AuthorizationError, requireRole, STAFF_ROLES } from "@/lib/auth/require-role";
 import { createAdminClient } from "@/lib/payments-admin";
 import { createClient } from "@/lib/supabase/server";
+import { getShopCartLines } from "@/lib/services/shop";
 
 /**
  * Shop actions. Customers place orders here, and the server prices them from the
@@ -25,9 +26,13 @@ const RETURN_WINDOW_DAYS = 7;
 const MAX_QUANTITY = 10;
 const SLUG_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
-export interface PlaceOrderInput {
+export interface CartLineInput {
   optionId: string;
   quantity: number;
+}
+
+export interface PlaceOrderInput {
+  lines: CartLineInput[];
   deliveryMethod: "pickup" | "courier";
   recipientName: string;
   recipientPhone: string;
@@ -104,15 +109,22 @@ function revalidateShop() {
   revalidatePath("/shop", "layout");
 }
 
-/** Customer places an order. Payment starts afterwards through /api/payments with kind "shop". */
+/** Customer places an order for everything in their cart. The server prices every line from the database. */
 export async function placeShopOrder(input: PlaceOrderInput): Promise<ActionResult<{ orderId: string; total: number }>> {
   return runAction("placeShopOrder", async () => {
     const { user } = await customer();
 
-    const quantity = Number(input.quantity);
-    if (!Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) {
-      invalid(`Choose between 1 and ${MAX_QUANTITY} of each item.`);
+    const rawLines = Array.isArray(input.lines) ? input.lines : [];
+    const merged = new Map<string, number>();
+    for (const line of rawLines) {
+      const quantity = Number(line.quantity);
+      if (!line.optionId || !Number.isInteger(quantity) || quantity < 1 || quantity > MAX_QUANTITY) {
+        invalid(`Choose between 1 and ${MAX_QUANTITY} of each item.`);
+      }
+      merged.set(line.optionId, Math.min(MAX_QUANTITY, (merged.get(line.optionId) ?? 0) + quantity));
     }
+    if (merged.size === 0) invalid("Your cart is empty.");
+    if (merged.size > 30) invalid("Please order up to 30 different items at a time.");
 
     const recipientName = cleanText(input.recipientName, 120);
     const recipientPhone = cleanText(input.recipientPhone, 20);
@@ -129,38 +141,48 @@ export async function placeShopOrder(input: PlaceOrderInput): Promise<ActionResu
     }
 
     const admin = createAdminClient();
+    const optionIds = [...merged.keys()];
 
-    const { data: option, error: optionError } = await admin
+    const { data: options, error: optionsError } = await admin
       .from("shop_product_options")
       .select("id, label, price, active, product:shop_products(id, name, lead_time_days, active)")
-      .eq("id", input.optionId)
-      .maybeSingle();
+      .in("id", optionIds);
+    if (optionsError) throw optionsError;
 
-    if (optionError) throw optionError;
-    const product = option?.product as unknown as
-      | { id: string; name: string; lead_time_days: number; active: boolean }
-      | null;
-    if (!option || !option.active || !product || !product.active) {
-      invalid("That item is no longer available. Please choose another option.");
-    }
+    const byId = new Map((options ?? []).map((option) => [option.id as string, option]));
+    const items = optionIds.map((optionId) => {
+      const option = byId.get(optionId);
+      const product = option?.product as unknown as
+        | { id: string; name: string; lead_time_days: number; active: boolean }
+        | null;
+      if (!option || !option.active || !product || !product.active) {
+        invalid("An item in your cart is no longer available. Remove it and try again.");
+      }
+      const quantity = merged.get(optionId) ?? 1;
+      return {
+        product_id: product.id,
+        option_id: option.id as string,
+        product_name: product.name,
+        option_label: option.label as string,
+        quantity,
+        unit_price: Number(option.price),
+        lead_time_days: product.lead_time_days,
+      };
+    });
 
-    const { data: settings } = await admin.from("shop_settings").select("courier_fee, pickup_address").eq("id", 1).maybeSingle();
+    const { data: settings } = await admin.from("shop_settings").select("courier_fee").eq("id", 1).maybeSingle();
     const courierFee = settings?.courier_fee ?? 500;
     const deliveryFee = deliveryMethod === "courier" ? courierFee : 0;
 
-    const unitPrice = Number(option.price);
-    const total = unitPrice * quantity + deliveryFee;
+    const subtotal = items.reduce((sum, item) => sum + item.unit_price * item.quantity, 0);
+    const total = subtotal + deliveryFee;
+    const leadTime = Math.max(...items.map((item) => item.lead_time_days));
 
     const { data: order, error: insertError } = await admin
       .from("shop_orders")
       .insert({
         customer_id: user.id,
-        product_id: product.id,
-        option_id: option.id,
-        product_name: product.name,
-        option_label: option.label,
-        quantity,
-        unit_price: unitPrice,
+        subtotal,
         delivery_method: deliveryMethod,
         delivery_fee: deliveryFee,
         total_amount: total,
@@ -168,7 +190,7 @@ export async function placeShopOrder(input: PlaceOrderInput): Promise<ActionResu
         recipient_phone: recipientPhone,
         delivery_town: deliveryMethod === "courier" ? town : null,
         delivery_address: deliveryMethod === "courier" ? address : null,
-        lead_time_days: product.lead_time_days,
+        lead_time_days: leadTime,
         status: "being_made",
         payment_status: "pending",
       })
@@ -176,6 +198,22 @@ export async function placeShopOrder(input: PlaceOrderInput): Promise<ActionResu
       .single();
 
     if (insertError || !order) throw insertError ?? new Error("Order insert returned no row");
+
+    const { error: itemsError } = await admin.from("shop_order_items").insert(
+      items.map((item) => ({
+        product_id: item.product_id,
+        option_id: item.option_id,
+        product_name: item.product_name,
+        option_label: item.option_label,
+        quantity: item.quantity,
+        unit_price: item.unit_price,
+        order_id: order.id,
+      })),
+    );
+    if (itemsError) {
+      await admin.from("shop_orders").delete().eq("id", order.id);
+      throw itemsError;
+    }
 
     await admin.from("shop_order_events").insert({
       order_id: order.id,
@@ -186,6 +224,12 @@ export async function placeShopOrder(input: PlaceOrderInput): Promise<ActionResu
     revalidateShop();
     return { orderId: order.id as string, total };
   });
+}
+
+/** Current prices and names for the shopper's cart, read on the server. */
+export async function loadShopCartLines(optionIds: string[]) {
+  const ids = [...new Set(optionIds)].filter((id) => /^[0-9a-f-]{36}$/i.test(id)).slice(0, 30);
+  return getShopCartLines(ids);
 }
 
 /** Customer asks for a return of a faulty item, within 7 days of delivery. */

@@ -114,12 +114,18 @@ export async function getShopSettings(): Promise<ShopSettings> {
 
 export type ShopStep = "being_made" | "packed" | "dispatched" | "delivered";
 
-export interface ShopOrderRow {
+export interface ShopOrderItem {
   id: string;
   product_name: string;
   option_label: string;
   quantity: number;
   unit_price: number;
+}
+
+export interface ShopOrderRow {
+  id: string;
+  subtotal: number;
+  items: ShopOrderItem[];
   delivery_method: "pickup" | "courier";
   delivery_fee: number;
   total_amount: number;
@@ -143,7 +149,7 @@ export async function getCustomerShopOrders(): Promise<ShopOrderRow[]> {
   const { data, error } = await supabase
     .from("shop_orders")
     .select(
-      "id, product_name, option_label, quantity, unit_price, delivery_method, delivery_fee, total_amount, delivery_town, lead_time_days, status, tracking_number, delivered_at, payment_status, payment_failure_reason, return_requested_at, return_resolution, return_closed_at, created_at",
+      "id, subtotal, items:shop_order_items(id, product_name, option_label, quantity, unit_price), delivery_method, delivery_fee, total_amount, delivery_town, lead_time_days, status, tracking_number, delivered_at, payment_status, payment_failure_reason, return_requested_at, return_resolution, return_closed_at, created_at",
     )
     .order("created_at", { ascending: false });
 
@@ -152,4 +158,53 @@ export async function getCustomerShopOrders(): Promise<ShopOrderRow[]> {
     return [];
   }
   return (data as unknown as ShopOrderRow[]) ?? [];
+}
+
+/** One cart line as shown to the shopper: the current name, option, price and photo. */
+export interface ShopCartLine {
+  optionId: string;
+  productId: string;
+  slug: string;
+  productName: string;
+  photoUrl: string | null;
+  optionLabel: string;
+  optionKind: ShopOptionKind;
+  price: number;
+  leadTimeDays: number;
+}
+
+/** Current details for cart options. Options or products that are no longer live are left out. */
+export async function getShopCartLines(optionIds: string[]): Promise<ShopCartLine[]> {
+  if (optionIds.length === 0) return [];
+  const supabase = createPublicClient();
+  const { data, error } = await supabase
+    .from("shop_product_options")
+    .select("id, kind, label, price, active, product:shop_products(id, slug, name, photo_url, lead_time_days, active)")
+    .in("id", optionIds);
+  if (error) throw error;
+
+  return (data ?? []).flatMap((row) => {
+    const product = row.product as unknown as {
+      id: string;
+      slug: string;
+      name: string;
+      photo_url: string | null;
+      lead_time_days: number;
+      active: boolean;
+    } | null;
+    if (!row.active || !product || !product.active) return [];
+    return [
+      {
+        optionId: row.id as string,
+        productId: product.id,
+        slug: product.slug,
+        productName: product.name,
+        photoUrl: product.photo_url ?? null,
+        optionLabel: row.label as string,
+        optionKind: row.kind as ShopOptionKind,
+        price: row.price as number,
+        leadTimeDays: product.lead_time_days,
+      },
+    ];
+  });
 }

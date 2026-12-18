@@ -21,7 +21,7 @@ export default async function FacilitatorShopPage() {
       .order("name"),
     supabase
       .from("shop_orders")
-      .select("id, product_name, option_label, quantity, unit_price, delivery_method, delivery_fee, total_amount, recipient_name, recipient_phone, delivery_town, delivery_address, status, tracking_number, delivered_at, payment_status, payment_failure_reason, return_requested_at, return_reason, return_resolution, return_closed_at, created_at")
+      .select("id, subtotal, items:shop_order_items(id, product_name, option_label, quantity, unit_price), delivery_method, delivery_fee, total_amount, recipient_name, recipient_phone, delivery_town, delivery_address, status, tracking_number, delivered_at, payment_status, payment_failure_reason, return_requested_at, return_reason, return_resolution, return_closed_at, created_at")
       .order("created_at", { ascending: false })
       .limit(300),
     supabase.from("shop_settings").select("courier_fee, pickup_address").eq("id", 1).maybeSingle(),

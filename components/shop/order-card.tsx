@@ -62,10 +62,17 @@ export function OrderCard({ order }: { order: ShopOrderRow }) {
     <article className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-7">
       <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h2 className="mt-1 text-lg font-semibold">{order.product_name}</h2>
-          <p className="text-sm text-muted-foreground">
-            {order.option_label} × {order.quantity} · KES {total}
-          </p>
+          <h2 className="mt-1 text-lg font-semibold">
+            {order.items.length === 1 ? order.items[0].product_name : `${order.items.length} items`}
+          </h2>
+          <ul className="mt-1 space-y-0.5 text-sm text-muted-foreground">
+            {order.items.map((item) => (
+              <li key={item.id}>
+                {item.product_name} · {item.option_label} × {item.quantity}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-sm font-medium">KES {total}</p>
         </div>
         <span className="text-sm font-medium text-muted-foreground">{PAYMENT_LABEL[order.payment_status]}</span>
       </div>

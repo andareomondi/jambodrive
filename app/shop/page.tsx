@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ShopProductCard as ProductCard, shopFromPrice as fromPrice } from "@/components/shop/product-card";
 import { ShopFooter } from "@/components/shop/shop-footer";
+import { CartLink } from "@/components/shop/cart-link";
 import { BackToHome } from "@/components/layout/back-to-home";
 import { getShopProducts, getShopSettings } from "@/lib/services/shop";
 import { surfaceUrl } from "@/lib/routing/surfaces";
@@ -64,7 +65,7 @@ export default async function ShopPage({
         <BackToHome />
         <nav className="flex items-center gap-5 text-sm font-medium text-muted-foreground" aria-label="Shop help">
           <Link href="/orders" className="hover:text-foreground">Track order</Link>
-          <Link href={surfaceUrl("main", "/contact")} className="hover:text-foreground">Contact</Link>
+          <CartLink />
         </nav>
       </div>
 
