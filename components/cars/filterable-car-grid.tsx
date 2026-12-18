@@ -8,6 +8,17 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Car as CarIcon } from "lucide-react";
 import type { Car } from "@/types";
 import { BackToHome } from "@/components/layout/back-to-home";
+import { cn } from "@/lib/utils";
+
+/** Quick category chips. `value` matches the car `type` column; null shows everything. */
+const QUICK_CATEGORIES: { label: string; value: string | null }[] = [
+  { label: "All cars", value: null },
+  { label: "SUVs", value: "suv" },
+  { label: "Luxury SUVs", value: "ssuv" },
+  { label: "Executive", value: "executive" },
+  { label: "Economy", value: "economy" },
+  { label: "Vans", value: "vans" },
+];
 
 interface FilterableCarGridProps {
   initialCars: Car[];
@@ -115,6 +126,41 @@ export function FilterableCarGrid({
       </div>
 
       <div className="flex flex-col gap-8">
+        <div
+          className="flex flex-wrap gap-2"
+          role="group"
+          aria-label="Vehicle category"
+        >
+          {QUICK_CATEGORIES.map((cat) => {
+            const active =
+              cat.value === null
+                ? filters.carType.length === 0
+                : filters.carType.length === 1 &&
+                  filters.carType[0] === cat.value;
+            return (
+              <button
+                key={cat.label}
+                type="button"
+                aria-pressed={active}
+                onClick={() =>
+                  setFilters((prev) => ({
+                    ...prev,
+                    carType: cat.value === null ? [] : [cat.value],
+                  }))
+                }
+                className={cn(
+                  "rounded-full border px-4 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                  active
+                    ? "border-accent bg-accent text-accent-foreground"
+                    : "border-border bg-card text-foreground/85 hover:border-accent/50 hover:text-accent",
+                )}
+              >
+                {cat.label}
+              </button>
+            );
+          })}
+        </div>
+
         <div className="w-full">
           <CarFilters onFilterChange={setFilters} />
         </div>

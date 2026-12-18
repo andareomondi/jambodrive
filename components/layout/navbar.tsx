@@ -5,7 +5,6 @@ import { AppImage } from "@/components/ui/app-image";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import { useState, useEffect, useMemo, useCallback, useRef } from "react";
-import * as Dialog from "@radix-ui/react-dialog";
 import { Button } from "@/components/ui/button";
 import {
   Menu,
@@ -14,41 +13,12 @@ import {
   ChevronDown,
   ShieldCheck,
   Briefcase,
-  Sparkles,
-  Compass,
 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import type { User } from "@supabase/supabase-js";
 import { surfaceUrl } from "@/lib/routing/surfaces";
-import { listedServices } from "@/lib/platform/registry";
-import { serviceIcon } from "@/components/platform/service-icons";
-
-/** Every listed service, generated from the registry. Adding a service adds it here too. */
-const SERVICE_MENU = listedServices().map((service) => ({
-  href: surfaceUrl(service.key),
-  title: service.name,
-  desc: service.tagline,
-  icon: serviceIcon(service.icon),
-  comingSoon: service.status !== "live",
-}));
-
-// Toggle or customize car categories as needed
-const CAR_CATEGORIES = [
-  {
-    label: "SUVs & Crossovers",
-    href: surfaceUrl("cars", "/?category=suv"),
-  },
-  {
-    label: "Luxury & Executive",
-    href: surfaceUrl("cars", "/?category=luxury"),
-  },
-  { label: "4x4 & Safari", href: surfaceUrl("cars", "/?category=4x4") },
-  { label: "Sedans & City", href: surfaceUrl("cars", "/?category=sedan") },
-] as const;
-
-const SHOW_CATEGORIES_IN_MENU = true;
 
 const TRANSPARENT_ROUTES = new Set([
   "/",
@@ -69,15 +39,12 @@ export function Navbar() {
   const [role, setRole] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
-  const [isBookModalOpen, setIsBookModalOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
-  // Desktop dropdown states
-  const [servicesOpen, setServicesOpen] = useState(false);
+  // Desktop staff dropdown
   const [staffOpen, setStaffOpen] = useState(false);
 
-  // Mobile accordion states
-  const [mobileServicesOpen, setMobileServicesOpen] = useState(false);
+  // Mobile accordion for staff
   const [mobileStaffOpen, setMobileStaffOpen] = useState(false);
 
   const navRef = useRef<HTMLElement | null>(null);
@@ -151,17 +118,15 @@ export function Navbar() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, [isOpen]);
 
-  // Close desktop dropdowns on outside click or Escape
+  // Close the desktop staff dropdown on outside click or Escape
   useEffect(() => {
     const handlePointerDown = (e: MouseEvent) => {
       if (navRef.current && !navRef.current.contains(e.target as Node)) {
-        setServicesOpen(false);
         setStaffOpen(false);
       }
     };
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setServicesOpen(false);
         setStaffOpen(false);
         setIsOpen(false);
       }
@@ -176,8 +141,6 @@ export function Navbar() {
 
   const closeAll = useCallback(() => {
     setIsOpen(false);
-    setIsBookModalOpen(false);
-    setServicesOpen(false);
     setStaffOpen(false);
   }, []);
 
@@ -205,21 +168,9 @@ export function Navbar() {
     transparentOverlay && "text-white/90 hover:bg-white/12 hover:text-white",
   );
 
-  const handleServiceClick = useCallback(
-    (
-      e: React.MouseEvent<HTMLAnchorElement>,
-      service: { title: string; comingSoon?: boolean },
-    ) => {
-      if (service.comingSoon) {
-        e.preventDefault();
-        toast.info(
-          `${service.title} are still under development and coming soon!`,
-        );
-      } else {
-        closeAll();
-      }
-    },
-    [closeAll],
+  const authButtonClass = cn(
+    "rounded-full px-4 font-semibold text-foreground/80 hover:bg-white/10 hover:text-foreground",
+    transparentOverlay && "text-white/90 hover:bg-white/12 hover:text-white",
   );
 
   return (
@@ -265,145 +216,17 @@ export function Navbar() {
             </span>
           </Link>
 
-          {/* Desktop nav */}
+          {/* Desktop nav: one destination for every service, plus staff tools */}
           <div className="hidden items-center gap-1 lg:flex">
             <Link
-              href={surfaceUrl("main")}
+              href={surfaceUrl("main", "/#services")}
+              onClick={closeAll}
               prefetch={true}
-              onClick={closeAll}
-              className={`relative ${desktopNavLinkClass}`}
+              className={desktopNavLinkClass}
             >
-              Home
-              {pathname === "/" && (
-                <motion.span
-                  layoutId="nav-active"
-                  className="absolute inset-x-3 -bottom-1 h-0.5 rounded-full bg-accent"
-                />
-              )}
+              Services
             </Link>
 
-            <Link
-              href={surfaceUrl("cars")}
-              onClick={closeAll}
-              className={`relative ${desktopNavLinkClass}`}
-              prefetch={true}
-            >
-              Browse Cars
-              {pathname.startsWith("/cars") && (
-                <motion.span
-                  layoutId="nav-active"
-                  className="absolute inset-x-3 -bottom-1 h-0.5 rounded-full bg-accent"
-                />
-              )}
-            </Link>
-
-            {/* Our Services Grouped Dropdown */}
-            <div
-              className="relative"
-              onMouseEnter={() => setServicesOpen(true)}
-              onMouseLeave={() => setServicesOpen(false)}
-            >
-              <button
-                type="button"
-                onClick={() => {
-                  setServicesOpen((prev) => !prev);
-                  setStaffOpen(false);
-                }}
-                aria-expanded={servicesOpen}
-                className={cn(
-                  desktopNavLinkClass,
-                  (pathname.startsWith("/airport-pickup") ||
-                    pathname.startsWith("/wedding-events") ||
-                    pathname.startsWith("/tours")) &&
-                    "text-accent",
-                )}
-              >
-                <span>Our Services</span>
-                <ChevronDown
-                  className={cn(
-                    "h-4 w-4 transition-transform duration-200",
-                    servicesOpen && "rotate-180",
-                  )}
-                />
-              </button>
-
-              <AnimatePresence>
-                {servicesOpen && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 8, scale: 0.98 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 6, scale: 0.98 }}
-                    transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                    className="absolute left-0 top-full z-50 mt-2 w-[22rem] rounded-2xl border border-white/15 bg-background/90 p-2.5 shadow-2xl shadow-black/25 backdrop-blur-2xl"
-                  >
-                    <div className="grid grid-cols-1 gap-1">
-                      {SERVICE_MENU.map((item) => {
-                        const Icon = item.icon;
-                        return (
-                          <Link
-                            key={item.title}
-                            href={item.href}
-                            prefetch={true}
-                            onClick={(e) => handleServiceClick(e, item)}
-                            className="group flex items-start gap-3 rounded-xl p-2.5 transition-colors hover:bg-accent/10"
-                          >
-                            <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent/10 text-accent transition-colors group-hover:bg-accent group-hover:text-accent-foreground">
-                              <Icon className="h-4 w-4" />
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <div className="text-sm font-semibold text-foreground group-hover:text-accent">
-                                {item.title}
-                              </div>
-                              <p className="text-xs text-muted-foreground">
-                                {item.desc}
-                              </p>
-                            </div>
-                          </Link>
-                        );
-                      })}
-                    </div>
-
-                    {SHOW_CATEGORIES_IN_MENU && (
-                      <div className="mt-2 border-t border-border/60 pt-2.5">
-                        <div className="mb-1.5 flex items-center gap-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                          <Compass className="h-3.5 w-3.5 text-accent" />
-                          <span>Car Categories</span>
-                        </div>
-                        <div className="flex flex-wrap gap-1.5 px-2 pb-1">
-                          {CAR_CATEGORIES.map((cat) => (
-                            <Link
-                              key={cat.label}
-                              href={cat.href}
-                              onClick={closeAll}
-                              className="rounded-full border border-border/70 bg-background/60 px-2.5 py-1 text-xs font-medium text-foreground/85 transition-colors hover:border-accent/50 hover:bg-accent/10 hover:text-accent"
-                            >
-                              {cat.label}
-                            </Link>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-                  </motion.div>
-                )}
-              </AnimatePresence>
-            </div>
-
-            {/* Gallery (kept visible at top level) */}
-            <Link
-              href={surfaceUrl("gallery")}
-              onClick={closeAll}
-              className={`relative ${desktopNavLinkClass}`}
-            >
-              Gallery
-              {pathname.startsWith("/gallery") && (
-                <motion.span
-                  layoutId="nav-active"
-                  className="absolute inset-x-3 -bottom-1 h-0.5 rounded-full bg-accent"
-                />
-              )}
-            </Link>
-
-            {/* Grouped Admin & Facilitator Menu (Admin sees both) */}
             {hasStaffAccess && (
               <div
                 className="relative"
@@ -412,10 +235,7 @@ export function Navbar() {
               >
                 <button
                   type="button"
-                  onClick={() => {
-                    setStaffOpen((prev) => !prev);
-                    setServicesOpen(false);
-                  }}
+                  onClick={() => setStaffOpen((prev) => !prev)}
                   aria-expanded={staffOpen}
                   className={desktopNavLinkClass}
                 >
@@ -495,13 +315,12 @@ export function Navbar() {
                   variant="ghost"
                   size="sm"
                   asChild
-                  className={cn(
-                    "rounded-full px-4 font-semibold text-foreground/80 hover:bg-white/10 hover:text-foreground",
-                    transparentOverlay &&
-                      "text-white/90 hover:bg-white/12 hover:text-white",
-                  )}
+                  className={authButtonClass}
                 >
-                  <Link href={surfaceUrl("main", "/dashboard")} prefetch={false}>
+                  <Link
+                    href={surfaceUrl("main", "/dashboard")}
+                    prefetch={false}
+                  >
                     Profile
                   </Link>
                 </Button>
@@ -509,11 +328,7 @@ export function Navbar() {
                   size="sm"
                   variant="ghost"
                   onClick={handleLogout}
-                  className={cn(
-                    "rounded-full px-4 font-semibold text-foreground/80 hover:bg-white/10 hover:text-foreground",
-                    transparentOverlay &&
-                      "text-white/90 hover:bg-white/12 hover:text-white",
-                  )}
+                  className={authButtonClass}
                 >
                   Log Out
                 </Button>
@@ -523,11 +338,7 @@ export function Navbar() {
                 variant="ghost"
                 size="sm"
                 asChild
-                className={cn(
-                  "rounded-full px-4 font-semibold text-foreground/80 hover:bg-white/10 hover:text-foreground",
-                  transparentOverlay &&
-                    "text-white/90 hover:bg-white/12 hover:text-white",
-                )}
+                className={authButtonClass}
               >
                 <Link href={surfaceUrl("main", "/auth/login")} prefetch={false}>
                   Sign In
@@ -536,11 +347,13 @@ export function Navbar() {
             )}
             <Button
               size="sm"
-              onClick={() => setIsBookModalOpen(true)}
+              asChild
               className="ml-1 h-10 rounded-full bg-accent px-5 font-bold text-accent-foreground shadow-lg shadow-accent/20 transition-all duration-200 hover:-translate-y-0.5 hover:bg-accent/90 hover:shadow-accent/30"
             >
-              Book Now
-              <ArrowUpRight className="ml-0.5 h-4 w-4" />
+              <Link href={surfaceUrl("cars")} onClick={closeAll}>
+                Book Now
+                <ArrowUpRight className="ml-0.5 h-4 w-4" />
+              </Link>
             </Button>
           </div>
 
@@ -582,102 +395,15 @@ export function Navbar() {
 
                   <div className="relative flex flex-col gap-1">
                     <Link
-                      href={surfaceUrl("main")}
+                      href={surfaceUrl("main", "/#services")}
                       onClick={closeAll}
                       prefetch={true}
                       className="font-display flex items-center justify-between rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-white/10 hover:text-accent"
                     >
-                      <span>Home</span>
+                      <span>Services</span>
                     </Link>
 
-                    <Link
-                      href={surfaceUrl("cars")}
-                      onClick={closeAll}
-                      prefetch={true}
-                      className="font-display flex items-center justify-between rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-white/10 hover:text-accent"
-                    >
-                      <span>Browse Cars</span>
-                    </Link>
-
-                    <Link
-                      href={surfaceUrl("gallery")}
-                      onClick={closeAll}
-                      className="font-display flex items-center justify-between rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-white/10 hover:text-accent"
-                    >
-                      <span>Gallery</span>
-                    </Link>
-
-                    {/* Our Services Accordion Group */}
-                    <div className="mt-1.5 rounded-2xl border border-white/10 bg-white/[0.04] p-1.5 backdrop-blur-md">
-                      <button
-                        type="button"
-                        onClick={() => setMobileServicesOpen((v) => !v)}
-                        aria-expanded={mobileServicesOpen}
-                        className="font-display flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-base font-semibold tracking-wide text-foreground transition-colors hover:bg-white/5"
-                      >
-                        <span className="flex items-center gap-2">
-                          <Sparkles className="h-4 w-4 text-accent" />
-                          <span>Our Services</span>
-                        </span>
-                        <ChevronDown
-                          className={cn(
-                            "h-4 w-4 text-muted-foreground transition-transform duration-200",
-                            mobileServicesOpen && "rotate-180",
-                          )}
-                        />
-                      </button>
-
-                      <AnimatePresence initial={false}>
-                        {mobileServicesOpen && (
-                          <motion.div
-                            initial={{ height: 0, opacity: 0 }}
-                            animate={{ height: "auto", opacity: 1 }}
-                            exit={{ height: 0, opacity: 0 }}
-                            transition={{ duration: 0.2 }}
-                            className="overflow-hidden"
-                          >
-                            <div className="mt-1 flex flex-col gap-0.5 px-1 pb-1">
-                              {SERVICE_MENU.map((item) => {
-                                const Icon = item.icon;
-                                return (
-                                  <Link
-                                    key={item.title}
-                                    href={item.href}
-                                    onClick={(e) => handleServiceClick(e, item)}
-                                    className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-foreground/90 transition-colors hover:bg-accent/15 hover:text-accent"
-                                  >
-                                    <Icon className="h-4 w-4 text-accent" />
-                                    <span>{item.title}</span>
-                                  </Link>
-                                );
-                              })}
-
-                              {SHOW_CATEGORIES_IN_MENU && (
-                                <div className="mt-2 border-t border-white/10 pt-2">
-                                  <div className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                                    Categories
-                                  </div>
-                                  <div className="flex flex-wrap gap-1.5 px-2 pb-1">
-                                    {CAR_CATEGORIES.map((cat) => (
-                                      <Link
-                                        key={cat.label}
-                                        href={cat.href}
-                                        onClick={closeAll}
-                                        className="rounded-full border border-white/10 bg-background/50 px-2.5 py-1 text-xs font-medium text-foreground/85 transition-colors hover:border-accent/50 hover:text-accent"
-                                      >
-                                        {cat.label}
-                                      </Link>
-                                    ))}
-                                  </div>
-                                </div>
-                              )}
-                            </div>
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </div>
-
-                    {/* Grouped Admin & Facilitator Section (Admin sees both) */}
+                    {/* Staff accordion (admin sees both) */}
                     {hasStaffAccess && (
                       <div className="mt-1.5 rounded-2xl border border-white/10 bg-white/[0.04] p-1.5 backdrop-blur-md">
                         <button
@@ -782,14 +508,13 @@ export function Navbar() {
                     )}
 
                     <Button
-                      onClick={() => {
-                        setIsOpen(false);
-                        setIsBookModalOpen(true);
-                      }}
+                      asChild
                       className="mt-0.5 h-12 w-full rounded-full bg-accent font-extrabold text-accent-foreground shadow-lg shadow-accent/25 transition-all duration-200 hover:-translate-y-0.5 hover:bg-accent/90"
                     >
-                      Book Now
-                      <ArrowUpRight className="ml-1 h-4 w-4" />
+                      <Link href={surfaceUrl("cars")} onClick={closeAll}>
+                        Book Now
+                        <ArrowUpRight className="ml-1 h-4 w-4" />
+                      </Link>
                     </Button>
                   </div>
                 </div>
@@ -798,66 +523,6 @@ export function Navbar() {
           )}
         </AnimatePresence>
       </div>
-
-      {/* Book Now Modal */}
-      <Dialog.Root open={isBookModalOpen} onOpenChange={setIsBookModalOpen}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0" />
-
-          <Dialog.Content
-            className="fixed left-1/2 top-1/2 z-50 w-full max-w-4xl -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-border bg-card p-6 shadow-xl md:p-8 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%]"
-            aria-describedby="booking-modal-description"
-          >
-            <Dialog.Close className="absolute right-4 top-4 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring">
-              <X className="h-5 w-5" />
-              <span className="sr-only">Close</span>
-            </Dialog.Close>
-
-            <div className="mb-8 text-center md:text-left">
-              <Dialog.Title className="text-2xl font-bold text-foreground md:text-3xl">
-                What are you looking for?
-              </Dialog.Title>
-              <Dialog.Description
-                id="booking-modal-description"
-                className="mt-2 text-sm text-muted-foreground md:text-base"
-              >
-                Select a service below to proceed with your booking.
-              </Dialog.Description>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4 md:grid-cols-3 md:gap-6">
-              {SERVICE_MENU.map((item) => {
-                const IconComponent = item.icon;
-                return (
-                  <Link
-                    key={item.title}
-                    href={item.href}
-                    prefetch={item.comingSoon ? false : undefined}
-                    onClick={(e) => handleServiceClick(e, item)}
-                    className="group relative flex flex-col items-center overflow-hidden rounded-xl border border-border bg-card p-5 text-center transition-all hover:border-accent hover:bg-accent/5"
-                  >
-                    <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-accent/10 transition-all group-hover:scale-110 group-hover:bg-accent/20">
-                      <IconComponent className="h-7 w-7 text-accent" />
-                    </div>
-                    <h3 className="text-sm font-semibold text-foreground md:text-base">
-                      {item.title}
-                    </h3>
-                    <p className="mt-1.5 hidden text-xs text-muted-foreground md:block">
-                      {item.desc}
-                    </p>
-
-                    {item.comingSoon && (
-                      <div className="absolute right-2 top-2 rounded-sm bg-muted/80 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        Soon
-                      </div>
-                    )}
-                  </Link>
-                );
-              })}
-            </div>
-          </Dialog.Content>
-        </Dialog.Portal>
-      </Dialog.Root>
     </nav>
   );
 }
