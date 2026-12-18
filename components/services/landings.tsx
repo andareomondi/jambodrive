@@ -65,7 +65,7 @@ export function AirportLanding({ rates }: { rates: AirportPickupRate[] }) {
     <ServiceLanding
       title="Airport pickups with the fare agreed upfront."
       promise="Choose your airport and destination, give us your flight details, and pay by M-Pesa. Punctual transfers from JKIA and other airports."
-      hero={{ src: "/car/30.jpeg", alt: "A black Mercedes saloon ready for an airport transfer", position: "center 55%" }}
+      hero={{ src: "/service/airport-jkia-sign.jpg", alt: "The Jomo Kenyatta International Airport sign over the arrivals road", position: "center 45%" }}
       cta="Book a pickup"
       panel={{
         heading: "Set fares",
@@ -85,12 +85,12 @@ export function AirportLanding({ rates }: { rates: AirportPickupRate[] }) {
         {
           title: "A fare you can see first",
           body: "Each route has a set fare. You see it before you pay, so there is nothing to work out on arrival.",
-          photo: { src: "/car/13.jpeg", alt: "A silver Mercedes saloon on a quiet road", position: "center 55%" },
+          photo: { src: "/service/airport-jkia-gate.jpg", alt: "The JKIA terminal entrance lit up at night", position: "center 40%" },
         },
         {
           title: "Planned around your flight",
           body: "Your flight number and arrival time stay with your request, so your pickup matches when you land.",
-          photo: { src: "/car/16.jpeg", alt: "A grey Range Rover with its headlights on", position: "center 40%" },
+          photo: { src: "/service/airport-lounge.jpg", alt: "A coffee and travel magazine on a table by a window with a plane taking off", position: "center" },
         },
       ]}
       closing={{ heading: "Landing soon?", body: "Sign in to your Cosmara account, then submit your pickup request." }}
@@ -104,7 +104,7 @@ export function WeddingsLanding() {
     <ServiceLanding
       title="Wedding cars, planned around your day."
       promise="Share your date, budget and style, and receive a tailored wedding transport quote."
-      hero={{ src: "/car/27.jpeg", alt: "A white Range Rover decorated with flowers for a wedding", position: "center 55%" }}
+      hero={{ src: "/service/wedding-beach-rings.jpg", alt: "Two gold wedding rings on the sand at sunset", position: "center 60%" }}
       cta="Request a quote"
       panel={{
         heading: "What we'll ask for",
@@ -121,7 +121,7 @@ export function WeddingsLanding() {
         {
           title: "Dressed for the occasion",
           body: "Share your colour scheme and styling notes with the request, and our team plans the cars around them.",
-          photo: { src: "/car/4.jpeg", alt: "A black Range Rover with a floral arrangement and white bow", position: "center 45%" },
+          photo: { src: "/service/wedding-bouquet-rings.jpg", alt: "Two gold wedding rings resting on a white rose bouquet", position: "center 45%" },
         },
         {
           title: "One car or a full convoy",
