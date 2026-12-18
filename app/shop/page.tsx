@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { AppImage } from "@/components/ui/app-image";
+import { ShopProductCard as ProductCard, shopFromPrice as fromPrice } from "@/components/shop/product-card";
+import { ShopFooter } from "@/components/shop/shop-footer";
 import { BackToHome } from "@/components/layout/back-to-home";
-import { getShopProducts, getShopSettings, type ShopProduct } from "@/lib/services/shop";
+import { getShopProducts, getShopSettings } from "@/lib/services/shop";
 import { surfaceUrl } from "@/lib/routing/surfaces";
 
 export const metadata: Metadata = {
@@ -22,44 +23,12 @@ const SORTS: { value: Sort; label: string }[] = [
   { value: "price-desc", label: "Price: high to low" },
 ];
 
-function fromPrice(product: ShopProduct) {
-  return Math.min(...product.options.map((option) => option.price));
-}
-
 function shopHref(params: { category?: string | null; sort?: Sort }) {
   const search = new URLSearchParams();
   if (params.category) search.set("category", params.category);
   if (params.sort && params.sort !== "newest") search.set("sort", params.sort);
   const query = search.toString();
   return query ? `/?${query}` : "/";
-}
-
-function ProductCard({ product }: { product: ShopProduct }) {
-  return (
-    <Link href={`/${product.slug}`} className="group block">
-      <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-secondary">
-        {product.photo_url ? (
-          <AppImage
-            src={product.photo_url}
-            alt={product.name}
-            fill
-            sizes="(min-width: 1024px) 25vw, (min-width: 640px) 50vw, 100vw"
-            className="object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-          />
-        ) : null}
-      </div>
-      <div className="mt-3 space-y-1">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{product.vendor.name}</p>
-        <h3 className="font-semibold leading-snug text-foreground group-hover:underline underline-offset-4">
-          {product.name}
-        </h3>
-        <div className="flex items-center justify-between pt-1 text-sm">
-          <span className="font-semibold tabular-nums">From KES {fromPrice(product).toLocaleString("en-KE")}</span>
-          <span className="text-muted-foreground">{product.lead_time_days} days</span>
-        </div>
-      </div>
-    </Link>
-  );
 }
 
 export default async function ShopPage({
@@ -231,14 +200,7 @@ export default async function ShopPage({
         </>
       )}
 
-      <footer className="border-t border-border px-4 py-10 text-sm sm:px-6 lg:px-8">
-        <nav className="mx-auto flex max-w-6xl flex-wrap gap-x-6 gap-y-2 text-muted-foreground" aria-label="Shop policies">
-          <Link href={surfaceUrl("main", "/faq")} className="hover:text-foreground">Delivery and returns</Link>
-          <Link href={surfaceUrl("main", "/terms")} className="hover:text-foreground">Terms</Link>
-          <Link href={surfaceUrl("main", "/privacy")} className="hover:text-foreground">Privacy</Link>
-          <Link href={surfaceUrl("main", "/contact")} className="hover:text-foreground">Contact</Link>
-        </nav>
-      </footer>
+      <ShopFooter />
     </main>
   );
 }
