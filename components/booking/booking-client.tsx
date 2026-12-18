@@ -1,5 +1,6 @@
 "use client";
 
+import { bookingErrorMessage } from "@/lib/booking/conflict";
 import { useRef, useState } from "react";
 import Link from "next/link";
 import {
@@ -14,18 +15,25 @@ import { CheckCircle, Copy } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { Car } from "@/types";
 import { useMpesaPayment } from "@/hooks/use-mpesa-payment";
-import { clearDraft, continueOrSignIn, useRestoreDraft } from "@/lib/booking/draft";
+import {
+  clearDraft,
+  continueOrSignIn,
+  useRestoreDraft,
+} from "@/lib/booking/draft";
 
 export default function BookingClientPage({ car }: { car: Car | null }) {
   const [bookingData, setBookingData] = useState<BookingFormData | null>(null);
   // A saved draft for this car, restored after sign-in. The form remounts with it.
-  const [restoredDraft, setRestoredDraft] = useState<Partial<BookingFormData> | null>(null);
+  const [restoredDraft, setRestoredDraft] =
+    useState<Partial<BookingFormData> | null>(null);
   const draftKey = `car-${car?.id ?? "none"}`;
   const restoreRef = useRef(false);
   useRestoreDraft<Partial<BookingFormData>>(draftKey, (draft) => {
     if (draft && !restoreRef.current) {
       setRestoredDraft(draft);
-      toast.message("We restored your booking. Check the dates, then press Continue.");
+      toast.message(
+        "We restored your booking. Check the dates, then press Continue.",
+      );
     }
     restoreRef.current = true;
   });
@@ -35,7 +43,10 @@ export default function BookingClientPage({ car }: { car: Car | null }) {
     onPaid: async () => {
       if (!car) return;
       try {
-        await supabase.from("cars").update({ available: false }).eq("id", car.id);
+        await supabase
+          .from("cars")
+          .update({ available: false })
+          .eq("id", car.id);
       } catch (carError) {
         console.error("Failed to update car availability:", carError);
       }
@@ -58,7 +69,11 @@ export default function BookingClientPage({ car }: { car: Car | null }) {
     }
 
     try {
-      const signedIn = await continueOrSignIn(draftKey, data, window.location.pathname);
+      const signedIn = await continueOrSignIn(
+        draftKey,
+        data,
+        window.location.pathname,
+      );
       if (!signedIn) return;
 
       const {
@@ -93,7 +108,9 @@ export default function BookingClientPage({ car }: { car: Car | null }) {
         .single();
 
       if (bookingError || !newBooking) {
-        throw new Error(bookingError?.message ?? "Failed to create booking.");
+        throw new Error(
+          bookingErrorMessage(bookingError, "Failed to create booking."),
+        );
       }
 
       setBookingData(data);
@@ -127,20 +144,35 @@ export default function BookingClientPage({ car }: { car: Car | null }) {
           });
           const stkData = await stkResponse.json();
 
-          if ((!stkResponse.ok || !stkData.success) && !stkData.paymentMayBePending) {
+          if (
+            (!stkResponse.ok || !stkData.success) &&
+            !stkData.paymentMayBePending
+          ) {
             const { error: failureUpdateError } = await supabase
               .from("bookings")
-              .update({ status: "failed", payment_failure_reason: stkData.error })
+              .update({
+                status: "failed",
+                payment_failure_reason: stkData.error,
+              })
               .eq("id", newBooking.id);
             if (failureUpdateError) {
-              console.error("[BookingPage] Could not record rejected M-Pesa request:", failureUpdateError);
+              console.error(
+                "[BookingPage] Could not record rejected M-Pesa request:",
+                failureUpdateError,
+              );
             }
-            return { success: false, error: stkData.error ?? "Paystack checkout could not start." };
+            return {
+              success: false,
+              error: stkData.error ?? "Paystack checkout could not start.",
+            };
           }
 
           return {
             success: Boolean(stkData.success),
-            authorizationUrl: typeof stkData.authorizationUrl === "string" ? stkData.authorizationUrl : undefined,
+            authorizationUrl:
+              typeof stkData.authorizationUrl === "string"
+                ? stkData.authorizationUrl
+                : undefined,
             error: stkData.error ?? null,
             paymentMayBePending: false,
           };
@@ -193,7 +225,9 @@ export default function BookingClientPage({ car }: { car: Car | null }) {
                 </span>
                 <button
                   onClick={() => {
-                    navigator.clipboard.writeText(payment.outcome.receiptNumber!);
+                    navigator.clipboard.writeText(
+                      payment.outcome.receiptNumber!,
+                    );
                     toast.success("Receipt number copied!");
                   }}
                   className="p-2 rounded-lg hover:bg-muted transition-colors"

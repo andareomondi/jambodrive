@@ -1,5 +1,6 @@
 "use client";
 
+import { bookingErrorMessage } from "@/lib/booking/conflict";
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -72,7 +73,10 @@ export default function TestDriveClientPage({ car }: TestDriveClientPageProps) {
         days,
       });
 
-      if (bookingError) throw new Error(bookingError.message);
+      if (bookingError)
+        throw new Error(
+          bookingErrorMessage(bookingError, "Failed to create booking."),
+        );
 
       setIsSuccess(true);
     } catch (err: unknown) {
@@ -133,8 +137,8 @@ export default function TestDriveClientPage({ car }: TestDriveClientPageProps) {
               <Eye className="w-8 h-8 text-accent" /> Physical Viewing Request
             </h1>
             <p className="text-muted-foreground">
-              Reserve this vehicle&apos;s availability tentatively to inspect it in
-              person before making payment.
+              Reserve this vehicle&apos;s availability tentatively to inspect it
+              in person before making payment.
             </p>
           </div>
           <BookingForm

@@ -1,5 +1,6 @@
 "use client";
 
+import { bookingErrorMessage } from "@/lib/booking/conflict";
 import { useState, useEffect } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { toast } from "sonner";
@@ -47,7 +48,6 @@ interface CustomerProfile {
   email: string | null;
 }
 
-
 export function BookingModal({
   open,
   onOpenChange,
@@ -62,21 +62,22 @@ export function BookingModal({
   const [isLoading, setIsLoading] = useState(false);
   const [availableCars, setAvailableCars] = useState<AvailableCar[]>([]);
   const [profiles, setProfiles] = useState<CustomerProfile[]>([]);
-  
+
   // STK Push State
   const payment = useMpesaPayment();
   const resetPayment = payment.reset;
 
-  const { register, handleSubmit, control, reset, watch, setValue } = useForm<BookingFormData>({
-    defaultValues: {
-      insurance: false,
-      profile_id: "none",
-      pickup_location: "Main Office",
-      return_location: "Main Office",
-      mpesa_phone: "",
-      total_price: 0,
-    },
-  });
+  const { register, handleSubmit, control, reset, watch, setValue } =
+    useForm<BookingFormData>({
+      defaultValues: {
+        insurance: false,
+        profile_id: "none",
+        pickup_location: "Main Office",
+        return_location: "Main Office",
+        mpesa_phone: "",
+        total_price: 0,
+      },
+    });
 
   // Watch fields for auto-calculation
   const selectedCarId = watch("car_id");
@@ -123,7 +124,7 @@ export function BookingModal({
       supabase
         .from("cars")
         .select("id, name, model, price")
-        .or(`available.eq.true${booking ? `,id.eq.${booking.car_id}` : ''}`),
+        .or(`available.eq.true${booking ? `,id.eq.${booking.car_id}` : ""}`),
       supabase.from("profiles").select("id, full_name, email"),
     ]).then(([carsRes, profilesRes]) => {
       if (carsRes.data) setAvailableCars(carsRes.data);
@@ -136,12 +137,12 @@ export function BookingModal({
     if (selectedCarId && pickupDate && returnDate) {
       const pDate = new Date(pickupDate);
       const rDate = new Date(returnDate);
-      
+
       if (rDate >= pDate) {
         const ms = rDate.getTime() - pDate.getTime();
         const days = Math.max(1, Math.ceil(ms / (1000 * 60 * 60 * 24)));
         const car = availableCars.find((c) => c.id === selectedCarId);
-        
+
         if (car) {
           setValue("total_price", days * car.price, { shouldValidate: true });
         }
@@ -156,8 +157,10 @@ export function BookingModal({
 
     try {
       const supabase = createClient();
-      
-      const ms = new Date(data.return_date).getTime() - new Date(data.pickup_date).getTime();
+
+      const ms =
+        new Date(data.return_date).getTime() -
+        new Date(data.pickup_date).getTime();
       const days = Math.max(1, Math.ceil(ms / (1000 * 60 * 60 * 24)));
 
       let targetBookingId = booking?.id;
@@ -181,7 +184,12 @@ export function BookingModal({
           .eq("id", targetBookingId);
 
         if (updateError) {
-          throw new Error(updateError.message ?? "Failed to update pending booking.");
+          throw new Error(
+            bookingErrorMessage(
+              updateError,
+              "Failed to update pending booking.",
+            ),
+          );
         }
       } else {
         const { data: newBooking, error: bookingError } = await supabase
@@ -203,7 +211,12 @@ export function BookingModal({
           .single();
 
         if (bookingError || !newBooking) {
-          throw new Error(bookingError?.message ?? "Failed to create pending booking.");
+          throw new Error(
+            bookingErrorMessage(
+              bookingError,
+              "Failed to create pending booking.",
+            ),
+          );
         }
         targetBookingId = newBooking.id;
       }
@@ -239,29 +252,50 @@ export function BookingModal({
           });
           const stkData = await stkResponse.json();
 
-          if ((!stkResponse.ok || !stkData.success) && !stkData.paymentMayBePending) {
+          if (
+            (!stkResponse.ok || !stkData.success) &&
+            !stkData.paymentMayBePending
+          ) {
             const { error: failureUpdateError } = await supabase
               .from("bookings")
-              .update({ status: "failed", payment_failure_reason: stkData.error })
+              .update({
+                status: "failed",
+                payment_failure_reason: stkData.error,
+              })
               .eq("id", bookingId);
             if (failureUpdateError) {
-              console.error("[BookingModal] Could not record rejected M-Pesa request:", failureUpdateError);
+              console.error(
+                "[BookingModal] Could not record rejected M-Pesa request:",
+                failureUpdateError,
+              );
             }
-            return { success: false, error: stkData.error ?? "M-Pesa request failed." };
+            return {
+              success: false,
+              error: stkData.error ?? "M-Pesa request failed.",
+            };
           }
 
           return {
             success: Boolean(stkData.success),
-            authorizationUrl: typeof stkData.authorizationUrl === "string" ? stkData.authorizationUrl : undefined,
+            authorizationUrl:
+              typeof stkData.authorizationUrl === "string"
+                ? stkData.authorizationUrl
+                : undefined,
             error: stkData.error ?? null,
             paymentMayBePending: Boolean(stkData.paymentMayBePending),
           };
         },
         onPaid: async () => {
           try {
-            await createClient().from("cars").update({ available: false }).eq("id", carId);
+            await createClient()
+              .from("cars")
+              .update({ available: false })
+              .eq("id", carId);
           } catch (carError) {
-            console.error("[BookingModal] Could not mark car unavailable:", carError);
+            console.error(
+              "[BookingModal] Could not mark car unavailable:",
+              carError,
+            );
           }
           toast.success("M-Pesa payment confirmed.");
           // Brief success view, then close and refresh the list
@@ -288,7 +322,11 @@ export function BookingModal({
       open={open}
       onOpenChange={(nextOpen) => {
         // Keep the booking open while an M-Pesa prompt is pending
-        if (!nextOpen && (payment.phase === "processing" || payment.phase === "waiting")) return;
+        if (
+          !nextOpen &&
+          (payment.phase === "processing" || payment.phase === "waiting")
+        )
+          return;
         onOpenChange(nextOpen);
       }}
     >
@@ -301,7 +339,6 @@ export function BookingModal({
           </Dialog.Close>
 
           <PaystackPaymentDialog
-
             canResend={payment.canResend}
 
             onResend={payment.resend}
@@ -316,13 +353,15 @@ export function BookingModal({
             onClose={payment.reset}
             onRetry={payment.reset}
           />
-          {(
+          {
             <>
               {/* ── Standard Booking Form ── */}
               <div className="flex items-center gap-2 mb-6">
                 <Calendar className="w-5 h-5 text-accent" />
                 <Dialog.Title className="text-lg font-semibold text-foreground">
-                  {booking ? "Receive Payment for Booking" : "Create M-Pesa Booking"}
+                  {booking
+                    ? "Receive Payment for Booking"
+                    : "Create M-Pesa Booking"}
                 </Dialog.Title>
               </div>
 
@@ -330,10 +369,12 @@ export function BookingModal({
                 <div className="mb-4 rounded-xl border border-accent/20 bg-accent/5 p-3 text-sm text-foreground">
                   <p className="font-semibold">Booking summary</p>
                   <p className="mt-1 text-muted-foreground">
-                    {booking.cars?.name ?? "Vehicle"} · KSh {booking.total_price.toLocaleString("en-KE")}
+                    {booking.cars?.name ?? "Vehicle"} · KSh{" "}
+                    {booking.total_price.toLocaleString("en-KE")}
                   </p>
                   <p className="text-muted-foreground">
-                    {booking.profiles?.full_name ?? "Customer"} · {booking.pickup_location} → {booking.return_location}
+                    {booking.profiles?.full_name ?? "Customer"} ·{" "}
+                    {booking.pickup_location} → {booking.return_location}
                   </p>
                 </div>
               )}
@@ -355,7 +396,10 @@ export function BookingModal({
                         value={field.value}
                         disabled={isReadOnlyBooking}
                       >
-                        <Select.Trigger className={selectTriggerCls} disabled={isReadOnlyBooking}>
+                        <Select.Trigger
+                          className={selectTriggerCls}
+                          disabled={isReadOnlyBooking}
+                        >
                           <Select.Value placeholder="Choose an available car" />
                           <Select.Icon>
                             <ChevronDown className="h-4 w-4 text-muted-foreground" />
@@ -398,7 +442,10 @@ export function BookingModal({
                         value={field.value ?? "none"}
                         disabled={isReadOnlyBooking}
                       >
-                        <Select.Trigger className={selectTriggerCls} disabled={isReadOnlyBooking}>
+                        <Select.Trigger
+                          className={selectTriggerCls}
+                          disabled={isReadOnlyBooking}
+                        >
                           <Select.Value placeholder="Walk-in or select customer" />
                           <Select.Icon>
                             <ChevronDown className="h-4 w-4 text-muted-foreground" />
@@ -441,7 +488,9 @@ export function BookingModal({
                     { label: "Return Date", name: "return_date" as const },
                   ].map(({ label, name }) => (
                     <div key={name} className="space-y-1.5">
-                      <Label className="text-xs font-bold uppercase">{label}</Label>
+                      <Label className="text-xs font-bold uppercase">
+                        {label}
+                      </Label>
                       <Input
                         type="date"
                         {...register(name, { required: true })}
@@ -459,7 +508,9 @@ export function BookingModal({
                     { label: "Return Loc", name: "return_location" as const },
                   ].map(({ label, name }) => (
                     <div key={name} className="space-y-1.5">
-                      <Label className="text-xs font-bold uppercase">{label}</Label>
+                      <Label className="text-xs font-bold uppercase">
+                        {label}
+                      </Label>
                       <Input
                         {...register(name)}
                         readOnly={isReadOnlyBooking}
@@ -522,16 +573,26 @@ export function BookingModal({
                   </Dialog.Close>
                   <Button
                     type="submit"
-                    disabled={isLoading || !watch("total_price") || !watch("mpesa_phone")}
+                    disabled={
+                      isLoading ||
+                      !watch("total_price") ||
+                      !watch("mpesa_phone")
+                    }
                     className="flex-[2] bg-[#25D366] hover:bg-[#128C7E] text-white rounded-xl h-11 font-bold transition-colors"
                   >
-                    {isLoading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Smartphone className="w-4 h-4 mr-2" />}
-                    {isReadOnlyBooking ? "Send payment request" : "Confirm & Send STK Push"}
+                    {isLoading ? (
+                      <Loader2 className="w-4 h-4 animate-spin mr-2" />
+                    ) : (
+                      <Smartphone className="w-4 h-4 mr-2" />
+                    )}
+                    {isReadOnlyBooking
+                      ? "Send payment request"
+                      : "Confirm & Send STK Push"}
                   </Button>
                 </div>
               </form>
             </>
-          )}
+          }
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
