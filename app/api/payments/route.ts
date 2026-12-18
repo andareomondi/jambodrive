@@ -33,6 +33,12 @@ export async function POST(request: NextRequest) {
     data: { user },
   } = await session.auth.getUser();
   const actorId = user?.id ?? null;
+  if (!actorId) {
+    return NextResponse.json(
+      { success: false, error: "Sign in to pay. Your booking is saved." },
+      { status: 401 },
+    );
+  }
 
   const reply =
     action === "initiate"

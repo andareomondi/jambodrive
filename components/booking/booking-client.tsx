@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import {
   BookingForm,
@@ -14,9 +14,21 @@ import { CheckCircle, Copy } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { Car } from "@/types";
 import { useMpesaPayment } from "@/hooks/use-mpesa-payment";
+import { clearDraft, continueOrSignIn, useRestoreDraft } from "@/lib/booking/draft";
 
 export default function BookingClientPage({ car }: { car: Car | null }) {
   const [bookingData, setBookingData] = useState<BookingFormData | null>(null);
+  // A saved draft for this car, restored after sign-in. The form remounts with it.
+  const [restoredDraft, setRestoredDraft] = useState<Partial<BookingFormData> | null>(null);
+  const draftKey = `car-${car?.id ?? "none"}`;
+  const restoreRef = useRef(false);
+  useRestoreDraft<Partial<BookingFormData>>(draftKey, (draft) => {
+    if (draft && !restoreRef.current) {
+      setRestoredDraft(draft);
+      toast.message("We restored your booking. Check the dates, then press Continue.");
+    }
+    restoreRef.current = true;
+  });
   const supabase = createClient();
 
   const payment = useMpesaPayment({
@@ -27,6 +39,7 @@ export default function BookingClientPage({ car }: { car: Car | null }) {
       } catch (carError) {
         console.error("Failed to update car availability:", carError);
       }
+      clearDraft(draftKey);
       toast.success("Payment confirmed! Your car is booked.");
     },
   });
@@ -45,14 +58,13 @@ export default function BookingClientPage({ car }: { car: Car | null }) {
     }
 
     try {
+      const signedIn = await continueOrSignIn(draftKey, data, window.location.pathname);
+      if (!signedIn) return;
+
       const {
         data: { user },
       } = await supabase.auth.getUser();
-
-      if (!user) {
-        toast.error("Please log in to make a booking.");
-        return;
-      }
+      if (!user) return;
       if (!car) throw new Error("Car not found.");
       if (data.returnDate <= data.pickupDate) {
         throw new Error("Return date must be after pickup date.");
@@ -239,6 +251,8 @@ export default function BookingClientPage({ car }: { car: Car | null }) {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
           <div className="lg:col-span-8">
             <BookingForm
+              key={restoredDraft ? "restored" : "fresh"}
+              initialValues={restoredDraft ?? undefined}
               carName={car.name}
               dailyRate={car.price}
               onSubmit={handleBooking}

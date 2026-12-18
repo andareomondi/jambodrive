@@ -1,6 +1,7 @@
 "use server";
 
 import { ADMIN_ROLES, requireRole } from "@/lib/auth/require-role";
+import { notifyTeam } from "@/lib/notifications/team-alerts";
 import { canTransition } from "@/lib/domain/booking-status";
 import type { Booking, BookingStatus, Car, Profile, ProfileRole } from "@/types";
 
@@ -91,6 +92,19 @@ export async function adminCreateBooking(bookingData: {
     .update({ available: false })
     .eq("id", bookingData.car_id);
   if (carError) throw new Error(carError.message);
+
+  await notifyTeam({
+    key: `admin-booking-${data.id}`,
+    subject: "New car hire booking created by staff",
+    lines: [
+      ["Reference", String(data.id).slice(0, 8).toUpperCase()],
+      ["Pickup", `${bookingData.pickup_date} at ${bookingData.pickup_location}`],
+      ["Return", `${bookingData.return_date} at ${bookingData.return_location}`],
+      ["Days", String(days)],
+      ["Total", `KSh ${Number(bookingData.total_price).toLocaleString("en-KE")}`],
+      ["Status", "Confirmed"],
+    ],
+  });
 
   return data;
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertCircle,
@@ -13,6 +13,7 @@ import {
 import { toast } from "sonner";
 import { createAirportPickupRequest } from "@/lib/actions/airport-pickups";
 import { runCustomerAction } from "@/lib/actions/run-customer-action";
+import { continueOrSignIn, saveDraft, useRestoreDraft } from "@/lib/booking/draft";
 import { surfaceUrl } from "@/lib/routing/surfaces";
 import { PaystackPaymentDialog } from "@/components/booking/paystack-payment-dialog";
 import { AnimatedNumber } from "@/components/motion/animated-number";
@@ -38,6 +39,17 @@ function localDateTimeInputString(date: Date) {
     .slice(0, 16);
 }
 
+
+interface AirportDraft {
+  rateId: string;
+  arrivalAt: string;
+  flightNumber: string;
+  passengerCount: string;
+  luggageCount: string;
+  contactPhone: string;
+  customerNotes: string;
+}
+
 export function AirportPickupClient({ rates }: AirportPickupClientProps) {
   const [airportCode, setAirportCode] = useState(rates[0]?.airport_code ?? "");
   const airportRoutes = useMemo(
@@ -52,6 +64,36 @@ export function AirportPickupClient({ rates }: AirportPickupClientProps) {
   const [contactPhone, setContactPhone] = useState("");
   const [customerNotes, setCustomerNotes] = useState("");
   const [pickup, setPickup] = useState<AirportPickup | null>(null);
+  const draftReady = useRef(false);
+
+  useRestoreDraft<AirportDraft>("airport", (draft) => {
+    if (draft) {
+      setRateId(draft.rateId);
+      const route = rates.find((rate) => rate.id === draft.rateId);
+      if (route) setAirportCode(route.airport_code);
+      setArrivalAt(draft.arrivalAt);
+      setFlightNumber(draft.flightNumber);
+      setPassengerCount(draft.passengerCount);
+      setLuggageCount(draft.luggageCount);
+      setContactPhone(draft.contactPhone);
+      setCustomerNotes(draft.customerNotes);
+      toast.message("We restored your airport pickup. Check it, then press Submit.");
+    }
+    draftReady.current = true;
+  });
+
+  useEffect(() => {
+    if (!draftReady.current || pickup) return;
+    saveDraft<AirportDraft>("airport", {
+      rateId,
+      arrivalAt,
+      flightNumber,
+      passengerCount,
+      luggageCount,
+      contactPhone,
+      customerNotes,
+    });
+  }, [rateId, arrivalAt, flightNumber, passengerCount, luggageCount, contactPhone, customerNotes, pickup]);
 
   const minArrivalDateTime = useMemo(
     () => localDateTimeInputString(new Date()),
@@ -99,6 +141,13 @@ export function AirportPickupClient({ rates }: AirportPickupClientProps) {
       toast.error("Enter a valid M-Pesa phone number (07XX XXX XXX).");
       return;
     }
+
+    const signedIn = await continueOrSignIn(
+      "airport",
+      { rateId, arrivalAt, flightNumber, passengerCount, luggageCount, contactPhone, customerNotes },
+      window.location.pathname,
+    );
+    if (!signedIn) return;
 
     payment.reset();
     setPickup(null);

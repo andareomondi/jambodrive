@@ -71,7 +71,7 @@ async function canActOnRecord(
   record: Row,
   actorId: string | null,
 ): Promise<boolean> {
-  if (!actorId) return true;
+  if (!actorId) return false;
 
   const { data: profile } = await admin.from("profiles").select("role").eq("id", actorId).maybeSingle();
   const role = typeof profile?.role === "string" ? profile.role : null;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import { AnimatedNumber } from "@/components/motion/animated-number";
@@ -22,6 +22,7 @@ import { Label } from "@/components/ui/label";
 import { AppImage } from "@/components/ui/app-image";
 import { createWeddingEventRequest } from "@/lib/actions/wedding-events";
 import { runCustomerAction } from "@/lib/actions/run-customer-action";
+import { clearDraft, continueOrSignIn, saveDraft, useRestoreDraft } from "@/lib/booking/draft";
 import type { Car } from "@/types";
 import { BackToHome } from "@/components/layout/back-to-home";
 
@@ -106,6 +107,22 @@ export function WeddingEventClient({ cars }: WeddingEventClientProps) {
   const [form, setForm] = useState<WeddingForm>(INITIAL_FORM);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [requestId, setRequestId] = useState<string | null>(null);
+  const draftReady = useRef(false);
+
+  // Restore the enquiry the customer was filling in, e.g. after signing in.
+  useRestoreDraft<{ step: number; form: WeddingForm }>("wedding", (draft) => {
+    if (draft && draft.form) {
+      setForm({ ...INITIAL_FORM, ...draft.form });
+      setStep(Math.min(Math.max(draft.step ?? 0, 0), 2));
+      toast.message("We restored your wedding enquiry. Check it, then press Submit.");
+    }
+    draftReady.current = true;
+  });
+
+  // Keep the step and answers on this device until the enquiry is sent.
+  useEffect(() => {
+    if (draftReady.current && !requestId) saveDraft("wedding", { step, form });
+  }, [step, form, requestId]);
 
   const minDate = useMemo(() => {
     const tomorrow = new Date();
@@ -227,6 +244,9 @@ export function WeddingEventClient({ cars }: WeddingEventClientProps) {
     ) {
       return;
     }
+    const signedIn = await continueOrSignIn("wedding", { step, form }, window.location.pathname);
+    if (!signedIn) return;
+
     setIsSubmitting(true);
     try {
       const request = await runCustomerAction(() =>
@@ -238,6 +258,7 @@ export function WeddingEventClient({ cars }: WeddingEventClientProps) {
         }),
       );
       if (!request) return;
+      clearDraft("wedding");
       setRequestId(request.id);
       toast.success("Wedding transport enquiry submitted.");
     } finally {
@@ -316,6 +337,9 @@ export function WeddingEventClient({ cars }: WeddingEventClientProps) {
           <div className="mx-auto grid max-w-6xl gap-8 px-4 pb-20 sm:px-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:items-start lg:px-8">
             <div>
               {/* Stepper */}
+              <p className="mb-3 text-sm font-medium text-foreground">
+                Step {step + 1} of {STEPS.length}: {STEPS[step]}
+              </p>
               <nav
                 aria-label="Wedding enquiry steps"
                 className="mb-5 grid grid-cols-3 gap-2"

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AppImage } from "@/components/ui/app-image";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,6 +9,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { toast } from "sonner";
 import { createTourRequest } from "@/lib/actions/tours";
 import { runCustomerAction } from "@/lib/actions/run-customer-action";
+import { clearDraft, continueOrSignIn, saveDraft, useRestoreDraft } from "@/lib/booking/draft";
 import { BookingStepper } from "@/components/booking/booking-stepper";
 import type { Tour } from "@/types";
 import {
@@ -143,10 +144,29 @@ export function ToursClient({ tours }: { tours: Tour[] }) {
   const [selectedTour, setSelectedTour] = useState<Tour | null>(null);
   const [form, setForm] = useState(INITIAL_FORM);
   const [submitting, setSubmitting] = useState(false);
+  const draftReady = useRef(false);
+
+  useRestoreDraft<{ tourId: string | null; form: typeof INITIAL_FORM }>("tour", (draft) => {
+    if (draft) {
+      const tour = tours.find((item) => item.id === draft.tourId) ?? null;
+      setForm({ ...INITIAL_FORM, ...draft.form });
+      if (tour) setSelectedTour(tour);
+      toast.message("We restored your tour request. Check it, then press Send request.");
+    }
+    draftReady.current = true;
+  });
+
   const [requestResult, setRequestResult] = useState<{
     id: string;
+
     emailSent: boolean;
   } | null>(null);
+
+  useEffect(() => {
+    if (draftReady.current && !requestResult) {
+      saveDraft("tour", { tourId: selectedTour?.id ?? null, form });
+    }
+  }, [selectedTour, form, requestResult]);
 
   const earliestDate = useMemo(() => {
     const tomorrow = new Date();
@@ -188,6 +208,8 @@ export function ToursClient({ tours }: { tours: Tour[] }) {
   const submitRequest = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!selectedTour || submitting) return;
+    const signedIn = await continueOrSignIn("tour", { tourId: selectedTour.id, form }, window.location.pathname);
+    if (!signedIn) return;
     setSubmitting(true);
     try {
       const request = await runCustomerAction(() =>
@@ -198,6 +220,7 @@ export function ToursClient({ tours }: { tours: Tour[] }) {
         }),
       );
       if (!request) return;
+      clearDraft("tour");
       setRequestResult(request);
       if (request.emailSent) {
         toast.success(

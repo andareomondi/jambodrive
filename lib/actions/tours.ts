@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { requireRole, ADMIN_ROLES } from "@/lib/auth/require-role";
 import { sendTourRequestReceived } from "@/lib/email/tours";
+import { notifyTeam } from "@/lib/notifications/team-alerts";
 import { createClient } from "@/lib/supabase/server";
 import type { Tour, TourCategory, TourRequest } from "@/types";
 
@@ -168,6 +169,7 @@ export async function createTourRequest(
       error: authError,
     } = await supabase.auth.getUser();
     if (authError) throw new Error(`Could not verify your account: ${authError.message}`);
+    if (!user) throw new ActionError("unauthenticated", "Sign in to send a tour request. Your answers are saved.");
 
     const name = cleanText(input.contactName);
     const email = cleanText(input.contactEmail).toLowerCase();
@@ -212,7 +214,7 @@ export async function createTourRequest(
       id,
       tour_id: tour.id,
       tour_title: tour.title,
-      customer_id: user?.id ?? null,
+      customer_id: user.id,
       contact_name: name,
       contact_email: email,
       contact_phone: phone,
@@ -223,6 +225,21 @@ export async function createTourRequest(
     if (error) {
       throw new Error(`Could not submit your tour request: ${error.message}`);
     }
+
+    await notifyTeam({
+      key: `tour-request-${id}`,
+      subject: `New tour request: ${tour.title}`,
+      lines: [
+        ["Reference", id.slice(0, 8).toUpperCase()],
+        ["Tour", tour.title],
+        ["Name", name],
+        ["Email", email],
+        ["Phone", phone],
+        ["Travel date", input.travelDate],
+        ["Group size", String(groupSize)],
+        ["Notes", notes || "None"],
+      ],
+    });
 
     let emailSent = true;
     try {

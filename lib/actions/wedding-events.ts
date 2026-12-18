@@ -3,6 +3,7 @@
 import { ActionError, runAction, type ActionResult } from "@/lib/actions/outcome";
 import { randomUUID } from "node:crypto";
 import { createClient } from "@/lib/supabase/server";
+import { notifyTeam } from "@/lib/notifications/team-alerts";
 import type {
   WeddingEventRequest,
   WeddingEventRequestStatus,
@@ -66,6 +67,9 @@ export async function createWeddingEventRequest(
     } = await supabase.auth.getUser();
     if (authError) {
       throw new Error(`Could not verify your account: ${authError.message}`);
+    }
+    if (!user) {
+      throw new ActionError("unauthenticated", "Sign in to send a wedding transport enquiry. Your answers are saved.");
     }
 
     const contactName = input.contactName.trim();
@@ -142,7 +146,7 @@ export async function createWeddingEventRequest(
       .from("wedding_event_requests")
       .insert({
         id: requestId,
-        customer_id: user?.id ?? null,
+        customer_id: user.id,
         contact_name: contactName,
         contact_email: contactEmail,
         contact_phone: contactPhone,
@@ -161,6 +165,24 @@ export async function createWeddingEventRequest(
     if (error) {
       throw new Error(error.message ?? "Could not submit your wedding enquiry.");
     }
+
+    await notifyTeam({
+      key: `wedding-enquiry-${requestId}`,
+      subject: `New wedding transport enquiry from ${contactName}`,
+      lines: [
+        ["Reference", requestId.slice(0, 8).toUpperCase()],
+        ["Name", contactName],
+        ["Email", contactEmail],
+        ["Phone", contactPhone],
+        ["Event date", input.eventDate],
+        ["Cars needed", String(carCount)],
+        ["Budget", `KSh ${budgetMin.toLocaleString("en-KE")} to KSh ${budgetMax.toLocaleString("en-KE")}`],
+        ["Car types", preferredCarTypes.join(", ")],
+        ["Colour scheme", colorScheme],
+        ["Venue", venue || "Not given"],
+        ["Notes", notes || "None"],
+      ],
+    });
 
     return { id: requestId };
   });

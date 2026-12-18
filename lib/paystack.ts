@@ -1,6 +1,15 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { sendBookingReceipt, sendPickupReceipt } from "@/lib/email/receipts";
+import { notifyTeam } from "@/lib/notifications/team-alerts";
+
+const PAID_KIND_LABELS: Record<PaymentKind, string> = {
+  booking: "Car hire",
+  airport: "Airport pickup",
+  wedding: "Wedding transport",
+  tour: "Tour",
+  facilitator: "Facilitator fee",
+};
 
 /**
  * How Paystack payments reach the database.
@@ -447,6 +456,17 @@ export async function settleTransaction(
     if (!changed?.length) return paidResult(record, config);
 
     await afterPaid(admin, kind, id, record);
+    await notifyTeam({
+      key: `paid-${kind}-${id}-${transaction.reference}`,
+      subject: `Payment received: ${PAID_KIND_LABELS[kind]}`,
+      lines: [
+        ["Service", PAID_KIND_LABELS[kind]],
+        ["Reference", id.slice(0, 8).toUpperCase()],
+        ["Amount paid", `KSh ${received.toLocaleString("en-KE")}`],
+        ["Paystack reference", transaction.reference],
+        ["Paid at", transaction.paid_at ?? "Not given"],
+      ],
+    });
     return {
       status: config.paidValue,
       pending: false,
