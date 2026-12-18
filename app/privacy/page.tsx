@@ -21,7 +21,7 @@ const sections: { title: string; paragraphs: string[] }[] = [
   {
     title: "2. Information we collect",
     paragraphs: [
-      "Account details: your name, email address, phone number and password. Your password is handled by our sign-in provider; we never see it in plain text.",
+      "Account details: your name, email address, phone number and password. Your password is handled by our sign-in provider; we never see it in plain text. If you sign in with Google, we receive the name and email address on your Google account and do not receive your Google password.",
       "Booking details: the vehicle or service you chose, pickup and return dates and locations, the number of passengers or vehicles, any extras you select, and the price and payment status.",
       "Payment details: your phone number when you pay by M-Pesa, and the payment reference and amount returned by our payment processor. We do not store card numbers. Card details are entered on the payment processor's own page.",
       "Reviews and enquiries: the rating, review text, wedding or tour request details, and any messages you send through our contact form.",
