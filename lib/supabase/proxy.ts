@@ -15,6 +15,7 @@ const PUBLIC_ROUTES = new Set([
   "/contact",
   "/faq",
   "/terms",
+  "/privacy",
   ...PUBLIC_SERVICES.map((key) => SERVICES[key].basePath),
   "/auth/login",
   "/auth/sign-up",

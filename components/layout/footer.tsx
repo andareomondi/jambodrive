@@ -171,6 +171,15 @@ export function Footer() {
                   Terms & Conditions
                 </Link>
               </li>
+              <li>
+                <Link
+                  href={surfaceUrl("main", "/privacy")}
+                  className="text-muted-foreground hover:text-accent transition-colors"
+                  title="Privacy Policy"
+                >
+                  Privacy Policy
+                </Link>
+              </li>
             </ul>
           </div>
 
@@ -214,6 +223,12 @@ export function Footer() {
             <p>&copy; {currentYear} Cosmara. All rights reserved.</p>
             <div className="flex items-center gap-4">
               <ThemeSwitcher />
+              <Link
+                href="/privacy"
+                className="hover:text-accent transition-colors"
+              >
+                Privacy Policy
+              </Link>
               <Link
                 href="/terms"
                 className="hover:text-accent transition-colors"

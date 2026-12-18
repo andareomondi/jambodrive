@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { getCars, getUnavailableCarIds } from "@/lib/services/cars";
+import { getAvailableCars, getUnavailableCarIds } from "@/lib/services/cars";
 import { FilterableCarGrid } from "@/components/cars/filterable-car-grid";
 import { Card } from "@/components/ui/card";
 import { Metadata } from "next";
@@ -98,7 +98,7 @@ async function FleetContent({ searchParams }: { searchParams: SearchParams }) {
   let unavailableCarIds: string[] = [];
 
   try {
-    initialCars = await getCars();
+    initialCars = await getAvailableCars();
   } catch (error) {
     console.error("Error fetching fleet on server:", error);
   }
