@@ -8,8 +8,6 @@ import {
   Phone,
   Mail,
   Instagram,
-  Twitter,
-  Linkedin,
   Facebook,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -39,32 +37,35 @@ const CONTACT_OPTIONS = [
   },
 ] as const;
 
-const SOCIAL_MEDIA = [
-  {
-    icon: Instagram,
-    label: "Instagram",
-    href: "https://instagram.com/#",
-    color: "text-pink-600 hover:bg-pink-600/10",
-  },
-  {
-    icon: Twitter,
-    label: "Twitter",
-    href: "https://twitter.com/#",
-    color: "text-blue-400 hover:bg-blue-400/10",
-  },
-  {
-    icon: Linkedin,
-    label: "LinkedIn",
-    href: "https://linkedin.com/#",
-    color: "text-blue-700 hover:bg-blue-700/10",
-  },
-  {
-    icon: Facebook,
-    label: "Facebook",
-    href: "https://facebook.com/#",
-    color: "text-blue-600 hover:bg-blue-600/10",
-  },
-] as const;
+/* Social profiles shown in the support panel. Set `href` to the full profile URL once the
+ * account is confirmed. A platform with no href is hidden, so placeholder links never ship. */
+const SOCIAL_MEDIA: {
+  label: string;
+  href: string | null;
+  color: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { label: "Instagram", href: null, color: "text-pink-600 hover:bg-pink-600/10", icon: Instagram },
+  { label: "Facebook", href: null, color: "text-blue-600 hover:bg-blue-600/10", icon: Facebook },
+  { label: "TikTok", href: null, color: "text-foreground hover:bg-foreground/10", icon: TikTokIcon },
+  { label: "X", href: null, color: "text-foreground hover:bg-foreground/10", icon: XIcon },
+];
+
+function TikTokIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
+      <path d="M16.6 5.8A4.3 4.3 0 0 1 15.5 3h-3.3v12.6a2.6 2.6 0 1 1-1.8-2.5V9.7a5.9 5.9 0 1 0 5.1 5.9V8.9a7.4 7.4 0 0 0 4.3 1.4V7a4.3 4.3 0 0 1-3.2-1.2Z" />
+    </svg>
+  );
+}
+
+function XIcon({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
+      <path d="M17.8 3h3.1l-6.8 7.7L22 21h-6.2l-4.9-6.4L5.2 21H2.1l7.2-8.3L1.7 3h6.4l4.4 5.8L17.8 3Zm-1.1 16.2h1.7L7.4 4.7H5.6l11.1 14.5Z" />
+    </svg>
+  );
+}
 
 export function FloatingSupport() {
   const [open, setOpen] = useState(false);
@@ -156,23 +157,25 @@ export function FloatingSupport() {
             )}
           </div>
 
-          {/* Social Media Icons */}
-          <div className="px-5 py-3 border-t border-border">
-            <div className="flex justify-center gap-3">
-              {SOCIAL_MEDIA.map(({ icon: Icon, label, href, color }) => (
-                <a
-                  key={label}
-                  href={href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label={label}
-                  className={`w-9 h-9 rounded-full flex items-center justify-center transition-all hover:scale-110 ${color}`}
-                >
-                  <Icon className="w-4 h-4" />
-                </a>
-              ))}
+          {/* Social Media Icons: only confirmed profiles are shown */}
+          {SOCIAL_MEDIA.some((item) => item.href) && (
+            <div className="px-5 py-3 border-t border-border">
+              <div className="flex justify-center gap-3">
+                {SOCIAL_MEDIA.filter((item) => item.href).map(({ icon: Icon, label, href, color }) => (
+                  <a
+                    key={label}
+                    href={href ?? undefined}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    aria-label={`Cosmara on ${label}`}
+                    className={`w-9 h-9 rounded-full flex items-center justify-center transition-all hover:scale-110 ${color}`}
+                  >
+                    <Icon className="w-4 h-4" />
+                  </a>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Footer note */}
           <div className="px-5 pb-4">
