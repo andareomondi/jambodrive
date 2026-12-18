@@ -155,6 +155,15 @@ export function FacilitatorClient({
   const overdueCount = bookings.filter(
     (booking) => new Date(booking.return_date).getTime() < new Date().setHours(0, 0, 0, 0),
   ).length;
+  const dueTodayCount = bookings.filter((booking) => {
+    const today = new Date();
+    const due = new Date(booking.return_date);
+    return (
+      due.getFullYear() === today.getFullYear() &&
+      due.getMonth() === today.getMonth() &&
+      due.getDate() === today.getDate()
+    );
+  }).length;
 
   const handleUpdatePickup = async (
     pickup: AirportPickup,
@@ -339,78 +348,40 @@ ${customNotes || "None."}
   return (
     <div className="min-h-screen bg-background">
       <main className="mx-auto max-w-6xl space-y-7 px-4 py-8 sm:px-6 lg:py-10">
-        <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-950 via-slate-900 to-accent/80 p-6 text-white shadow-xl sm:p-9">
-          <div className="absolute -right-10 -top-20 h-64 w-64 rounded-full border border-white/10" />
-          <div className="absolute -right-2 -top-12 h-48 w-48 rounded-full border border-white/10" />
-          <div className="relative flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
-            <div>
-              <p className="text-sm font-medium text-white/70">
-                Operations · {isSuperAdmin ? "Super admin view" : "Facilitator"}
-              </p>
-              <h1 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
-                Today&apos;s operations
-              </h1>
-              <p className="mt-2 max-w-xl text-sm text-white/75 sm:text-base">
-                Keep returns moving and stay ahead of airport arrivals.
-              </p>
-            </div>
-            <div className="rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur">
-              <p className="text-xs text-white/65">Open tasks</p>
-              <p className="mt-1 text-2xl font-bold">
-                {bookings.length + airportPickups.length}
-              </p>
-            </div>
-          </div>
-        </section>
+        <header className="space-y-2">
+          <p className="text-sm text-muted-foreground">
+            {isSuperAdmin ? "Super admin view" : "Facilitator"}
+          </p>
+          <h1 className="font-display text-4xl font-medium tracking-tight text-foreground sm:text-5xl">
+            Today&apos;s operations
+          </h1>
+          <p className="max-w-xl text-base leading-7 text-muted-foreground">
+            Keep returns moving and stay ahead of airport arrivals.
+          </p>
+        </header>
 
-        <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <section
+          aria-label="Today at a glance"
+          className="grid grid-cols-2 overflow-hidden rounded-2xl border border-border bg-card lg:grid-cols-4"
+        >
           {[
-            {
-              label: "Active rentals",
-              value: bookings.length,
-              icon: CarIcon,
-              tone: "text-sky-700 bg-sky-500/10",
-            },
-            {
-              label: "Overdue returns",
-              value: overdueCount,
-              icon: AlertTriangle,
-              tone: "text-destructive bg-destructive/10",
-            },
-            {
-              label: "Airport pickups",
-              value: airportPickups.length,
-              icon: Plane,
-              tone: "text-violet-700 bg-violet-500/10",
-            },
-            {
-              label: "Due today",
-              value: bookings.filter((booking) => {
-                const today = new Date();
-                const due = new Date(booking.return_date);
-                return (
-                  due.getFullYear() === today.getFullYear() &&
-                  due.getMonth() === today.getMonth() &&
-                  due.getDate() === today.getDate()
-                );
-              }).length,
-              icon: CalendarClock,
-              tone: "text-amber-700 bg-amber-500/10",
-            },
-          ].map(({ label, value, icon: Icon, tone }) => (
+            { label: "Active rentals", value: bookings.length, alert: false },
+            { label: "Due back today", value: dueTodayCount, alert: false },
+            { label: "Overdue returns", value: overdueCount, alert: overdueCount > 0 },
+            { label: "Airport pickups", value: airportPickups.length, alert: false },
+          ].map(({ label, value, alert }, index) => (
             <div
               key={label}
-              className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5"
+              className={`p-5 sm:p-6 ${index % 2 === 0 ? "border-r" : ""} ${index < 2 ? "border-b" : ""} border-border lg:border-b-0 lg:border-r lg:last:border-r-0`}
             >
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-medium text-muted-foreground sm:text-sm">
-                  {label}
-                </p>
-                <span className={`rounded-xl p-2 ${tone}`}>
-                  <Icon className="h-4 w-4" />
-                </span>
-              </div>
-              <p className="mt-3 text-2xl font-bold text-foreground">{value}</p>
+              <p className="text-sm text-muted-foreground">{label}</p>
+              <p
+                className={`mt-2 font-display text-4xl font-medium leading-none tabular-nums ${
+                  alert ? "text-destructive" : "text-foreground"
+                }`}
+              >
+                {value}
+              </p>
             </div>
           ))}
         </section>

@@ -13,7 +13,6 @@ import {
   Plane,
   Plus,
   User,
-  AlertCircle,
 } from "lucide-react";
 import { AppImage } from "@/components/ui/app-image";
 import { Button } from "@/components/ui/button";
@@ -24,6 +23,7 @@ import { BookingSummaryModal } from "@/components/modals/booking-summary-modal";
 import { EditProfileModal } from "@/components/modals/edit-profile-modal";
 import { PaystackPaymentDialog } from "@/components/booking/paystack-payment-dialog";
 import { PayConfirmModal } from "@/components/dashboard/pay-confirm-modal";
+import { ServiceOverview } from "@/components/dashboard/service-overview";
 import {
   AirportTable,
   CarHireTable,
@@ -521,44 +521,24 @@ export function DashboardClient({
           </Button>
         </motion.div>
 
-        <section aria-label="Items needing attention">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-sm font-bold text-foreground">Needs your attention</h2>
-            <span className="text-xs text-muted-foreground">
-              {SERVICE_KEYS.reduce((total, key) => total + attention[key], 0) === 0
-                ? "You are all caught up"
-                : `${SERVICE_KEYS.reduce((total, key) => total + attention[key], 0)} open items`}
-            </span>
-          </div>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-            {SERVICE_KEYS.map((key) => {
-              const Icon = SERVICE_ICON[key];
-              const count = attention[key];
-              return (
-                <motion.button
-                  key={key}
-                  type="button"
-                  whileTap={{ scale: 0.985 }}
-                  onClick={() => selectService(key)}
-                  className={`flex min-h-16 items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-colors ${
-                    count > 0
-                      ? "border-accent/30 bg-accent/8 hover:border-accent/60"
-                      : "border-border bg-card hover:border-border/90"
-                  }`}
-                >
-                  <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${count > 0 ? "bg-accent text-accent-foreground" : "bg-muted text-muted-foreground"}`}>
-                    {count > 0 ? <AlertCircle className="h-4 w-4" /> : <Icon className="h-4 w-4" />}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block truncate text-sm font-semibold text-foreground">{SERVICE_META[key].label}</span>
-                    <span className="mt-0.5 block text-xs text-muted-foreground">
-                      {count > 0 ? `${count} ${count === 1 ? "action" : "actions"}` : "No action needed"}
-                    </span>
-                  </span>
-                </motion.button>
-              );
+        <section aria-labelledby="services-overview-heading" className="space-y-4">
+          <h2 id="services-overview-heading" className="text-lg font-semibold text-foreground">
+            Your services
+          </h2>
+          <ServiceOverview
+            items={SERVICE_KEYS.map((key) => {
+              const total = { car: bookings.length, airport: airportPickups.length, wedding: weddingEventRequests.length, tours: tourRequests.length }[key];
+              const waiting = attention[key];
+              return {
+                key,
+                label: SERVICE_META[key].label,
+                figure: total,
+                caption: waiting > 0 ? "Waiting for your action" : total > 0 ? "Up to date" : SERVICE_META[key].empty,
+                attention: waiting,
+                href: `?service=${key}#services-heading`,
+              };
             })}
-          </div>
+          />
         </section>
 
         {/* ── Profile card ── */}
