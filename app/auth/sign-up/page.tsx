@@ -14,6 +14,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2 } from "lucide-react";
 import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
 import { cn } from "@/lib/utils";
+import {
+  GoogleSignInButton,
+  AuthDivider,
+} from "@/components/auth/google-sign-in-button";
 
 function BrandMark() {
   return (
@@ -166,6 +170,9 @@ export default function SignUpPage() {
               Manage vehicle bookings, airport transfers, and trip history
             </p>
           </div>
+
+          <GoogleSignInButton label="Sign up with Google" />
+          <AuthDivider />
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">

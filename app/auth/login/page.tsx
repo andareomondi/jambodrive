@@ -22,6 +22,10 @@ import { toast } from "sonner";
 import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
 import { safeRedirectTarget } from "@/lib/auth/safe-redirect";
 import { ROOT_HOST } from "@/lib/routing/surfaces";
+import {
+  GoogleSignInButton,
+  AuthDivider,
+} from "@/components/auth/google-sign-in-button";
 
 function navigateTo(router: ReturnType<typeof useRouter>, target: string) {
   if (/^https?:\/\//.test(target)) {
@@ -257,6 +261,9 @@ function LoginFormContent() {
               Access your Cosmara bookings, transfers, and trips
             </p>
           </div>
+
+          <GoogleSignInButton />
+          <AuthDivider />
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-1.5">
