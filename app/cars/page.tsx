@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { getCars } from "@/lib/services/cars";
+import { getCars, getUnavailableCarIds } from "@/lib/services/cars";
 import { FilterableCarGrid } from "@/components/cars/filterable-car-grid";
 import { Card } from "@/components/ui/card";
 import { Metadata } from "next";
@@ -26,8 +26,7 @@ export const metadata: Metadata = {
   twitter: {
     card: "summary",
     title: "Cars for Hire in Nairobi | Cosmara",
-    description:
-      "Compare available rental cars and rates in Nairobi, Kenya.",
+    description: "Compare available rental cars and rates in Nairobi, Kenya.",
   },
 };
 
@@ -85,9 +84,18 @@ function CarCatalogSkeletonGrid() {
   );
 }
 
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function addDays(isoDate: string, days: number): string {
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
 async function FleetContent({ searchParams }: { searchParams: SearchParams }) {
   const resolvedSearchParams = await searchParams;
   let initialCars: Car[] = [];
+  let unavailableCarIds: string[] = [];
 
   try {
     initialCars = await getCars();
@@ -95,16 +103,39 @@ async function FleetContent({ searchParams }: { searchParams: SearchParams }) {
     console.error("Error fetching fleet on server:", error);
   }
 
+  // Availability only applies once the visitor has picked a pickup date.
+  // A missing return date is treated as a one-day rental.
+  const from =
+    typeof resolvedSearchParams.from === "string"
+      ? resolvedSearchParams.from
+      : undefined;
+  const toRaw =
+    typeof resolvedSearchParams.to === "string"
+      ? resolvedSearchParams.to
+      : undefined;
+  if (from && DATE_PATTERN.test(from)) {
+    const to =
+      toRaw && DATE_PATTERN.test(toRaw) && toRaw > from
+        ? toRaw
+        : addDays(from, 1);
+    unavailableCarIds = await getUnavailableCarIds(from, to);
+  }
+
   return (
     <FilterableCarGrid
       initialCars={initialCars}
+      unavailableCarIds={unavailableCarIds}
       searchParams={resolvedSearchParams}
     />
   );
 }
 
 /** The landing shows on a plain visit. Arriving with search or filter params means the visitor wants the fleet. */
-async function CarsLandingGate({ searchParams }: { searchParams: SearchParams }) {
+async function CarsLandingGate({
+  searchParams,
+}: {
+  searchParams: SearchParams;
+}) {
   const params = await searchParams;
   if (Object.keys(params).length > 0) return null;
   return <CarsLanding />;

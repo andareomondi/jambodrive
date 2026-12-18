@@ -1,8 +1,13 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback } from "react";
+import { usePathname } from "next/navigation";
 import { CarCard } from "@/components/cars/car-card";
-import { CarFilters, FilterState } from "@/components/cars/car-filters";
+import {
+  CarFilters,
+  DEFAULT_FILTERS,
+  type FilterState,
+} from "@/components/cars/car-filters";
 import { EmptyState } from "@/components/common/empty-state";
 import { AnimatePresence, motion } from "framer-motion";
 import { Car as CarIcon } from "lucide-react";
@@ -22,44 +27,106 @@ const QUICK_CATEGORIES: { label: string; value: string | null }[] = [
 
 interface FilterableCarGridProps {
   initialCars: Car[];
+  /** Cars already booked for the requested dates, computed on the server. */
+  unavailableCarIds: string[];
   searchParams: { [key: string]: string | string[] | undefined };
+}
+
+function firstParam(value: string | string[] | undefined): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+function listParam(value: string | string[] | undefined): string[] {
+  if (Array.isArray(value)) return value.map((v) => v.toLowerCase());
+  return typeof value === "string" ? [value.toLowerCase()] : [];
+}
+
+/** Reads filter state from the URL so a shared or refreshed link keeps the same view. */
+function filtersFromParams(params: SearchParamsRecord): FilterState {
+  const driver = firstParam(params.driver);
+  const service = firstParam(params.service);
+  const chauffeured =
+    driver === "chauffeured" || service === "chauffeured"
+      ? true
+      : driver === "self" || service === "self-chauffeured"
+        ? false
+        : null;
+
+  const min = Number(firstParam(params.min));
+  const max = Number(firstParam(params.max));
+
+  return {
+    priceMin: Number.isFinite(min) && min > 0 ? min : DEFAULT_FILTERS.priceMin,
+    priceMax: Number.isFinite(max) && max > 0 ? max : DEFAULT_FILTERS.priceMax,
+    carType: [...listParam(params.type), ...listParam(params.category)],
+    transmission: listParam(params.transmission),
+    fuel: listParam(params.fuel),
+    search: firstParam(params.q) ?? "",
+    chauffeured,
+  };
+}
+
+type SearchParamsRecord = { [key: string]: string | string[] | undefined };
+
+/** Writes filter state back into the URL without a server round trip. Other params are kept. */
+function writeFiltersToUrl(pathname: string, filters: FilterState) {
+  if (typeof window === "undefined") return;
+  const params = new URLSearchParams(window.location.search);
+  for (const key of [
+    "type",
+    "category",
+    "transmission",
+    "fuel",
+    "q",
+    "min",
+    "max",
+    "driver",
+  ]) {
+    params.delete(key);
+  }
+  filters.carType.forEach((v) => params.append("type", v));
+  filters.transmission.forEach((v) => params.append("transmission", v));
+  filters.fuel.forEach((v) => params.append("fuel", v));
+  if (filters.search) params.set("q", filters.search);
+  if (filters.priceMin > 0) params.set("min", String(filters.priceMin));
+  if (filters.priceMax < DEFAULT_FILTERS.priceMax)
+    params.set("max", String(filters.priceMax));
+  if (filters.chauffeured !== null) {
+    params.set("driver", filters.chauffeured ? "chauffeured" : "self");
+  }
+  // Drop the legacy service param once the driver filter is written, so the two cannot disagree.
+  params.delete("service");
+  const query = params.toString();
+  window.history.replaceState(
+    null,
+    "",
+    query ? `${pathname}?${query}` : pathname,
+  );
 }
 
 export function FilterableCarGrid({
   initialCars,
+  unavailableCarIds,
   searchParams,
 }: FilterableCarGridProps) {
-  const typeParam =
-    typeof searchParams.type === "string" ? searchParams.type : undefined;
-  const fromParam =
-    typeof searchParams.from === "string" ? searchParams.from : undefined;
-  const toParam =
-    typeof searchParams.to === "string" ? searchParams.to : undefined;
-  const pickupLocationParam =
-    typeof searchParams.pickup_location === "string"
-      ? searchParams.pickup_location
-      : undefined;
-  const dropoffLocationParam =
-    typeof searchParams.dropoff_location === "string"
-      ? searchParams.dropoff_location
-      : undefined;
-  const serviceParam =
-    typeof searchParams.service === "string" ? searchParams.service : undefined;
+  const pathname = usePathname();
 
-  const [filters, setFilters] = useState<FilterState>({
-    priceMin: 0,
-    priceMax: 100000,
-    carType: typeParam ? [typeParam.toLowerCase()] : [],
-    transmission: [],
-    fuel: [],
-    search: "",
-    chauffeured:
-      serviceParam === "chauffeured"
-        ? true
-        : serviceParam === "self-chauffeured"
-          ? false
-          : null,
-  });
+  const fromParam = firstParam(searchParams.from);
+  const toParam = firstParam(searchParams.to);
+  const pickupLocationParam = firstParam(searchParams.pickup_location);
+  const dropoffLocationParam = firstParam(searchParams.dropoff_location);
+
+  const [filters, setFilters] = useState<FilterState>(() =>
+    filtersFromParams(searchParams),
+  );
+
+  const updateFilters = useCallback(
+    (next: FilterState) => {
+      setFilters(next);
+      writeFiltersToUrl(pathname, next);
+    },
+    [pathname],
+  );
 
   const days = useMemo(() => {
     if (!fromParam || !toParam) return 1;
@@ -69,12 +136,20 @@ export function FilterableCarGrid({
     return Math.ceil(diffTime / (1000 * 60 * 60 * 24)) || 1;
   }, [fromParam, toParam]);
 
+  const bookedIds = useMemo(
+    () => new Set(unavailableCarIds),
+    [unavailableCarIds],
+  );
+
   const filteredCars = useMemo(() => {
+    const search = filters.search.trim().toLowerCase();
     return initialCars.filter((car) => {
+      if (bookedIds.has(car.id)) return false;
+
       if (
-        filters.search &&
-        !car.name.toLowerCase().includes(filters.search.toLowerCase()) &&
-        !car.model.toLowerCase().includes(filters.search.toLowerCase())
+        search &&
+        !car.name.toLowerCase().includes(search) &&
+        !car.model.toLowerCase().includes(search)
       ) {
         return false;
       }
@@ -109,7 +184,15 @@ export function FilterableCarGrid({
       }
       return true;
     });
-  }, [filters, initialCars]);
+  }, [filters, initialCars, bookedIds]);
+
+  const hiddenByDates = fromParam ? bookedIds.size : 0;
+  const activeCategory =
+    filters.carType.length === 1
+      ? filters.carType[0]
+      : filters.carType.length === 0
+        ? null
+        : "multi";
 
   return (
     <div className="flex-1 max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-12">
@@ -134,19 +217,18 @@ export function FilterableCarGrid({
           {QUICK_CATEGORIES.map((cat) => {
             const active =
               cat.value === null
-                ? filters.carType.length === 0
-                : filters.carType.length === 1 &&
-                  filters.carType[0] === cat.value;
+                ? activeCategory === null
+                : activeCategory === cat.value;
             return (
               <button
                 key={cat.label}
                 type="button"
                 aria-pressed={active}
                 onClick={() =>
-                  setFilters((prev) => ({
-                    ...prev,
+                  updateFilters({
+                    ...filters,
                     carType: cat.value === null ? [] : [cat.value],
-                  }))
+                  })
                 }
                 className={cn(
                   "rounded-full border px-4 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
@@ -162,7 +244,7 @@ export function FilterableCarGrid({
         </div>
 
         <div className="w-full">
-          <CarFilters onFilterChange={setFilters} />
+          <CarFilters value={filters} onChange={updateFilters} />
         </div>
 
         <div className="w-full">
@@ -171,6 +253,9 @@ export function FilterableCarGrid({
               <div className="mb-4 flex flex-col gap-1 text-sm text-muted-foreground sm:flex-row sm:items-center sm:justify-between">
                 <span>
                   Showing {filteredCars.length} of {initialCars.length} vehicles
+                  {hiddenByDates > 0 && fromParam
+                    ? ` · ${hiddenByDates} already booked for your dates`
+                    : ""}
                 </span>
                 {(pickupLocationParam || dropoffLocationParam || fromParam) && (
                   <span className="text-xs">
@@ -224,7 +309,11 @@ export function FilterableCarGrid({
             <EmptyState
               icon={CarIcon}
               title="No Vehicles Found"
-              description="Try adjusting your filters to find the perfect car for your journey."
+              description={
+                fromParam
+                  ? "No cars match these filters for your dates. Try other dates or clear a filter."
+                  : "Try adjusting your filters to find the perfect car for your journey."
+              }
             />
           )}
         </div>

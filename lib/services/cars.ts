@@ -75,3 +75,25 @@ export async function deleteCar(id: string): Promise<void> {
 
   if (error) throw new Error(`deleteCar: ${error.message}`);
 }
+
+/**
+ * IDs of cars already booked (pending or confirmed) for a date range.
+ * Runs as a database function so anonymous visitors never read booking rows.
+ * Returns an empty list on failure: the fleet still shows rather than failing the page.
+ */
+export async function getUnavailableCarIds(
+  from: string,
+  to: string,
+): Promise<string[]> {
+  const supabase = createPublicClient();
+  const { data, error } = await supabase.rpc("unavailable_car_ids", {
+    p_from: from,
+    p_to: to,
+  });
+
+  if (error) {
+    console.error(`[cars] getUnavailableCarIds failed: ${error.message}`);
+    return [];
+  }
+  return (data as string[] | null) ?? [];
+}
