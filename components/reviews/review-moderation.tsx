@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { StarRating } from "@/components/reviews/star-rating";
 import { fetchPendingReviews, moderateReview, type PendingReview } from "@/lib/actions/reviews";
 
-/** Staff queue for approving or rejecting customer reviews. Hidden when there is nothing pending. */
+/** Staff queue for approving or rejecting customer reviews. Shows an empty state when nothing is waiting. */
 export function ReviewModeration() {
   const [items, setItems] = useState<PendingReview[]>([]);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -36,13 +36,18 @@ export function ReviewModeration() {
     }
   };
 
-  if (!loaded || items.length === 0) return null;
+  if (!loaded) return null;
 
   return (
-    <section className="mx-auto mt-10 w-full max-w-5xl px-4 sm:px-6" aria-labelledby="review-queue-heading">
+    <section className="mx-auto mt-6 w-full max-w-7xl px-4 sm:px-6 lg:px-8" aria-labelledby="review-queue-heading">
       <h2 id="review-queue-heading" className="mb-4 text-xl font-bold tracking-tight">
-        Reviews awaiting approval ({items.length})
+        Reviews awaiting approval{items.length > 0 ? ` (${items.length})` : ""}
       </h2>
+      {items.length === 0 && (
+        <p className="rounded-xl border border-dashed border-border p-6 text-sm text-muted-foreground">
+          No reviews are waiting. New reviews appear here before they are published.
+        </p>
+      )}
       <ul className="space-y-3">
         {items.map((item) => (
           <li key={item.id} className="rounded-xl border border-border bg-card p-4">

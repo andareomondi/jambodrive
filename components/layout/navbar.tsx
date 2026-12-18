@@ -4,7 +4,7 @@ import Link from "next/link";
 import { AppImage } from "@/components/ui/app-image";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
-import { useState, useEffect, useMemo, useCallback, useRef } from "react";
+import { useState, useEffect, useMemo, useCallback, useRef, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Menu,
@@ -19,6 +19,10 @@ import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import type { User } from "@supabase/supabase-js";
 import { surfaceUrl } from "@/lib/routing/surfaces";
+
+/** Staff and shop subdomains have no hero image, so the navbar never floats over their content. */
+const NON_HERO_SUBDOMAINS = new Set(["shop", "admin", "facilitator"]);
+const noopSubscribe = () => () => {};
 
 const TRANSPARENT_ROUTES = new Set([
   "/",
@@ -160,7 +164,14 @@ export function Navbar() {
   const isFacilitator = role === "facilitator" || isAdmin;
   const hasStaffAccess = isAdmin || isFacilitator;
 
-  const isTransparentRoute = TRANSPARENT_ROUTES.has(pathname);
+  // On a subdomain, "/" is that service's home. Only hero hosts get the floating navbar.
+  const hostLabel = useSyncExternalStore(
+    noopSubscribe,
+    () => window.location.hostname.split(".")[0],
+    () => "",
+  );
+  const onHeroHost = !NON_HERO_SUBDOMAINS.has(hostLabel);
+  const isTransparentRoute = TRANSPARENT_ROUTES.has(pathname) && onHeroHost;
   const transparentOverlay = isTransparentRoute && !scrolled && !isOpen;
 
   const desktopNavLinkClass = cn(

@@ -82,6 +82,7 @@ async function AdminContent() {
       <div className="mx-auto w-full max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
         <BackToHome />
       </div>
+      <ReviewModeration />
       <AdminDashboardClient
         initialCars={cars}
         initialBookings={bookings}
@@ -103,7 +104,6 @@ async function AdminContent() {
             : undefined
         }
       />
-      <ReviewModeration />
     </>
   );
 }

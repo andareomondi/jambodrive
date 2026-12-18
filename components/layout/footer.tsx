@@ -112,8 +112,8 @@ export function Footer() {
                 <Link
                   href={surfaceUrl("weddings")}
                   prefetch={true}
-                  className="text-muted-foreground hover:text-accent transition-colors cursor-not-allowed"
-                  title="Planning Your Wedding? We Got You Covered!s"
+                  className="text-muted-foreground hover:text-accent transition-colors"
+                  title="Planning your wedding? We can help"
                 >
                   Wedding Events
                 </Link>
@@ -124,18 +124,12 @@ export function Footer() {
                   className="text-muted-foreground hover:text-accent transition-colors"
                   title="Explore tours and excursions"
                 >
-                  Tours And Excursions
+                  Tours and excursions
                 </Link>
               </li>
-              <li>
-                <Link
-                  href="#"
-                  prefetch={false}
-                  className="text-muted-foreground hover:text-accent transition-colors cursor-not-allowed"
-                  title="Coming Soon"
-                >
-                  Hotel Transfers
-                </Link>
+              <li className="flex items-center gap-2 text-muted-foreground">
+                Hotel Transfers
+                <span className="rounded-full bg-secondary px-2 py-0.5 text-xs">Coming soon</span>
               </li>
             </ul>
           </div>

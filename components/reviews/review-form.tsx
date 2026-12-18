@@ -4,7 +4,8 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { submitReview } from "@/lib/actions/reviews";
-import { StarRating } from "@/components/reviews/star-rating";
+import { cn } from "@/lib/utils";
+import { Star } from "lucide-react";
 
 interface ReviewFormProps {
   bookingId: string;
@@ -56,7 +57,13 @@ export function ReviewForm({ bookingId, carName, onSubmitted }: ReviewFormProps)
             onClick={() => setRating(star)}
             className="rounded p-0.5 focus:outline-none focus:ring-2 focus:ring-accent/50"
           >
-            <StarRating value={rating >= star ? 5 : 0} size={24} />
+            <Star
+              aria-hidden="true"
+              className={cn(
+                "h-7 w-7 transition-colors",
+                rating >= star ? "fill-accent text-accent" : "text-muted-foreground/40 hover:text-accent/60",
+              )}
+            />
           </button>
         ))}
       </div>

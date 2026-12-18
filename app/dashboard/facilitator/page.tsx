@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { FacilitatorClient } from "@/components/facilitator/facilitator-client";
 import type { Metadata } from "next";
 import { BackToHome } from "@/components/layout/back-to-home";
+import { ReviewModeration } from "@/components/reviews/review-moderation";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +66,7 @@ async function FacilitatorContent() {
       <div className="mx-auto w-full max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
         <BackToHome />
       </div>
+      <ReviewModeration />
       <FacilitatorClient
         initialBookings={bookingsResult.data ?? []}
         initialAirportPickups={pickupsResult.data ?? []}
