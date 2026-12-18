@@ -42,6 +42,7 @@ export interface StaffProduct {
   description: string;
   photo_url: string | null;
   lead_time_days: number;
+  category: string | null;
   active: boolean;
   options: StaffOption[];
 }
@@ -373,6 +374,7 @@ function ProductEditor({
   const [description, setDescription] = useState(product?.description ?? "");
   const [photoUrl, setPhotoUrl] = useState<string | null>(product?.photo_url ?? null);
   const [leadTime, setLeadTime] = useState(String(product?.lead_time_days ?? 7));
+  const [category, setCategory] = useState(product?.category ?? "");
   const [active, setActive] = useState(product?.active ?? true);
   const [options, setOptions] = useState<EditableOption[]>(
     product?.options.map((o) => ({ key: o.id, id: o.id, kind: o.kind, label: o.label, price: String(o.price), active: o.active })) ?? [
@@ -403,6 +405,7 @@ function ProductEditor({
       description,
       photoUrl,
       leadTimeDays: Number(leadTime),
+      category: category.trim() || null,
       active,
       options: options.map((o) => ({
         id: o.id,
@@ -449,6 +452,12 @@ function ProductEditor({
           <Label htmlFor="p-lead" className="text-sm font-semibold">Lead time (days)</Label>
           <Input id="p-lead" type="number" min={1} max={90} value={leadTime} onChange={(e) => setLeadTime(e.target.value)} className="h-10 rounded-xl" />
         </div>
+      </div>
+
+      <div className="space-y-1.5">
+        <Label htmlFor="p-category" className="text-sm font-semibold">Category</Label>
+        <Input id="p-category" value={category} maxLength={60} placeholder="e.g. Beadwork, Leather, Home" onChange={(e) => setCategory(e.target.value)} className="h-10 rounded-xl" />
+        <p className="text-xs text-muted-foreground">Shoppers filter the shop by category. Leave blank to keep it out of the filters.</p>
       </div>
 
       <div className="space-y-1.5">

@@ -29,6 +29,8 @@ export interface ShopProduct {
   description: string;
   photo_url: string | null;
   lead_time_days: number;
+  category: string | null;
+  created_at: string;
   vendor: ShopVendor;
   options: ShopOption[];
 }
@@ -41,7 +43,7 @@ export interface ShopSettings {
 type Row = Record<string, unknown>;
 
 const PRODUCT_SELECT =
-  "id, slug, name, description, photo_url, lead_time_days, active, vendor:shop_vendors(id, name, story, photo_url, active), options:shop_product_options(id, kind, label, price, sort_order, active)";
+  "id, slug, name, description, photo_url, lead_time_days, category, created_at, active, vendor:shop_vendors(id, name, story, photo_url, active), options:shop_product_options(id, kind, label, price, sort_order, active)";
 
 function toProduct(row: Row): ShopProduct | null {
   const vendor = row.vendor as (ShopVendor & { active: boolean }) | null;
@@ -58,6 +60,8 @@ function toProduct(row: Row): ShopProduct | null {
     description: row.description as string,
     photo_url: (row.photo_url as string | null) ?? null,
     lead_time_days: row.lead_time_days as number,
+    category: (row.category as string | null) ?? null,
+    created_at: row.created_at as string,
     vendor: {
       id: vendor.id,
       name: vendor.name,

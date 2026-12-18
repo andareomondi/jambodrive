@@ -59,6 +59,7 @@ export interface ShopProductInput {
   description: string;
   photoUrl: string | null;
   leadTimeDays: number;
+  category?: string | null;
   active: boolean;
   options: ShopOptionInput[];
 }
@@ -299,6 +300,7 @@ export async function saveShopProduct(input: ShopProductInput): Promise<ActionRe
       description: cleanText(input.description, 4000),
       photo_url: input.photoUrl || null,
       lead_time_days: leadTime,
+      category: cleanText(input.category ?? "", 60) || null,
       active: Boolean(input.active),
       updated_at: now,
     };

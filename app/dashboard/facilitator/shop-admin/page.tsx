@@ -18,7 +18,7 @@ export default async function FacilitatorShopPage() {
     supabase.from("shop_vendors").select("id, name, story, photo_url, active").order("name"),
     supabase
       .from("shop_products")
-      .select("id, vendor_id, slug, name, description, photo_url, lead_time_days, active, options:shop_product_options(id, kind, label, price, sort_order, active)")
+      .select("id, vendor_id, slug, name, description, photo_url, lead_time_days, category, active, options:shop_product_options(id, kind, label, price, sort_order, active)")
       .order("name"),
     supabase
       .from("shop_orders")
