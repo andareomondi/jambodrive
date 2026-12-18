@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, type ReactNode } from "react";
 import { useReducedMotion } from "framer-motion";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, ShoppingBag } from "lucide-react";
 import { AppImage } from "@/components/ui/app-image";
 import { surfaceUrl } from "@/lib/routing/surfaces";
 import type { ListedService, ServiceKey } from "@/lib/platform/registry";
@@ -213,6 +213,45 @@ function GalleryTile({ service, images }: { service: ListedService; images: stri
   );
 }
 
+;
+/** The shop: a warm card with real product photos, so it reads as a shop rather than a placeholder. */
+function ShopTile({ service, photos }: { service: ListedService; photos: string[] }) {
+  const shown = photos.slice(0, 3);
+  return (
+    <Tile service={service} className="min-h-[20rem] border border-border bg-card lg:col-span-6">
+      <Go />
+      <div className="grid flex-1 gap-6 p-6 sm:p-8 md:grid-cols-[1fr_1.2fr] md:items-end">
+        <div className="flex flex-col justify-end">
+          <span className="mb-5 flex h-11 w-11 items-center justify-center rounded-2xl bg-accent/10 text-accent">
+            <ShoppingBag className="h-5 w-5" aria-hidden />
+          </span>
+          <h3 className="font-display text-3xl font-medium leading-tight text-foreground sm:text-4xl">{service.name}</h3>
+          <p className="mt-1 text-base font-medium text-accent">{service.tagline}</p>
+          <p className="mt-3 max-w-md text-sm leading-6 text-muted-foreground">{service.description}</p>
+        </div>
+        <div className="grid grid-cols-3 gap-3" aria-hidden="true">
+          {(shown.length ? shown : [null, null, null]).map((src, i) => (
+            <div
+              key={src ?? `empty-${i}`}
+              className={`relative overflow-hidden rounded-2xl bg-muted ${i === 1 ? "mt-6" : ""} aspect-[3/4]`}
+            >
+              {src && (
+                <AppImage
+                  src={src}
+                  alt=""
+                  fill
+                  sizes="(min-width: 1024px) 14vw, 30vw"
+                  className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                />
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    </Tile>
+  );
+}
+
 function PlainTile({ service }: { service: ListedService }) {
   return (
     <Tile service={service} className="min-h-[16rem] border border-border bg-card lg:col-span-2">
@@ -226,7 +265,15 @@ function PlainTile({ service }: { service: ListedService }) {
   );
 }
 
-export function ServiceGrid({ services, galleryImages }: { services: ListedService[]; galleryImages: string[] }) {
+export function ServiceGrid({
+  services,
+  galleryImages,
+  shopPhotos = [],
+}: {
+  services: ListedService[];
+  galleryImages: string[];
+  shopPhotos?: string[];
+}) {
   const render = (service: ListedService) => {
     const key: ServiceKey = service.key;
     switch (key) {
@@ -240,6 +287,8 @@ export function ServiceGrid({ services, galleryImages }: { services: ListedServi
         return <ToursTile key={key} service={service} />;
       case "gallery":
         return <GalleryTile key={key} service={service} images={galleryImages} />;
+      case "shop":
+        return <ShopTile key={key} service={service} photos={shopPhotos} />;
       default:
         return <PlainTile key={key} service={service} />;
     }

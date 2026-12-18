@@ -12,6 +12,7 @@ import {
   Heart,
   Plane,
   Plus,
+  ShoppingBag,
   User,
 } from "lucide-react";
 import { AppImage } from "@/components/ui/app-image";
@@ -24,6 +25,7 @@ import { EditProfileModal } from "@/components/modals/edit-profile-modal";
 import { PaystackPaymentDialog } from "@/components/booking/paystack-payment-dialog";
 import { PayConfirmModal } from "@/components/dashboard/pay-confirm-modal";
 import { ServiceOverview } from "@/components/dashboard/service-overview";
+import { ShopOrdersList } from "@/components/shop/shop-orders-list";
 import {
   AirportTable,
   CarHireTable,
@@ -44,6 +46,7 @@ import { createClient } from "@/lib/supabase/client";
 import { downloadWeddingAgreement } from "@/lib/reports/generate-wedding-agreement";
 import { useMpesaPayment, type MpesaWatch, type MpesaOutcome } from "@/hooks/use-mpesa-payment";
 import type { CustomerTourRequest } from "@/lib/services/tours";
+import type { ShopOrderRow } from "@/lib/services/shop";
 import type {
   AirportPickup,
   Booking,
@@ -59,6 +62,8 @@ interface DashboardClientProps {
   weddingEventLoadError?: string;
   tourRequests: CustomerTourRequest[];
   tourLoadError?: string;
+  shopOrders: ShopOrderRow[];
+  shopLoadError?: string;
 }
 
 /** Everything the single payment engine needs to pay one record. */
@@ -112,9 +117,16 @@ const SERVICE_META: Record<ServiceKey, { label: string; empty: string; body: str
     cta: "Explore tours",
     href: surfaceUrl("tours"),
   },
+  shop: {
+    label: "Shop",
+    empty: "No shop orders yet",
+    body: "Handmade goods from Maasai Market makers. Your orders, their progress and any return requests appear here.",
+    cta: "Browse the shop",
+    href: surfaceUrl("shop"),
+  },
 };
 
-const SERVICE_ICON = { car: CarIcon, airport: Plane, wedding: Heart, tours: Compass };
+const SERVICE_ICON = { car: CarIcon, airport: Plane, wedding: Heart, tours: Compass, shop: ShoppingBag };
 
 /** Realtime watch configuration for each payment kind. Matches what the payment engine writes. */
 function watchFor(target: PayTarget): MpesaWatch {
@@ -159,6 +171,8 @@ export function DashboardClient({
   weddingEventLoadError,
   tourRequests: initialTourRequests,
   tourLoadError,
+  shopOrders,
+  shopLoadError,
 }: DashboardClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -436,6 +450,7 @@ export function DashboardClient({
     airport: airportPickups.length,
     wedding: weddingEventRequests.length,
     tours: tourRequests.length,
+    shop: shopOrders.length,
   };
   const attention: Record<ServiceKey, number> = useMemo(
     () => ({
@@ -443,6 +458,8 @@ export function DashboardClient({
       airport: airportPickups.filter((p) => needsAttention(airportAction(p))).length,
       wedding: weddingEventRequests.filter((r) => needsAttention(weddingAction(r))).length,
       tours: tourRequests.filter((r) => needsAttention(tourAction(r))).length,
+      // Shop orders are paid at checkout, so nothing in the dashboard needs a payment action.
+      shop: 0,
     }),
     [bookings, airportPickups, weddingEventRequests, tourRequests],
   );
@@ -464,7 +481,8 @@ export function DashboardClient({
 
   const meta = SERVICE_META[service];
   const hasRecords = counts[service] > 0;
-  const loadError = service === "wedding" ? weddingEventLoadError : service === "tours" ? tourLoadError : undefined;
+  const loadError =
+    service === "wedding" ? weddingEventLoadError : service === "tours" ? tourLoadError : service === "shop" ? shopLoadError : undefined;
 
   return (
     <div className="min-h-screen bg-background">
@@ -527,13 +545,13 @@ export function DashboardClient({
           </h2>
           <ServiceOverview
             items={SERVICE_KEYS.map((key) => {
-              const total = { car: bookings.length, airport: airportPickups.length, wedding: weddingEventRequests.length, tours: tourRequests.length }[key];
+              const total = { car: bookings.length, airport: airportPickups.length, wedding: weddingEventRequests.length, tours: tourRequests.length, shop: shopOrders.length }[key];
               const waiting = attention[key];
               return {
                 key,
                 label: SERVICE_META[key].label,
                 figure: total,
-                caption: waiting > 0 ? "Waiting for your action" : total > 0 ? "Up to date" : SERVICE_META[key].empty,
+                caption: waiting > 0 ? "Waiting for your action" : total > 0 ? (key === "shop" ? "Orders in progress or delivered" : "Up to date") : SERVICE_META[key].empty,
                 attention: waiting,
                 href: `?service=${key}#services-heading`,
               };
@@ -708,8 +726,10 @@ export function DashboardClient({
                       onPay={(request) => openPayment(weddingTarget(request))}
                       onAgreement={(request) => void downloadAgreement(request)}
                     />
-                  ) : (
+                  ) : service === "tours" ? (
                     <ToursTable requests={tourRequests} />
+                  ) : (
+                    <ShopOrdersList orders={shopOrders} />
                   )
                 ) : (
                   <div className="flex flex-col items-center p-12 text-center">

@@ -4,16 +4,19 @@ import { listedServices } from "@/lib/platform/registry";
 import { surfaceUrl } from "@/lib/routing/surfaces";
 import { getRecentApprovedReviews } from "@/lib/services/reviews";
 import { getGalleryEvents } from "@/lib/services/gallery";
+import { getShopProducts } from "@/lib/services/shop";
 import { ServiceGrid } from "@/components/hub/service-grid";
 import { StarRating } from "@/components/reviews/star-rating";
 
 /** The group landing page: the Cosmara mark, what the group is, and one card per service. */
 export async function GroupHub() {
   const services = listedServices();
-  const [recentReviews, galleryEvents] = await Promise.all([
+  const [recentReviews, galleryEvents, shopProducts] = await Promise.all([
     getRecentApprovedReviews(6),
     getGalleryEvents(0, 12).catch(() => []),
+    getShopProducts().catch(() => []),
   ]);
+  const shopPhotos = shopProducts.map((product) => product.photo_url).filter((url): url is string => Boolean(url));
   const galleryImages = galleryEvents.map((event) => event.image_url).filter(Boolean);
 
   return (
@@ -29,7 +32,7 @@ export async function GroupHub() {
             Each service has its own page, and your Cosmara account works in all of them.
           </p>
         </div>
-        <ServiceGrid services={services} galleryImages={galleryImages} />
+        <ServiceGrid services={services} galleryImages={galleryImages} shopPhotos={shopPhotos} />
       </section>
 
       {recentReviews.length > 0 && (

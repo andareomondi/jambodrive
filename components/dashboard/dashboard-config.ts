@@ -5,8 +5,8 @@ import { EXPIRED_BOOKING_REASON } from "@/lib/constants/booking-status";
 export const SUPPORT_NUMBER = "254758500943";
 export const SUPPORT_HREF = `tel:+${SUPPORT_NUMBER}`;
 
-export type ServiceKey = "car" | "airport" | "wedding" | "tours";
-export const SERVICE_KEYS: ServiceKey[] = ["car", "airport", "wedding", "tours"];
+export type ServiceKey = "car" | "airport" | "wedding" | "tours" | "shop";
+export const SERVICE_KEYS: ServiceKey[] = ["car", "airport", "wedding", "tours", "shop"];
 
 /** What the customer can do on a record right now. Computed from the record, never guessed in the UI. */
 export type RecordAction =

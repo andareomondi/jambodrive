@@ -19,7 +19,7 @@ export interface ServiceOverviewItem {
  */
 export function ServiceOverview({ items }: { items: ServiceOverviewItem[] }) {
   return (
-    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+    <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
       {items.map((item) => {
         const waiting = item.attention > 0;
         return (

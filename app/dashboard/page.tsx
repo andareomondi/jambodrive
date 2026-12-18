@@ -8,6 +8,7 @@ import {
 } from "@/lib/services/bookings";
 import { getUserWeddingEventRequests } from "@/lib/actions/wedding-events";
 import { getUserTourRequests } from "@/lib/services/tours";
+import { getCustomerShopOrders } from "@/lib/services/shop";
 import { DashboardClient } from "@/components/dashboard/dashboard-client";
 import type { Metadata } from "next";
 import { BackToHome } from "@/components/layout/back-to-home";
@@ -18,7 +19,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
   title: "My Dashboard",
   description:
-    "Manage your profile, car hire bookings, airport pickups, and wedding transport enquiries.",
+    "Manage your profile, car hire bookings, airport pickups, wedding transport enquiries, tours and shop orders.",
   robots: { index: false, follow: false },
 };
 
@@ -34,7 +35,7 @@ async function DashboardContent() {
     redirect("/auth/login");
   }
 
-  const [profile, bookings, airportPickups, weddingEventResult, tourResult] =
+  const [profile, bookings, airportPickups, weddingEventResult, tourResult, shopResult] =
     await Promise.all([
       getProfileById(user.id),
       getUserBookings(user.id),
@@ -54,6 +55,13 @@ async function DashboardContent() {
         (loadError: unknown) => {
           console.error("[DashboardPage] could not load tour requests:", loadError);
           return { requests: [], error: true as const };
+        },
+      ),
+      getCustomerShopOrders().then(
+        (orders) => ({ orders, error: false as const }),
+        (loadError: unknown) => {
+          console.error("[DashboardPage] could not load shop orders:", loadError);
+          return { orders: [], error: true as const };
         },
       ),
     ]);
@@ -76,6 +84,10 @@ async function DashboardContent() {
         tourRequests={tourResult.requests}
         tourLoadError={
           tourResult.error ? "Tour requests could not be loaded. Please try again later." : undefined
+        }
+        shopOrders={shopResult.orders}
+        shopLoadError={
+          shopResult.error ? "Shop orders could not be loaded. Please try again later." : undefined
         }
       />
       <MyTripReviews />
