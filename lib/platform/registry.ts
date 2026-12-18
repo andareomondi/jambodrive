@@ -14,6 +14,7 @@ export const SERVICE_KEYS = [
   "weddings",
   "tours",
   "gallery",
+  "shop",
   "admin",
   "facilitator",
 ] as const;
@@ -101,6 +102,17 @@ export const SERVICES: Record<ServiceKey, ServiceDefinition> = {
     description: "See our vehicles and past events before you book.",
     listed: true,
     icon: "image",
+  },
+  shop: {
+    name: "Shop",
+    subdomain: "shop",
+    status: "live",
+    basePath: "/shop",
+    tagline: "Handmade goods from Maasai Market makers",
+    description:
+      "Order handmade products from Maasai Market makers in size or colour options, made to order and delivered across Kenya or collected from our office.",
+    listed: true,
+    icon: "bag",
   },
   admin: {
     name: "Admin",

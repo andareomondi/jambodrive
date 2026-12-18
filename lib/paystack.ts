@@ -9,6 +9,7 @@ const PAID_KIND_LABELS: Record<PaymentKind, string> = {
   wedding: "Wedding transport",
   tour: "Tour",
   facilitator: "Facilitator fee",
+  shop: "Shop order",
 };
 
 /**
@@ -28,6 +29,7 @@ export const PAYMENT_KINDS = [
   "wedding",
   "tour",
   "facilitator",
+  "shop",
 ] as const;
 export type PaymentKind = (typeof PAYMENT_KINDS)[number];
 
@@ -88,7 +90,11 @@ interface Settlement {
 
 interface RecordConfig {
   table:
-    "bookings" | "airport_pickups" | "wedding_event_requests" | "tour_requests";
+    | "bookings"
+    | "airport_pickups"
+    | "wedding_event_requests"
+    | "tour_requests"
+    | "shop_orders";
   /** Whose record it is, for the authorisation check. Null means anyone may pay it. */
   ownerColumn: "profile_id" | "customer_id" | null;
   select: string;
@@ -270,6 +276,36 @@ export const PAYSTACK_RECORD_CONFIG: Record<PaymentKind, RecordConfig> = {
     failed: (reason) => ({
       additional_fee_status: "failed",
       additional_fee_reason: reason,
+    }),
+  },
+  shop: {
+    table: "shop_orders",
+    ownerColumn: "customer_id",
+    select:
+      "id, customer_id, status, payment_status, total_amount, paid_amount, checkout_request_id, mpesa_receipt_number, payment_failure_reason",
+    statusColumn: "payment_status",
+    pendingValue: "pending",
+    paidValue: "paid",
+    failedValue: "failed",
+    receiptColumn: "mpesa_receipt_number",
+    amountColumn: "paid_amount",
+    reasonColumn: "payment_failure_reason",
+    due: (row) => toNumber(row.total_amount),
+    opened: (reference) => ({
+      payment_status: "pending",
+      checkout_request_id: reference,
+      payment_failure_reason: OPENED_REASON,
+    }),
+    paid: (s) => ({
+      payment_status: "paid",
+      paid_amount: s.amount,
+      mpesa_receipt_number: s.reference,
+      mpesa_transaction_date: s.paidAt,
+      payment_failure_reason: null,
+    }),
+    failed: (reason) => ({
+      payment_status: "failed",
+      payment_failure_reason: reason,
     }),
   },
 };

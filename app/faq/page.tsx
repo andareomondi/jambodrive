@@ -19,6 +19,31 @@ export const metadata: Metadata = {
 
 const faqs = [
   {
+    question: "What is the Cosmara shop?",
+    answer:
+      "The shop sells handmade goods from Maasai Market makers. Each product page tells you who made it and their story. Pick a size or colour where options are offered, choose courier delivery or pickup from our office, and pay in full upfront.",
+  },
+  {
+    question: "Are shop items in stock?",
+    answer:
+      "No. Every item is made to order, so there is no stock to pick from. Each product page shows its lead time, the time we need to make it before it is ready to dispatch.",
+  },
+  {
+    question: "How much does shop delivery cost?",
+    answer:
+      "Courier delivery to anywhere in Kenya is a flat fee, shown at checkout before you pay. You can also collect your order from our office for no delivery fee.",
+  },
+  {
+    question: "How do I track my shop order?",
+    answer:
+      "Sign in and open My Orders from the shop. You can see each step of your order, from being made to packed, dispatched and delivered or collected, and the courier tracking number once your order has been dispatched.",
+  },
+  {
+    question: "Can I return a shop item?",
+    answer:
+      "Items are made to order, so we cannot accept returns for change of mind. If your item arrives faulty, request a refund or exchange from My Orders within 7 days of delivery.",
+  },
+  {
     question: "What is Cosmara Group?",
     answer:
       "Cosmara Group is a family of services under one name: car hire, airport pickups, wedding transport, tours and excursions, and more to come. Each service has its own page, and one Cosmara account works across all of them.",

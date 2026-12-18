@@ -21,11 +21,11 @@ import { openPaystackCheckout } from "@/lib/paystack-inline";
  *     settles the payment. Pending and unknown values keep it open.
  */
 
-export type MpesaPaymentType = "booking" | "airport" | "wedding" | "tour" | "facilitator";
+export type MpesaPaymentType = "booking" | "airport" | "wedding" | "tour" | "facilitator" | "shop";
 export type MpesaPhase = "idle" | "processing" | "waiting" | "success" | "failed";
 
 export interface MpesaWatch {
-  table: "bookings" | "airport_pickups" | "wedding_event_requests" | "tour_requests";
+  table: "bookings" | "airport_pickups" | "wedding_event_requests" | "tour_requests" | "shop_orders";
   id: string;
   /** Column that carries the payment outcome, e.g. "status" or "payment_status". */
   statusColumn: string;

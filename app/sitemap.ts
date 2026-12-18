@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { getAvailableCars } from "@/lib/services/cars";
 import { SERVICES, SERVICE_KEYS } from "@/lib/platform/registry";
 import { surfaceUrl } from "@/lib/routing/surfaces";
+import { getShopProducts } from "@/lib/services/shop";
 
 const CAR_CATEGORIES = [
   "compact",
@@ -42,6 +43,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   for (const key of SERVICE_KEYS) {
     if (SERVICES[key].status !== "live" || !SERVICES[key].listed) continue;
     routes.push(entry(surfaceUrl(key), 0.9, "weekly"));
+  }
+
+  try {
+    const products = await getShopProducts();
+    routes.push(
+      ...products.map((product) =>
+        entry(surfaceUrl("shop", `/${encodeURIComponent(product.slug)}`), 0.6, "weekly"),
+      ),
+    );
+  } catch {
+    // Shop products are optional in the sitemap; skip if the database is unreachable.
   }
 
   routes.push(

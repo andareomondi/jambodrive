@@ -104,12 +104,17 @@ export default function TermsPage() {
         "Photos in our gallery show our vehicles and past events for information only. Vehicles may differ from those shown in the photos. You may not copy, reproduce, or use our images without written permission from Cosmara Group.",
     },
     {
-      title: "21. Liability",
+      title: "21. Shop Orders",
+      content:
+        "Shop products are made to order by our makers, so each product has a lead time shown on its page and nothing is held in stock. Orders are paid in full upfront through Paystack or M-Pesa and are processed once payment is confirmed. Delivery is by courier at the flat fee shown at checkout, or free of charge when you collect from our office. Each order moves through being made, packed, dispatched and delivered or collected, and we will tell you when it is dispatched. Because items are made to order, they cannot be returned for change of mind. If an item arrives faulty, you may ask for a refund or an exchange within 7 days of delivery, and we will decide the resolution after checking the item. Lead times are estimates and may change for reasons outside our control; we will tell you if that happens.",
+    },
+    {
+      title: "22. Liability",
       content:
         "To the extent permitted by law, Cosmara Group is not liable for indirect or consequential losses arising from the use of our services. Our liability for any claim is limited to the amount you paid for the service concerned. Nothing in these terms limits liability that cannot be limited under Kenyan law.",
     },
     {
-      title: "22. Changes to These Terms",
+      title: "23. Changes to These Terms",
       content:
         "Cosmara Group may update these terms. The updated terms take effect when posted on our website. Continued use of our services after an update means you accept the changes.",
     },

@@ -5,7 +5,7 @@ import { BackToHome } from "@/components/layout/back-to-home";
 export const metadata: Metadata = {
   title: "Privacy Policy | Cosmara Group",
   description:
-    "How Cosmara Group collects, uses, stores and protects your personal information across car hire, airport pickups, wedding transport and tours.",
+    "How Cosmara Group collects, uses, stores and protects your personal information across car hire, airport pickups, wedding transport, tours and the Cosmara shop.",
 };
 
 const LAST_UPDATED = "December 2026";
@@ -14,7 +14,7 @@ const sections: { title: string; paragraphs: string[] }[] = [
   {
     title: "1. Who we are",
     paragraphs: [
-      "Cosmara Group operates car hire, airport pickups, wedding transport and tours in Kenya under the Cosmara name. This policy explains how Cosmara Group, as the data controller, handles personal information when you use our website, create an account, make a booking or contact us.",
+      "Cosmara Group operates car hire, airport pickups, wedding transport, tours and the Cosmara shop in Kenya under the Cosmara name. This policy explains how Cosmara Group, as the data controller, handles personal information when you use our website, create an account, make a booking or contact us.",
       "If you have questions about this policy or your data, contact cosmaragroup@gmail.com.",
     ],
   },
@@ -23,6 +23,7 @@ const sections: { title: string; paragraphs: string[] }[] = [
     paragraphs: [
       "Account details: your name, email address, phone number and password. Your password is handled by our sign-in provider; we never see it in plain text. If you sign in with Google, we receive the name and email address on your Google account and do not receive your Google password.",
       "Booking details: the vehicle or service you chose, pickup and return dates and locations, the number of passengers or vehicles, any extras you select, and the price and payment status.",
+      "Shop orders: the products, sizes or colours you chose, the name and phone number of the person collecting or receiving the order, and, for courier delivery, the town and address to deliver to. We also keep the order's progress, any tracking number, and any return request you make.",
       "Payment details: your phone number when you pay by M-Pesa, and the payment reference and amount returned by our payment processor. We do not store card numbers. Card details are entered on the payment processor's own page.",
       "Reviews and enquiries: the rating, review text, wedding or tour request details, and any messages you send through our contact form.",
       "Technical information: basic device and browser details needed to keep the site working and secure.",
@@ -39,7 +40,7 @@ const sections: { title: string; paragraphs: string[] }[] = [
     title: "4. Who we share it with",
     paragraphs: [
       "We share information only with the service providers we need to run the site and deliver your service:",
-      "Supabase, which hosts our database and sign-in system. Paystack, which processes payments. Resend, which sends our emails. Cloudflare Turnstile, which checks that forms are filled in by people rather than automated tools. Our drivers, facilitators and vehicle partners, but only the details needed for your trip.",
+      "Supabase, which hosts our database and sign-in system. Paystack, which processes payments. Resend, which sends our emails. Cloudflare Turnstile, which checks that forms are filled in by people rather than automated tools. Our drivers, facilitators and vehicle partners, but only the details needed for your trip. Courier companies, for shop orders sent by courier: they receive the recipient's name, phone number and delivery address.",
       "We do not sell your personal information. We may disclose information where the law requires it.",
     ],
   },

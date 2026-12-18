@@ -7,7 +7,7 @@ import { ADMIN_ROLES, STAFF_ROLES } from "@/lib/auth/roles";
 import type { ProfileRole } from "@/types";
 
 /** Services anyone can browse without signing in. Admin and operations are staff-only. */
-const PUBLIC_SERVICES: ServiceKey[] = ["cars", "airport", "weddings", "tours", "gallery"];
+const PUBLIC_SERVICES: ServiceKey[] = ["cars", "airport", "weddings", "tours", "gallery", "shop"];
 
 /** Paths anyone can open without signing in, as seen by the app (after host routing). */
 const PUBLIC_ROUTES = new Set([
@@ -27,7 +27,7 @@ const PUBLIC_ROUTES = new Set([
   "/auth/error",
 ]);
 
-const PUBLIC_PREFIXES = ["/cars/", "/api/paystack/", "/_next/", "/favicon", "/hero/", "/car/"];
+const PUBLIC_PREFIXES = ["/cars/", "/shop/", "/api/paystack/", "/_next/", "/favicon", "/hero/", "/car/"];
 
 const AUTH_ONLY_ROUTES = new Set(["/auth/login", "/auth/sign-up", "/auth/forgot-password"]);
 

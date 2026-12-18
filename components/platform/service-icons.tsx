@@ -1,5 +1,6 @@
 import {
   Car,
+  ShoppingBag,
   ClipboardCheck,
   Heart,
   Image as ImageIcon,
@@ -18,6 +19,7 @@ const ICONS: Record<string, LucideIcon> = {
   image: ImageIcon,
   shield: Shield,
   clipboard: ClipboardCheck,
+  bag: ShoppingBag,
 };
 
 /** The icon for a registry icon key. Unknown keys get a neutral sparkle, so a new service never breaks the page. */
