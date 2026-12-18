@@ -124,3 +124,19 @@
     animation: none;
   }
 }
+
+/* Photos drift slightly as they scroll past. Scale keeps the edges covered. */
+@keyframes photo-drift {
+  from { transform: translate3d(0, -5%, 0) scale(1.1); }
+  to { transform: translate3d(0, 5%, 0) scale(1.1); }
+}
+@supports (animation-timeline: view()) {
+  .scroll-parallax {
+    animation: photo-drift linear both;
+    animation-timeline: view();
+    animation-range: cover;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .scroll-parallax { animation: none; }
+}
