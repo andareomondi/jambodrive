@@ -62,7 +62,6 @@ export function OrderCard({ order }: { order: ShopOrderRow }) {
     <article className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-7">
       <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{order.vendor_name}</p>
           <h2 className="mt-1 text-lg font-semibold">{order.product_name}</h2>
           <p className="text-sm text-muted-foreground">
             {order.option_label} × {order.quantity} · KES {total}

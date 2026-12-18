@@ -21,7 +21,6 @@ export function ShopProductCard({ product }: { product: ShopProduct }) {
         ) : null}
       </div>
       <div className="mt-3 space-y-1">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{product.vendor.name}</p>
         <h3 className="font-semibold leading-snug text-foreground group-hover:underline underline-offset-4">
           {product.name}
         </h3>

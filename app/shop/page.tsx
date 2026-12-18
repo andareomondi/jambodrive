@@ -57,9 +57,6 @@ export default async function ShopPage({
     });
 
   const showDiscovery = !category && sort === "newest";
-  const makers = showDiscovery
-    ? [...new Map(products.map((p) => [p.vendor.id, p.vendor])).values()]
-    : [];
 
   return (
     <main className="min-h-screen bg-background text-foreground">
@@ -77,7 +74,7 @@ export default async function ShopPage({
             Handmade by Maasai Market makers
           </h1>
           <p className="mt-4 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">
-            Each piece is made to order by the maker named on it. Pay once, and we deliver across Kenya for KES{" "}
+            Each piece is made to order. Pay once, and we deliver across Kenya for KES{" "}
             {settings.courier_fee.toLocaleString("en-KE")}, or you collect it from our office.
           </p>
           <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
@@ -180,23 +177,6 @@ export default async function ShopPage({
             </div>
           </section>
 
-          {makers.length > 0 && (
-            <section className="border-t border-border px-4 py-16 sm:px-6 lg:px-8" aria-labelledby="makers-heading">
-              <div className="mx-auto max-w-6xl">
-                <h2 id="makers-heading" className="mb-8 font-display text-2xl font-medium">Meet the makers</h2>
-                <ul className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
-                  {makers.map((maker) => (
-                    <li key={maker.id} className="space-y-2">
-                      <p className="font-semibold">{maker.name}</p>
-                      {maker.story && (
-                        <p className="line-clamp-4 text-sm leading-6 text-muted-foreground">{maker.story}</p>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </section>
-          )}
         </>
       )}
 

@@ -21,7 +21,7 @@ const faqs = [
   {
     question: "What is the Cosmara shop?",
     answer:
-      "The shop sells handmade goods from Maasai Market makers. Each product page tells you who made it and their story. Pick a size or colour where options are offered, choose courier delivery or pickup from our office, and pay in full upfront.",
+      "The shop sells handmade goods from Maasai Market makers. Pick a size or colour where options are offered, choose courier delivery or pickup from our office, and pay in full upfront.",
   },
   {
     question: "Are shop items in stock?",

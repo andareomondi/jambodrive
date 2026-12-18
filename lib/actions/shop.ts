@@ -8,7 +8,7 @@ import { createClient } from "@/lib/supabase/server";
 
 /**
  * Shop actions. Customers place orders here, and the server prices them from the
- * database, so a browser can never choose a price. Staff manage vendors, products,
+ * database, so a browser can never choose a price. Staff manage products,
  * options, orders and returns through their own session, so the staff policies in
  * the database apply as well.
  */
@@ -43,17 +43,8 @@ export interface ShopOptionInput {
   active: boolean;
 }
 
-export interface ShopVendorInput {
-  id?: string;
-  name: string;
-  story: string;
-  photoUrl: string | null;
-  active: boolean;
-}
-
 export interface ShopProductInput {
   id?: string;
-  vendorId: string;
   name: string;
   slug: string;
   description: string;
@@ -141,15 +132,15 @@ export async function placeShopOrder(input: PlaceOrderInput): Promise<ActionResu
 
     const { data: option, error: optionError } = await admin
       .from("shop_product_options")
-      .select("id, label, price, active, product:shop_products(id, name, lead_time_days, active, vendor:shop_vendors(name, active))")
+      .select("id, label, price, active, product:shop_products(id, name, lead_time_days, active)")
       .eq("id", input.optionId)
       .maybeSingle();
 
     if (optionError) throw optionError;
     const product = option?.product as unknown as
-      | { id: string; name: string; lead_time_days: number; active: boolean; vendor: { name: string; active: boolean } | null }
+      | { id: string; name: string; lead_time_days: number; active: boolean }
       | null;
-    if (!option || !option.active || !product || !product.active || !product.vendor?.active) {
+    if (!option || !option.active || !product || !product.active) {
       invalid("That item is no longer available. Please choose another option.");
     }
 
@@ -168,7 +159,6 @@ export async function placeShopOrder(input: PlaceOrderInput): Promise<ActionResu
         option_id: option.id,
         product_name: product.name,
         option_label: option.label,
-        vendor_name: product.vendor.name,
         quantity,
         unit_price: unitPrice,
         delivery_method: deliveryMethod,
@@ -235,31 +225,6 @@ export async function requestShopReturn(orderId: string, reason: string): Promis
   });
 }
 
-export async function saveShopVendor(input: ShopVendorInput): Promise<ActionResult<{ id: string }>> {
-  return runAction("saveShopVendor", async () => {
-    const { supabase } = await staff();
-    const name = cleanText(input.name, 120);
-    if (!name) invalid("Give the vendor a name.");
-    const story = cleanText(input.story, 2000);
-
-    const row = {
-      name,
-      story,
-      photo_url: input.photoUrl || null,
-      active: Boolean(input.active),
-      updated_at: new Date().toISOString(),
-    };
-    const query = input.id
-      ? supabase.from("shop_vendors").update(row).eq("id", input.id).select("id").single()
-      : supabase.from("shop_vendors").insert(row).select("id").single();
-    const { data, error } = await query;
-    if (error || !data) throw error ?? new Error("Vendor save returned no row");
-
-    revalidateShop();
-    return { id: data.id as string };
-  });
-}
-
 export async function saveShopProduct(input: ShopProductInput): Promise<ActionResult<{ id: string }>> {
   return runAction("saveShopProduct", async () => {
     const { supabase } = await staff();
@@ -268,7 +233,6 @@ export async function saveShopProduct(input: ShopProductInput): Promise<ActionRe
     if (!name) invalid("Give the product a name.");
     const slug = (cleanText(input.slug, 80) || slugify(name)).toLowerCase();
     if (!SLUG_PATTERN.test(slug)) invalid("The web address can only use lowercase letters, numbers and hyphens.");
-    if (!input.vendorId) invalid("Choose the vendor who makes this product.");
 
     const leadTime = Number(input.leadTimeDays);
     if (!Number.isInteger(leadTime) || leadTime < 1 || leadTime > 90) {
@@ -294,7 +258,6 @@ export async function saveShopProduct(input: ShopProductInput): Promise<ActionRe
 
     const now = new Date().toISOString();
     const productRow = {
-      vendor_id: input.vendorId,
       slug,
       name,
       description: cleanText(input.description, 4000),

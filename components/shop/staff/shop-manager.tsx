@@ -10,20 +10,11 @@ import {
   resolveShopReturn,
   saveShopProduct,
   saveShopSettings,
-  saveShopVendor,
   setShopOrderStep,
   type ShopOrderStatus,
 } from "@/lib/actions/shop";
 import { uploadShopPhoto } from "@/lib/shop/upload";
 import { cn } from "@/lib/utils";
-
-export interface StaffVendor {
-  id: string;
-  name: string;
-  story: string;
-  photo_url: string | null;
-  active: boolean;
-}
 
 export interface StaffOption {
   id: string;
@@ -36,7 +27,6 @@ export interface StaffOption {
 
 export interface StaffProduct {
   id: string;
-  vendor_id: string;
   slug: string;
   name: string;
   description: string;
@@ -51,7 +41,6 @@ export interface StaffOrder {
   id: string;
   product_name: string;
   option_label: string;
-  vendor_name: string;
   quantity: number;
   unit_price: number;
   delivery_method: "pickup" | "courier";
@@ -83,7 +72,6 @@ const STEPS: { key: ShopOrderStatus; label: string }[] = [
 const TABS = [
   { key: "orders", label: "Orders" },
   { key: "products", label: "Products" },
-  { key: "vendors", label: "Vendors" },
   { key: "settings", label: "Settings" },
 ] as const;
 
@@ -92,12 +80,10 @@ type Tab = (typeof TABS)[number]["key"];
 const kes = (value: number) => `KES ${value.toLocaleString("en-KE")}`;
 
 export function ShopManager({
-  vendors,
   products,
   orders,
   settings,
 }: {
-  vendors: StaffVendor[];
   products: StaffProduct[];
   orders: StaffOrder[];
   settings: { courierFee: number; pickupAddress: string };
@@ -129,8 +115,7 @@ export function ShopManager({
       </nav>
 
       {tab === "orders" && <OrdersPanel orders={orders} />}
-      {tab === "products" && <ProductsPanel products={products} vendors={vendors} />}
-      {tab === "vendors" && <VendorsPanel vendors={vendors} />}
+      {tab === "products" && <ProductsPanel products={products} />}
       {tab === "settings" && <SettingsPanel settings={settings} />}
     </div>
   );
@@ -212,7 +197,6 @@ function OrderRow({ order }: { order: StaffOrder }) {
     <article className="rounded-2xl border border-border bg-card p-5">
       <div className="flex flex-col gap-1 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{order.vendor_name}</p>
           <h2 className="font-semibold">
             {order.product_name} · {order.option_label} × {order.quantity}
           </h2>
@@ -314,14 +298,13 @@ interface EditableOption {
   active: boolean;
 }
 
-function ProductsPanel({ products, vendors }: { products: StaffProduct[]; vendors: StaffVendor[] }) {
+function ProductsPanel({ products }: { products: StaffProduct[] }) {
   const [editing, setEditing] = useState<StaffProduct | "new" | null>(null);
 
   if (editing) {
     return (
       <ProductEditor
         product={editing === "new" ? null : editing}
-        vendors={vendors}
         onDone={() => setEditing(null)}
       />
     );
@@ -331,20 +314,17 @@ function ProductsPanel({ products, vendors }: { products: StaffProduct[]; vendor
     <section className="space-y-5" aria-label="Products">
       <div className="flex items-center justify-between gap-4">
         <p className="text-sm text-muted-foreground">{products.length} products</p>
-        <Button onClick={() => setEditing("new")} disabled={vendors.length === 0} className="rounded-full">
+        <Button onClick={() => setEditing("new")} className="rounded-full">
           New product
         </Button>
       </div>
-      {vendors.length === 0 && (
-        <p className="text-sm text-muted-foreground">Add a vendor first, in the Vendors tab.</p>
-      )}
       <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
         {products.map((product) => (
           <li key={product.id} className="flex flex-col gap-2 p-4 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <p className="font-semibold">{product.name}</p>
               <p className="text-sm text-muted-foreground">
-                {vendors.find((v) => v.id === product.vendor_id)?.name ?? "No vendor"} · {product.options.filter((o) => o.active).length} options ·{" "}
+                {product.options.filter((o) => o.active).length} options ·{" "}
                 {product.lead_time_days} days · {product.active ? "Live" : "Hidden"}
               </p>
             </div>
@@ -360,15 +340,12 @@ function ProductsPanel({ products, vendors }: { products: StaffProduct[]; vendor
 
 function ProductEditor({
   product,
-  vendors,
   onDone,
 }: {
   product: StaffProduct | null;
-  vendors: StaffVendor[];
   onDone: () => void;
 }) {
   const router = useRouter();
-  const [vendorId, setVendorId] = useState(product?.vendor_id ?? vendors[0]?.id ?? "");
   const [name, setName] = useState(product?.name ?? "");
   const [slug, setSlug] = useState(product?.slug ?? "");
   const [description, setDescription] = useState(product?.description ?? "");
@@ -389,7 +366,7 @@ function ProductEditor({
   const onPhoto = async (file: File | undefined) => {
     if (!file) return;
     try {
-      setPhotoUrl(await uploadShopPhoto(file, "products"));
+      setPhotoUrl(await uploadShopPhoto(file));
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not upload the photo.");
     }
@@ -399,7 +376,6 @@ function ProductEditor({
     setSaving(true);
     const result = await saveShopProduct({
       id: product?.id,
-      vendorId,
       name,
       slug,
       description,
@@ -432,14 +408,6 @@ function ProductEditor({
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor="p-vendor" className="text-sm font-semibold">Vendor</Label>
-          <select id="p-vendor" value={vendorId} onChange={(e) => setVendorId(e.target.value)} className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm">
-            {vendors.map((v) => (
-              <option key={v.id} value={v.id}>{v.name}</option>
-            ))}
-          </select>
-        </div>
         <div className="space-y-1.5">
           <Label htmlFor="p-name" className="text-sm font-semibold">Name</Label>
           <Input id="p-name" value={name} onChange={(e) => setName(e.target.value)} className="h-10 rounded-xl" />
@@ -508,98 +476,6 @@ function ProductEditor({
       <Button onClick={save} disabled={saving} className="h-11 rounded-full px-6">
         {saving ? "Saving…" : "Save product"}
       </Button>
-    </section>
-  );
-}
-
-/* Vendors ----------------------------------------------------------------- */
-
-function VendorsPanel({ vendors }: { vendors: StaffVendor[] }) {
-  const router = useRouter();
-  const [editing, setEditing] = useState<StaffVendor | "new" | null>(null);
-  const current = editing === "new" ? null : editing;
-
-  const [name, setName] = useState("");
-  const [story, setStory] = useState("");
-  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
-  const [active, setActive] = useState(true);
-  const [saving, setSaving] = useState(false);
-
-  const open = (vendor: StaffVendor | "new") => {
-    setEditing(vendor);
-    const v = vendor === "new" ? null : vendor;
-    setName(v?.name ?? "");
-    setStory(v?.story ?? "");
-    setPhotoUrl(v?.photo_url ?? null);
-    setActive(v?.active ?? true);
-  };
-
-  const save = async () => {
-    setSaving(true);
-    const result = await saveShopVendor({ id: current?.id, name, story, photoUrl, active });
-    setSaving(false);
-    if (!result.ok) return toast.error(result.message);
-    toast.success("Vendor saved.");
-    setEditing(null);
-    router.refresh();
-  };
-
-  const onPhoto = async (file: File | undefined) => {
-    if (!file) return;
-    try {
-      setPhotoUrl(await uploadShopPhoto(file, "vendors"));
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not upload the photo.");
-    }
-  };
-
-  return (
-    <section className="space-y-6" aria-label="Vendors">
-      {editing ? (
-        <div className="space-y-5 rounded-2xl border border-border bg-card p-6">
-          <div className="flex items-center justify-between">
-            <h2 className="font-display text-2xl font-medium">{current ? "Edit vendor" : "New vendor"}</h2>
-            <Button variant="ghost" onClick={() => setEditing(null)} className="rounded-full">Back</Button>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="v-name" className="text-sm font-semibold">Name</Label>
-            <Input id="v-name" value={name} onChange={(e) => setName(e.target.value)} className="h-10 rounded-xl" />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="v-story" className="text-sm font-semibold">Story (shown on product pages)</Label>
-            <textarea id="v-story" rows={5} value={story} onChange={(e) => setStory(e.target.value)} className="w-full rounded-xl border border-border bg-background p-3 text-sm" />
-          </div>
-          <div className="flex items-center gap-4">
-            {photoUrl && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={photoUrl} alt="" className="h-16 w-16 rounded-full object-cover" />
-            )}
-            <input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => onPhoto(e.target.files?.[0])} className="text-sm" />
-          </div>
-          <label className="flex items-center gap-2 text-sm font-semibold">
-            <input type="checkbox" checked={active} onChange={(e) => setActive(e.target.checked)} />
-            Active
-          </label>
-          <Button onClick={save} disabled={saving} className="h-11 rounded-full px-6">
-            {saving ? "Saving…" : "Save vendor"}
-          </Button>
-        </div>
-      ) : (
-        <>
-          <Button onClick={() => open("new")} className="rounded-full">New vendor</Button>
-          <ul className="divide-y divide-border rounded-2xl border border-border bg-card">
-            {vendors.map((vendor) => (
-              <li key={vendor.id} className="flex items-center justify-between gap-4 p-4">
-                <div>
-                  <p className="font-semibold">{vendor.name}</p>
-                  <p className="text-sm text-muted-foreground">{vendor.active ? "Active" : "Hidden"}</p>
-                </div>
-                <Button variant="outline" size="sm" onClick={() => open(vendor)} className="rounded-full">Edit</Button>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
     </section>
   );
 }

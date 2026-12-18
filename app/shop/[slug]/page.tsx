@@ -17,8 +17,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   if (!product) return { title: "Product not found | Cosmara Group" };
   const url = surfaceUrl("shop", `/${product.slug}`);
   return {
-    title: `${product.name} by ${product.vendor.name} | Cosmara Group`,
-    description: product.description.slice(0, 155) || `${product.name}, made to order by ${product.vendor.name}.`,
+    title: `${product.name} | Maasai Market Shop | Cosmara Group`,
+    description: product.description.slice(0, 155) || `${product.name}, made to order in Nairobi.`,
     alternates: { canonical: url },
     openGraph: { url },
   };
@@ -34,7 +34,7 @@ export default async function ShopProductPage({ params }: { params: Params }) {
   if (!product) notFound();
 
   const url = encodeURIComponent(surfaceUrl("shop", `/${product.slug}`));
-  const text = encodeURIComponent(`${product.name} by ${product.vendor.name}`);
+  const text = encodeURIComponent(product.name);
   const shareLinks = [
     { label: "WhatsApp", href: `https://wa.me/?text=${text}%20${url}` },
     { label: "Facebook", href: `https://www.facebook.com/sharer/sharer.php?u=${url}` },
@@ -43,7 +43,7 @@ export default async function ShopProductPage({ params }: { params: Params }) {
   ];
 
   const similar = allProducts
-    .filter((p) => p.id !== product.id && (product.category ? p.category === product.category : p.vendor.id === product.vendor.id))
+    .filter((p) => p.id !== product.id && (!product.category || p.category === product.category))
     .slice(0, 4);
   const cheapest = shopFromPrice(product);
 
@@ -88,18 +88,10 @@ export default async function ShopProductPage({ params }: { params: Params }) {
             </section>
           )}
 
-          {product.vendor.story && (
-            <section className="rounded-3xl border border-border bg-card p-6 sm:p-8" aria-labelledby="maker-heading">
-              <h2 id="maker-heading" className="font-display text-2xl font-medium">About the maker</h2>
-              <p className="mt-2 text-sm font-semibold">{product.vendor.name}</p>
-              <p className="mt-3 whitespace-pre-line text-base leading-7 text-muted-foreground">{product.vendor.story}</p>
-            </section>
-          )}
         </div>
 
         <aside className="space-y-6 lg:sticky lg:top-24 lg:self-start">
           <div>
-            <p className="text-sm font-medium uppercase tracking-wide text-muted-foreground">{product.vendor.name}</p>
             <h1 className="mt-2 font-display text-4xl font-medium leading-tight tracking-tight text-balance">{product.name}</h1>
             <p className="mt-3 text-lg font-semibold tabular-nums">From KES {cheapest.toLocaleString("en-KE")}</p>
             <p className="mt-1 text-sm text-muted-foreground">Made to order in about {product.lead_time_days} days</p>
@@ -132,7 +124,7 @@ export default async function ShopProductPage({ params }: { params: Params }) {
         <section className="border-t border-border px-4 py-16 sm:px-6 lg:px-8" aria-labelledby="similar-heading">
           <div className="mx-auto max-w-6xl">
             <h2 id="similar-heading" className="mb-8 font-display text-2xl font-medium">
-              {product.category ? `More ${product.category}` : `More from ${product.vendor.name}`}
+              {product.category ? `More ${product.category}` : "More from the shop"}
             </h2>
             <ul className="grid grid-cols-2 gap-6 lg:grid-cols-4">
               {similar.map((item) => (
