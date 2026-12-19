@@ -17,7 +17,7 @@ export default async function FacilitatorShopPage() {
   const [products, orders, settings] = await Promise.all([
     supabase
       .from("shop_products")
-      .select("id, slug, name, description, photo_url, lead_time_days, category, active, options:shop_product_options(id, kind, label, price, sort_order, active)")
+      .select("id, slug, name, description, photo_url, photos, lead_time_days, category, active, options:shop_product_options(id, kind, label, price, sort_order, active)")
       .order("name"),
     supabase
       .from("shop_orders")

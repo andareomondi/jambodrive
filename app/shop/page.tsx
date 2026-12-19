@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ShopProductCard as ProductCard, shopFromPrice as fromPrice } from "@/components/shop/product-card";
+import { Hand, RotateCcw, Search, Truck } from "lucide-react";
+import { AppImage } from "@/components/ui/app-image";
+import { ShopProductCard, shopFromPrice } from "@/components/shop/product-card";
 import { ShopFooter } from "@/components/shop/shop-footer";
-import { CartLink } from "@/components/shop/cart-link";
-import { BackToHome } from "@/components/layout/back-to-home";
-import { getShopProducts, getShopSettings } from "@/lib/services/shop";
+import { ShopHeader } from "@/components/shop/shop-header";
+import { getShopProducts, getShopSettings, type ShopProduct } from "@/lib/services/shop";
 import { surfaceUrl } from "@/lib/routing/surfaces";
+import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
   title: "Maasai Market Shop | Cosmara Group",
@@ -24,162 +26,210 @@ const SORTS: { value: Sort; label: string }[] = [
   { value: "price-desc", label: "Price: high to low" },
 ];
 
-function shopHref(params: { category?: string | null; sort?: Sort }) {
+function shopHref(params: { category?: string | null; sort?: Sort; q?: string }) {
   const search = new URLSearchParams();
+  if (params.q) search.set("q", params.q);
   if (params.category) search.set("category", params.category);
   if (params.sort && params.sort !== "newest") search.set("sort", params.sort);
   const query = search.toString();
-  return query ? `/?${query}` : "/";
+  return query ? `/?${query}#products` : "/#products";
+}
+
+function HeroPhotos({ products }: { products: ShopProduct[] }) {
+  const photos = products.map((p) => ({ src: p.gallery[0], name: p.name })).filter((p) => p.src).slice(0, 3);
+
+  if (photos.length === 0) {
+    return <div className="bead-panel aspect-[4/3] rounded-3xl" aria-hidden />;
+  }
+
+  return (
+    <div className="grid h-[24rem] grid-cols-2 gap-3 sm:h-[30rem]" aria-hidden>
+      <div className="relative row-span-2 overflow-hidden rounded-3xl bg-secondary">
+        <AppImage src={photos[0].src} alt="" fill priority sizes="(min-width: 1024px) 28vw, 50vw" className="object-cover" />
+      </div>
+      {photos[1] && (
+        <div className="relative overflow-hidden rounded-3xl bg-secondary">
+          <AppImage src={photos[1].src} alt="" fill sizes="(min-width: 1024px) 22vw, 50vw" className="object-cover" />
+        </div>
+      )}
+      {photos[2] && (
+        <div className="relative overflow-hidden rounded-3xl bg-secondary">
+          <AppImage src={photos[2].src} alt="" fill sizes="(min-width: 1024px) 22vw, 50vw" className="object-cover" />
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default async function ShopPage({
   searchParams,
 }: {
-  searchParams: Promise<{ category?: string; sort?: string }>;
+  searchParams: Promise<{ category?: string; sort?: string; q?: string }>;
 }) {
   const params = await searchParams;
   const [products, settings] = await Promise.all([getShopProducts(), getShopSettings()]);
 
   const category = params.category && products.some((p) => p.category === params.category) ? params.category : null;
   const sort: Sort = params.sort === "price-asc" || params.sort === "price-desc" ? params.sort : "newest";
+  const query = (params.q ?? "").trim().slice(0, 80);
+  const needle = query.toLowerCase();
 
-  const categories = [...new Map(
-    products.filter((p) => p.category).map((p) => [p.category as string, 0]),
-  ).keys()].sort();
-  const countFor = (name: string) => products.filter((p) => p.category === name).length;
-
+  const categories = [...new Set(products.map((p) => p.category).filter((c): c is string => Boolean(c)))].sort();
   const newest = [...products].sort((a, b) => b.created_at.localeCompare(a.created_at));
+
   const filtered = products
     .filter((p) => !category || p.category === category)
+    .filter((p) => !needle || `${p.name} ${p.description} ${p.category ?? ""}`.toLowerCase().includes(needle))
     .sort((a, b) => {
-      if (sort === "price-asc") return fromPrice(a) - fromPrice(b);
-      if (sort === "price-desc") return fromPrice(b) - fromPrice(a);
+      if (sort === "price-asc") return shopFromPrice(a) - shopFromPrice(b);
+      if (sort === "price-desc") return shopFromPrice(b) - shopFromPrice(a);
       return b.created_at.localeCompare(a.created_at);
     });
 
-  const showDiscovery = !category && sort === "newest";
+  const filtering = Boolean(category || query || sort !== "newest");
+  const featured = !filtering && filtered.length >= 5 ? filtered[0] : null;
+  const rest = featured ? filtered.slice(1) : filtered;
 
   return (
     <main className="min-h-screen bg-background text-foreground">
-      <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 pt-6 sm:px-6 lg:px-8">
-        <BackToHome />
-        <nav className="flex items-center gap-5 text-sm font-medium text-muted-foreground" aria-label="Shop help">
-          <Link href="/orders" className="hover:text-foreground">Track order</Link>
-          <CartLink />
-        </nav>
-      </div>
+      <ShopHeader />
 
-      <section className="px-4 pb-8 pt-10 sm:px-6 lg:px-8">
-        <div className="mx-auto max-w-6xl">
-          <h1 className="max-w-3xl font-display text-4xl font-medium leading-tight tracking-tight text-balance sm:text-5xl">
-            Handmade by Maasai Market makers
-          </h1>
-          <p className="mt-4 max-w-2xl text-base leading-7 text-muted-foreground sm:text-lg">
-            Each piece is made to order. Pay once, and we deliver across Kenya for KES{" "}
-            {settings.courier_fee.toLocaleString("en-KE")}, or you collect it from our office.
-          </p>
-          <ul className="mt-6 flex flex-wrap gap-x-6 gap-y-2 text-sm text-muted-foreground">
-            <li>Made to order</li>
-            <li>Full payment upfront</li>
-            <li>Faulty items returned within 7 days</li>
-          </ul>
+      <section className="pb-14 pt-12 lg:pt-16">
+        <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-[1.05fr_1fr] lg:px-8">
+          <div>
+            <h1 className="max-w-2xl font-display text-5xl font-medium leading-[1.02] tracking-tight text-balance sm:text-6xl">
+              Handmade by Maasai Market makers
+            </h1>
+            <p className="mt-6 max-w-xl text-lg leading-8 text-muted-foreground">
+              Every piece is made to order in Nairobi. Choose the size or colour you want, pay once, and we send it
+              anywhere in Kenya or keep it for you to collect.
+            </p>
+            <Link
+              href="#products"
+              className="mt-8 inline-flex h-12 items-center rounded-full bg-foreground px-7 text-sm font-semibold text-background transition-colors hover:bg-foreground/85"
+            >
+              Shop all products
+            </Link>
+            <ul className="mt-10 grid gap-4 text-sm sm:grid-cols-3">
+              <li className="flex gap-3">
+                <Hand className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
+                <span>Made to order, never mass produced</span>
+              </li>
+              <li className="flex gap-3">
+                <Truck className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
+                <span>Courier across Kenya for KES {settings.courier_fee.toLocaleString("en-KE")}</span>
+              </li>
+              <li className="flex gap-3">
+                <RotateCcw className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
+                <span>Faulty items returned within 7 days</span>
+              </li>
+            </ul>
+          </div>
+          <HeroPhotos products={newest} />
         </div>
       </section>
 
-      {products.length === 0 ? (
-        <section className="px-4 pb-20 sm:px-6 lg:px-8">
-          <p className="mx-auto max-w-6xl rounded-3xl border border-dashed border-border p-10 text-center text-muted-foreground">
-            New products are on the way. Check back soon.
-          </p>
-        </section>
-      ) : (
-        <>
-          {categories.length > 0 && (
-            <section className="px-4 pb-10 sm:px-6 lg:px-8" aria-labelledby="categories-heading">
-              <div className="mx-auto max-w-6xl">
-                <h2 id="categories-heading" className="mb-4 font-display text-2xl font-medium">Shop by category</h2>
-                <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {categories.map((name) => (
-                    <li key={name}>
+      <div className="bead-band" aria-hidden />
+
+      <section id="products" className="scroll-mt-24 py-12" aria-label="Products">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          {products.length === 0 ? (
+            <div className="bead-panel rounded-3xl p-12 text-center sm:p-20">
+              <p className="font-display text-3xl font-medium">New pieces are being made</p>
+              <p className="mt-2 text-muted-foreground">The first products will appear here soon.</p>
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-col gap-5 border-b border-border pb-5 lg:flex-row lg:items-center lg:justify-between">
+                <nav aria-label="Categories">
+                  <ul className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] lg:mx-0 lg:px-0 [&::-webkit-scrollbar]:hidden">
+                    {[null, ...categories].map((name) => {
+                      const active = (name ?? null) === category;
+                      return (
+                        <li key={name ?? "all"} className="shrink-0">
+                          <Link
+                            href={shopHref({ category: name, sort, q: query })}
+                            aria-current={active ? "page" : undefined}
+                            className={cn(
+                              "inline-flex h-10 items-center rounded-full border px-5 text-sm font-medium transition-colors",
+                              active ? "border-foreground bg-foreground text-background" : "border-border hover:border-foreground/50",
+                            )}
+                          >
+                            {name ?? "All"}
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </nav>
+
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:gap-6">
+                  <form action="/" method="get" role="search" className="relative">
+                    {category && <input type="hidden" name="category" value={category} />}
+                    {sort !== "newest" && <input type="hidden" name="sort" value={sort} />}
+                    <label htmlFor="shop-search" className="sr-only">Search the shop</label>
+                    <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+                    <input
+                      id="shop-search"
+                      name="q"
+                      type="search"
+                      defaultValue={query}
+                      placeholder="Search products"
+                      className="h-10 w-full rounded-full border border-border bg-background pl-10 pr-4 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:w-56"
+                    />
+                  </form>
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                    <span className="text-muted-foreground">Sort</span>
+                    {SORTS.map((option) => (
                       <Link
-                        href={shopHref({ category: name, sort })}
-                        aria-current={category === name ? "page" : undefined}
-                        className={`flex items-center justify-between rounded-2xl border px-5 py-4 transition-colors ${
-                          category === name ? "border-foreground bg-foreground text-background" : "border-border bg-card hover:border-foreground/40"
-                        }`}
+                        key={option.value}
+                        href={shopHref({ category, sort: option.value, q: query })}
+                        aria-current={sort === option.value ? "true" : undefined}
+                        className={cn(
+                          "underline-offset-4",
+                          sort === option.value ? "font-semibold text-foreground underline" : "text-muted-foreground hover:text-foreground",
+                        )}
                       >
-                        <span className="font-semibold">{name}</span>
-                        <span className="text-sm opacity-70">{countFor(name)}</span>
+                        {option.label}
                       </Link>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </section>
-          )}
-
-          {showDiscovery && (
-            <section className="px-4 pb-12 sm:px-6 lg:px-8" aria-labelledby="new-heading">
-              <div className="mx-auto max-w-6xl">
-                <h2 id="new-heading" className="mb-6 font-display text-2xl font-medium">New arrivals</h2>
-                <ul className="grid grid-cols-2 gap-6 lg:grid-cols-4">
-                  {newest.slice(0, 4).map((product) => (
-                    <li key={product.id}>
-                      <ProductCard product={product} />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </section>
-          )}
-
-          <section className="px-4 pb-16 sm:px-6 lg:px-8" aria-labelledby="all-heading">
-            <div className="mx-auto max-w-6xl">
-              <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-                <h2 id="all-heading" className="font-display text-2xl font-medium">
-                  {category ?? "All products"}
-                  <span className="ml-3 text-base font-normal text-muted-foreground">{filtered.length}</span>
-                </h2>
-                <div className="flex flex-wrap items-center gap-2 text-sm">
-                  {category && (
-                    <Link href={shopHref({ sort })} className="rounded-full border border-border px-3 py-1.5 hover:border-foreground/40">
-                      Clear filter
-                    </Link>
-                  )}
-                  <span className="ml-1 text-muted-foreground">Sort</span>
-                  {SORTS.map((option) => (
-                    <Link
-                      key={option.value}
-                      href={shopHref({ category, sort: option.value })}
-                      aria-current={sort === option.value ? "true" : undefined}
-                      className={`rounded-full border px-3 py-1.5 transition-colors ${
-                        sort === option.value ? "border-foreground bg-foreground text-background" : "border-border hover:border-foreground/40"
-                      }`}
-                    >
-                      {option.label}
-                    </Link>
-                  ))}
+                    ))}
+                  </div>
                 </div>
               </div>
 
+              <p className="py-5 text-sm text-muted-foreground" aria-live="polite">
+                {filtered.length} {filtered.length === 1 ? "product" : "products"}
+                {query ? ` for “${query}”` : ""}
+                {category ? ` in ${category}` : ""}
+                {filtering && (
+                  <Link href="/#products" className="ml-3 font-medium text-foreground underline underline-offset-4">
+                    Clear all
+                  </Link>
+                )}
+              </p>
+
               {filtered.length === 0 ? (
-                <p className="rounded-3xl border border-dashed border-border p-10 text-center text-muted-foreground">
-                  Nothing in this category yet.
+                <p className="rounded-3xl border border-dashed border-border p-12 text-center text-muted-foreground">
+                  Nothing matches that. Try another word or clear the filters.
                 </p>
               ) : (
-                <ul className="grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-3 xl:grid-cols-4">
-                  {filtered.map((product) => (
+                <ul className="grid grid-cols-2 gap-x-4 gap-y-10 lg:grid-cols-3 lg:gap-x-6 lg:gap-y-12">
+                  {featured && (
+                    <li className="col-span-2 lg:row-span-2">
+                      <ShopProductCard product={featured} priority large />
+                    </li>
+                  )}
+                  {rest.map((product) => (
                     <li key={product.id}>
-                      <ProductCard product={product} />
+                      <ShopProductCard product={product} />
                     </li>
                   ))}
                 </ul>
               )}
-            </div>
-          </section>
-
-        </>
-      )}
+            </>
+          )}
+        </div>
+      </section>
 
       <ShopFooter />
     </main>

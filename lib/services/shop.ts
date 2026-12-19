@@ -21,6 +21,8 @@ export interface ShopProduct {
   name: string;
   description: string;
   photo_url: string | null;
+  /** Cover first, then the other gallery photos in order. */
+  gallery: string[];
   lead_time_days: number;
   category: string | null;
   created_at: string;
@@ -35,7 +37,7 @@ export interface ShopSettings {
 type Row = Record<string, unknown>;
 
 const PRODUCT_SELECT =
-  "id, slug, name, description, photo_url, lead_time_days, category, created_at, active, options:shop_product_options(id, kind, label, price, sort_order, active)";
+  "id, slug, name, description, photo_url, photos, lead_time_days, category, created_at, active, options:shop_product_options(id, kind, label, price, sort_order, active)";
 
 function toProduct(row: Row): ShopProduct | null {
   const options = ((row.options as (ShopOption & { active: boolean })[] | null) ?? [])
@@ -49,6 +51,9 @@ function toProduct(row: Row): ShopProduct | null {
     name: row.name as string,
     description: row.description as string,
     photo_url: (row.photo_url as string | null) ?? null,
+    gallery: [row.photo_url as string | null, ...(((row.photos as string[] | null) ?? []))].filter(
+      (url): url is string => Boolean(url),
+    ),
     lead_time_days: row.lead_time_days as number,
     category: (row.category as string | null) ?? null,
     created_at: row.created_at as string,

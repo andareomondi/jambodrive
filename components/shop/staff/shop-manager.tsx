@@ -31,6 +31,7 @@ export interface StaffProduct {
   name: string;
   description: string;
   photo_url: string | null;
+  photos: string[];
   lead_time_days: number;
   category: string | null;
   active: boolean;
@@ -75,6 +76,7 @@ const TABS = [
 
 type Tab = (typeof TABS)[number]["key"];
 
+const MAX_PHOTOS = 8;
 const kes = (value: number) => `KES ${value.toLocaleString("en-KE")}`;
 
 export function ShopManager({
@@ -347,7 +349,11 @@ function ProductEditor({
   const [name, setName] = useState(product?.name ?? "");
   const [slug, setSlug] = useState(product?.slug ?? "");
   const [description, setDescription] = useState(product?.description ?? "");
-  const [photoUrl, setPhotoUrl] = useState<string | null>(product?.photo_url ?? null);
+  // One ordered list. The first photo is the cover shown on the shop and in the cart.
+  const [images, setImages] = useState<string[]>(
+    [product?.photo_url, ...(product?.photos ?? [])].filter((url): url is string => Boolean(url)),
+  );
+  const [uploading, setUploading] = useState(false);
   const [leadTime, setLeadTime] = useState(String(product?.lead_time_days ?? 7));
   const [category, setCategory] = useState(product?.category ?? "");
   const [active, setActive] = useState(product?.active ?? true);
@@ -361,14 +367,29 @@ function ProductEditor({
   const updateOption = (key: string, patch: Partial<EditableOption>) =>
     setOptions((list) => list.map((o) => (o.key === key ? { ...o, ...patch } : o)));
 
-  const onPhoto = async (file: File | undefined) => {
-    if (!file) return;
+  const onPhotos = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    const room = MAX_PHOTOS - images.length;
+    if (room <= 0) {
+      toast.error(`A product can have up to ${MAX_PHOTOS} photos.`);
+      return;
+    }
+    setUploading(true);
     try {
-      setPhotoUrl(await uploadShopPhoto(file));
+      const uploaded: string[] = [];
+      for (const file of Array.from(files).slice(0, room)) {
+        uploaded.push(await uploadShopPhoto(file));
+      }
+      setImages((list) => [...list, ...uploaded]);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Could not upload the photo.");
+    } finally {
+      setUploading(false);
     }
   };
+
+  const makeCover = (url: string) => setImages((list) => [url, ...list.filter((item) => item !== url)]);
+  const removeImage = (url: string) => setImages((list) => list.filter((item) => item !== url));
 
   const save = async () => {
     setSaving(true);
@@ -377,7 +398,8 @@ function ProductEditor({
       name,
       slug,
       description,
-      photoUrl,
+      photoUrl: images[0] ?? null,
+      photos: images.slice(1),
       leadTimeDays: Number(leadTime),
       category: category.trim() || null,
       active,
@@ -431,15 +453,48 @@ function ProductEditor({
         <textarea id="p-desc" rows={4} value={description} onChange={(e) => setDescription(e.target.value)} className="w-full rounded-xl border border-border bg-background p-3 text-sm" />
       </div>
 
-      <div className="space-y-2">
-        <Label htmlFor="p-photo" className="text-sm font-semibold">Photo</Label>
-        <div className="flex items-center gap-4">
-          {photoUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={photoUrl} alt="" className="h-20 w-28 rounded-xl object-cover" />
-          )}
-          <input id="p-photo" type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => onPhoto(e.target.files?.[0])} className="text-sm" />
-        </div>
+      <div className="space-y-3">
+        <Label htmlFor="p-photos" className="text-sm font-semibold">Photos</Label>
+        <p className="text-xs text-muted-foreground">
+          Add up to {MAX_PHOTOS}. The first is the cover. Good shots: the whole item on a plain background, a close-up of the
+          beadwork or stitching, the item being worn or used, and a size reference.
+        </p>
+        {images.length > 0 && (
+          <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+            {images.map((url, index) => (
+              <li key={url} className="space-y-1.5">
+                <div className="relative aspect-square overflow-hidden rounded-xl bg-muted">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={url} alt="" className="h-full w-full object-cover" />
+                  {index === 0 && (
+                    <span className="absolute left-1.5 top-1.5 rounded-full bg-foreground px-2 py-0.5 text-[11px] font-semibold text-background">Cover</span>
+                  )}
+                </div>
+                <div className="flex justify-between text-xs">
+                  {index > 0 ? (
+                    <button type="button" onClick={() => makeCover(url)} className="font-medium text-accent hover:underline">Make cover</button>
+                  ) : (
+                    <span />
+                  )}
+                  <button type="button" onClick={() => removeImage(url)} className="text-muted-foreground hover:text-foreground">Remove</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        <input
+          id="p-photos"
+          type="file"
+          multiple
+          accept="image/jpeg,image/png,image/webp"
+          disabled={uploading || images.length >= MAX_PHOTOS}
+          onChange={(e) => {
+            void onPhotos(e.target.files);
+            e.target.value = "";
+          }}
+          className="text-sm"
+        />
+        {uploading && <p className="text-xs text-muted-foreground">Uploading…</p>}
       </div>
 
       <div className="space-y-3">

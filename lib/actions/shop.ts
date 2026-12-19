@@ -54,6 +54,8 @@ export interface ShopProductInput {
   slug: string;
   description: string;
   photoUrl: string | null;
+  /** Extra gallery photos after the cover, in order. */
+  photos?: string[];
   leadTimeDays: number;
   category?: string | null;
   active: boolean;
@@ -306,6 +308,7 @@ export async function saveShopProduct(input: ShopProductInput): Promise<ActionRe
       name,
       description: cleanText(input.description, 4000),
       photo_url: input.photoUrl || null,
+      photos: [...new Set((input.photos ?? []).filter((url) => typeof url === "string" && url.length < 600))].slice(0, 7),
       lead_time_days: leadTime,
       category: cleanText(input.category ?? "", 60) || null,
       active: Boolean(input.active),

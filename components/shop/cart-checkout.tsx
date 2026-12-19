@@ -13,6 +13,7 @@ import { clearDraft, continueOrSignIn, useRestoreDraft } from "@/lib/booking/dra
 import { cartCount, clearCart, useCart } from "@/lib/shop/cart";
 import { useCartDetails } from "@/lib/shop/use-cart-details";
 import { useMpesaPayment } from "@/hooks/use-mpesa-payment";
+import { CheckoutSteps } from "@/components/shop/checkout-steps";
 import { cn } from "@/lib/utils";
 
 interface CheckoutDraft {
@@ -135,6 +136,7 @@ export function CartCheckout({
   if (placedOrderId) {
     return (
       <>
+        <CheckoutSteps current={3} />
         <div className="mx-auto max-w-xl space-y-4 rounded-3xl border border-border bg-card p-8 text-center">
           <h2 className="font-display text-3xl font-medium">Order placed</h2>
           <p className="text-sm text-muted-foreground">Complete the M-Pesa prompt on your phone to start making your order.</p>
@@ -183,7 +185,9 @@ export function CartCheckout({
 
   return (
     <>
-      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <CheckoutSteps current={2} />
+      <h1 className="mb-8 font-display text-4xl font-medium tracking-tight sm:text-5xl">Checkout</h1>
+      <div className="grid gap-10 lg:grid-cols-[minmax(0,1fr)_400px]">
         <form onSubmit={handleSubmit} className="space-y-8">
           <fieldset className="space-y-2">
             <legend className="text-sm font-semibold">How should we get it to you?</legend>
