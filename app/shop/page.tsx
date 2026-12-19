@@ -3,7 +3,6 @@ import Link from "next/link";
 import { Hand, RotateCcw, Search, Truck } from "lucide-react";
 import { AppImage } from "@/components/ui/app-image";
 import { ShopProductCard, shopFromPrice } from "@/components/shop/product-card";
-import { ShopFooter } from "@/components/shop/shop-footer";
 import { ShopHeader } from "@/components/shop/shop-header";
 import { getShopProducts, getShopSettings, type ShopProduct } from "@/lib/services/shop";
 import { surfaceUrl } from "@/lib/routing/surfaces";
@@ -230,8 +229,6 @@ export default async function ShopPage({
           )}
         </div>
       </section>
-
-      <ShopFooter />
     </main>
   );
 }
