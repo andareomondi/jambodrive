@@ -127,10 +127,6 @@ export function Footer() {
                   Tours and excursions
                 </Link>
               </li>
-              <li className="flex items-center gap-2 text-muted-foreground">
-                Hotel Transfers
-                <span className="rounded-full bg-secondary px-2 py-0.5 text-xs">Coming soon</span>
-              </li>
             </ul>
           </div>
 
