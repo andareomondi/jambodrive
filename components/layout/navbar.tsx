@@ -3,22 +3,36 @@
 import Link from "next/link";
 import { AppImage } from "@/components/ui/app-image";
 import { usePathname } from "next/navigation";
-import { AnimatePresence, motion } from "framer-motion";
-import { useState, useEffect, useMemo, useCallback, useRef, useSyncExternalStore } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Menu,
   X,
   ArrowUpRight,
-  ChevronDown,
-  ShieldCheck,
   Briefcase,
+  LayoutDashboard,
+  LogOut,
+  MessageCircle,
+  Phone,
+  ShieldCheck,
+  ShoppingBag,
 } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
 import type { User } from "@supabase/supabase-js";
 import { surfaceUrl } from "@/lib/routing/surfaces";
+import { SERVICES } from "@/lib/platform/registry";
+import {
+  CONTACT,
+  currentService,
+  firstName,
+  primaryAction,
+  type NavAction,
+} from "@/lib/platform/nav";
+import { cartCount, useCart } from "@/lib/shop/cart";
+import { AccountMenu, MobileServices, ServicesMenu } from "@/components/layout/nav-menus";
 
 /** Staff and shop subdomains have no hero image, so the navbar never floats over their content. */
 const NON_HERO_SUBDOMAINS = new Set(["shop", "admin", "facilitator"]);
@@ -37,22 +51,69 @@ const TRANSPARENT_ROUTES = new Set([
   "/auth/update-password",
 ]);
 
+type MenuName = "services" | "account";
+
+/** The page's one primary action: a booking link, or the cart inside the shop. */
+function ActionButton({
+  action,
+  size,
+  onNavigate,
+}: {
+  action: NavAction;
+  size: "bar" | "compact" | "drawer";
+  onNavigate: () => void;
+}) {
+  const count = cartCount(useCart());
+  const sizeClass = {
+    bar: "h-10 px-5 text-sm",
+    compact: "h-10 px-3.5 text-sm",
+    drawer: "h-12 w-full text-base",
+  }[size];
+
+  return (
+    <Button
+      asChild
+      className={cn(
+        "rounded-full bg-accent font-bold text-accent-foreground shadow-lg shadow-accent/20 transition-all duration-200 hover:-translate-y-0.5 hover:bg-accent/90 hover:shadow-accent/30 focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2",
+        sizeClass,
+      )}
+    >
+      {action.kind === "cart" ? (
+        <Link
+          href={action.href}
+          onClick={onNavigate}
+          aria-label={`Cart, ${count} ${count === 1 ? "item" : "items"}`}
+        >
+          <ShoppingBag aria-hidden className="h-4 w-4" />
+          Cart
+          {count > 0 && (
+            <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-accent-foreground px-1.5 text-xs font-semibold tabular-nums text-accent">
+              {count}
+            </span>
+          )}
+        </Link>
+      ) : (
+        <Link href={action.href} onClick={onNavigate}>
+          {action.label}
+          <ArrowUpRight aria-hidden className="ml-0.5 h-4 w-4 max-[380px]:hidden" />
+        </Link>
+      )}
+    </Button>
+  );
+}
+
 export function Navbar() {
   const pathname = usePathname();
+  const reduceMotion = useReducedMotion();
   const [user, setUser] = useState<User | null>(null);
   const [role, setRole] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-
-  // Desktop staff dropdown
-  const [staffOpen, setStaffOpen] = useState(false);
-
-  // Mobile accordion for staff
-  const [mobileStaffOpen, setMobileStaffOpen] = useState(false);
+  const [menu, setMenu] = useState<MenuName | null>(null);
 
   const navRef = useRef<HTMLElement | null>(null);
-  const menuOpenScrollYRef = useRef<number>(0);
+  const toggleRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     const supabase = createClient();
@@ -100,53 +161,48 @@ export function Navbar() {
     return () => window.removeEventListener("resize", handleResize);
   }, []);
 
-  // Record scroll position when mobile menu opens
   useEffect(() => {
-    if (isOpen) {
-      menuOpenScrollYRef.current = window.scrollY;
-    }
-  }, [isOpen]);
-
-  // Update navbar scrolled state & auto-close mobile menu when scrolling
-  useEffect(() => {
-    const handleScroll = () => {
-      const currentY = window.scrollY;
-      setScrolled(currentY > 4);
-
-      if (isOpen && Math.abs(currentY - menuOpenScrollYRef.current) > 24) {
-        setIsOpen(false);
-      }
-    };
+    const handleScroll = () => setScrolled(window.scrollY > 4);
     handleScroll();
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
-  }, [isOpen]);
+  }, []);
 
-  // Close the desktop staff dropdown on outside click or Escape
+  // While the mobile drawer is open the page behind it stays put, and Escape closes it.
   useEffect(() => {
-    const handlePointerDown = (e: MouseEvent) => {
-      if (navRef.current && !navRef.current.contains(e.target as Node)) {
-        setStaffOpen(false);
-      }
-    };
+    if (!isOpen) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setStaffOpen(false);
-        setIsOpen(false);
-      }
+      if (e.key !== "Escape") return;
+      const hadFocus = navRef.current?.contains(document.activeElement) ?? false;
+      setIsOpen(false);
+      if (hadFocus) toggleRef.current?.focus();
     };
-    document.addEventListener("mousedown", handlePointerDown);
     document.addEventListener("keydown", handleKeyDown);
+
     return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
+      document.body.style.overflow = previousOverflow;
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, []);
+  }, [isOpen]);
 
   const closeAll = useCallback(() => {
     setIsOpen(false);
-    setStaffOpen(false);
+    setMenu(null);
   }, []);
+
+  // Each menu reports its own open state; closing one never closes another that opened meanwhile.
+  const setServicesOpen = useCallback(
+    (open: boolean) => setMenu((prev) => (open ? "services" : prev === "services" ? null : prev)),
+    [],
+  );
+  const setAccountOpen = useCallback(
+    (open: boolean) => setMenu((prev) => (open ? "account" : prev === "account" ? null : prev)),
+    [],
+  );
 
   const handleLogout = useCallback(async () => {
     const supabase = createClient();
@@ -159,375 +215,307 @@ export function Navbar() {
     }
   }, [closeAll]);
 
-  const isLoggedIn = useMemo(() => !!user, [user]);
+  const isLoggedIn = !!user;
   const isAdmin = role === "super_admin" || role === "admin";
   const isFacilitator = role === "facilitator" || isAdmin;
-  const hasStaffAccess = isAdmin || isFacilitator;
+  const accountName = user ? firstName(user) : "";
 
-  // On a subdomain, "/" is that service's home. Only hero hosts get the floating navbar.
-  const hostLabel = useSyncExternalStore(
+  // The host decides which service we are in. Null until the page hydrates, so the
+  // service label and action never flash the hub's version first.
+  const hostLabel = useSyncExternalStore<string | null>(
     noopSubscribe,
     () => window.location.hostname.split(".")[0],
-    () => "",
+    () => null,
   );
-  const onHeroHost = !NON_HERO_SUBDOMAINS.has(hostLabel);
+  const hydrated = hostLabel !== null;
+  const service = hostLabel !== null ? currentService(hostLabel, pathname) : null;
+  const action = hydrated ? primaryAction(service) : null;
+
+  // Only hero hosts get the floating navbar.
+  const onHeroHost = !NON_HERO_SUBDOMAINS.has(hostLabel ?? "");
   const isTransparentRoute = TRANSPARENT_ROUTES.has(pathname) && onHeroHost;
-  const transparentOverlay = isTransparentRoute && !scrolled && !isOpen;
+  const raised = scrolled || isOpen || menu !== null;
+  const transparentOverlay = isTransparentRoute && !raised;
 
-  const desktopNavLinkClass = cn(
-    "font-display inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-base font-semibold tracking-wide text-foreground/85 transition-colors duration-200 hover:bg-white/10 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+  const linkClass = cn(
+    "font-display inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-base font-semibold tracking-wide text-foreground/85 transition-colors duration-200 hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+    transparentOverlay && "text-white/90 hover:bg-white/12 hover:text-white",
+  );
+  const activeLinkClass = "bg-foreground/5 text-foreground";
+
+  const accountTriggerClass = cn(
+    "inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold text-foreground/85 transition-colors duration-200 hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
     transparentOverlay && "text-white/90 hover:bg-white/12 hover:text-white",
   );
 
-  const authButtonClass = cn(
-    "rounded-full px-4 font-semibold text-foreground/80 hover:bg-white/10 hover:text-foreground",
-    transparentOverlay && "text-white/90 hover:bg-white/12 hover:text-white",
-  );
+  const drawerRowClass =
+    "flex min-h-12 items-center gap-3 rounded-2xl px-4 text-base font-semibold text-foreground transition-colors hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
   return (
     <nav
       ref={navRef}
+      aria-label="Main"
       className={cn(
-        "left-0 right-0 z-50 border-b backdrop-blur-xl transition-all duration-300",
+        "left-0 right-0 z-50 border-b backdrop-blur-xl transition-[background-color,border-color,box-shadow] duration-300",
         isTransparentRoute
-          ? scrolled || isOpen
-            ? "fixed top-0 border-border/80 bg-background/85 shadow-lg shadow-black/10"
+          ? raised
+            ? "fixed top-0 border-border bg-background/90 shadow-sm shadow-black/5"
             : "absolute top-0 border-transparent bg-transparent shadow-none backdrop-blur-none"
           : cn(
               "sticky top-0",
               scrolled
-                ? "border-border/80 bg-background/85 shadow-lg shadow-black/10"
-                : "border-border/70 bg-background/80 shadow-sm shadow-black/5",
+                ? "border-border bg-background/90 shadow-sm shadow-black/5"
+                : "border-border/60 bg-background/80",
             ),
       )}
     >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex h-[4.5rem] items-center justify-between gap-4">
-          {/* Logo */}
-          <Link
-            href={surfaceUrl("main")}
-            onClick={closeAll}
-            className="group flex shrink-0 items-center gap-3 rounded-full pr-3 transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
-          >
-            <AppImage
-              src="/favicon.ico"
-              alt="Cosmara Logo"
-              width={38}
-              height={38}
-              className="rounded-full border border-transparent ring-1 ring-white/15"
-              priority
-            />
-            <span
-              className={cn(
-                "font-display text-2xl font-semibold tracking-wide text-foreground sm:text-[1.75rem]",
-                transparentOverlay && "text-white",
-              )}
-            >
-              Cosmara
-            </span>
-          </Link>
-
-          {/* Desktop nav: one destination for every service, plus staff tools */}
-          <div className="hidden items-center gap-1 lg:flex">
+        <div className="flex h-[4.5rem] items-center gap-3 lg:gap-4">
+          {/* Logo, with the service you are in */}
+          <div className="flex min-w-0 shrink-0 items-center gap-3">
             <Link
-              href={surfaceUrl("main", "/#services")}
+              href={surfaceUrl("main")}
               onClick={closeAll}
-              prefetch={true}
-              className={desktopNavLinkClass}
+              aria-label="Cosmara home"
+              className="group flex shrink-0 items-center gap-2.5 rounded-full pr-2 transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:gap-3 sm:pr-3"
             >
-              Services
+              <AppImage
+                src="/favicon.ico"
+                alt=""
+                width={38}
+                height={38}
+                className="h-9 w-9 rounded-full border border-transparent ring-1 ring-white/15 sm:h-[38px] sm:w-[38px]"
+                priority
+              />
+              <span
+                className={cn(
+                  "font-display text-xl font-semibold tracking-wide text-foreground sm:text-[1.75rem]",
+                  transparentOverlay && "text-white",
+                )}
+              >
+                Cosmara
+              </span>
             </Link>
 
-            {hasStaffAccess && (
-              <div
-                className="relative"
-                onMouseEnter={() => setStaffOpen(true)}
-                onMouseLeave={() => setStaffOpen(false)}
+            {service && (
+              <Link
+                href={surfaceUrl(service)}
+                onClick={closeAll}
+                className={cn(
+                  "font-display hidden items-center gap-3 rounded-full text-lg font-medium tracking-wide text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent sm:inline-flex",
+                  transparentOverlay && "text-white/75 hover:text-white",
+                )}
               >
-                <button
-                  type="button"
-                  onClick={() => setStaffOpen((prev) => !prev)}
-                  aria-expanded={staffOpen}
-                  className={desktopNavLinkClass}
-                >
-                  <span>Workspace</span>
-                  <ChevronDown
-                    className={cn(
-                      "h-4 w-4 transition-transform duration-200",
-                      staffOpen && "rotate-180",
-                    )}
-                  />
-                </button>
-
-                <AnimatePresence>
-                  {staffOpen && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 8, scale: 0.98 }}
-                      animate={{ opacity: 1, y: 0, scale: 1 }}
-                      exit={{ opacity: 0, y: 6, scale: 0.98 }}
-                      transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                      className="absolute right-0 top-full z-50 mt-2 w-60 rounded-2xl border border-white/15 bg-background/90 p-2 shadow-2xl shadow-black/25 backdrop-blur-2xl"
-                    >
-                      {isAdmin && (
-                        <Link
-                          href={surfaceUrl("admin")}
-                          prefetch={false}
-                          onClick={closeAll}
-                          className="group flex items-center gap-3 rounded-xl p-2.5 transition-colors hover:bg-accent/10"
-                        >
-                          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 text-accent group-hover:bg-accent group-hover:text-accent-foreground">
-                            <ShieldCheck className="h-4 w-4" />
-                          </div>
-                          <div>
-                            <div className="text-sm font-semibold text-foreground group-hover:text-accent">
-                              Admin
-                            </div>
-                            <div className="text-[11px] text-muted-foreground">
-                              Superuser controls
-                            </div>
-                          </div>
-                        </Link>
-                      )}
-
-                      {isFacilitator && (
-                        <Link
-                          href={surfaceUrl("facilitator")}
-                          prefetch={false}
-                          onClick={closeAll}
-                          className="group flex items-center gap-3 rounded-xl p-2.5 transition-colors hover:bg-accent/10"
-                        >
-                          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent/10 text-accent group-hover:bg-accent group-hover:text-accent-foreground">
-                            <Briefcase className="h-4 w-4" />
-                          </div>
-                          <div>
-                            <div className="text-sm font-semibold text-foreground group-hover:text-accent">
-                              Facilitator
-                            </div>
-                            <div className="text-[11px] text-muted-foreground">
-                              Operations & bookings
-                            </div>
-                          </div>
-                        </Link>
-                      )}
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-            )}
-          </div>
-
-          {/* Desktop auth & CTA */}
-          <div className="hidden items-center justify-end gap-2 lg:flex">
-            {!authReady ? (
-              <div aria-hidden className="h-9 w-40" />
-            ) : isLoggedIn ? (
-              <>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  asChild
-                  className={authButtonClass}
-                >
-                  <Link
-                    href={surfaceUrl("main", "/dashboard")}
-                    prefetch={false}
-                  >
-                    Profile
-                  </Link>
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={handleLogout}
-                  className={authButtonClass}
-                >
-                  Log Out
-                </Button>
-              </>
-            ) : (
-              <Button
-                variant="ghost"
-                size="sm"
-                asChild
-                className={authButtonClass}
-              >
-                <Link href={surfaceUrl("main", "/auth/login")} prefetch={false}>
-                  Sign In
-                </Link>
-              </Button>
-            )}
-            <Button
-              size="sm"
-              asChild
-              className="ml-1 h-10 rounded-full bg-accent px-5 font-bold text-accent-foreground shadow-lg shadow-accent/20 transition-all duration-200 hover:-translate-y-0.5 hover:bg-accent/90 hover:shadow-accent/30"
-            >
-              <Link href={surfaceUrl("cars")} onClick={closeAll}>
-                Book Now
-                <ArrowUpRight className="ml-0.5 h-4 w-4" />
+                <span
+                  aria-hidden
+                  className={cn("h-5 w-px bg-border", transparentOverlay && "bg-white/35")}
+                />
+                {SERVICES[service].name}
               </Link>
-            </Button>
+            )}
           </div>
 
-          {/* Mobile toggle */}
-          <button
-            type="button"
-            onClick={() => setIsOpen((v) => !v)}
-            className={cn(
-              "inline-flex h-11 w-11 items-center justify-center rounded-full border shadow-sm transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent lg:hidden",
-              transparentOverlay
-                ? "border-white/25 bg-black/35 text-white backdrop-blur-xl hover:border-white/45 hover:bg-black/50"
-                : "border-white/15 bg-background/65 text-foreground backdrop-blur-xl hover:border-accent/50 hover:bg-accent/10 hover:text-accent",
+          {/* Desktop: services panel, shop, contact */}
+          <div className="hidden h-full items-center gap-1 lg:flex">
+            <ServicesMenu
+              open={menu === "services"}
+              onOpenChange={setServicesOpen}
+              triggerClass={linkClass}
+              current={service}
+            />
+            <Link
+              href={surfaceUrl("shop")}
+              onClick={closeAll}
+              prefetch={false}
+              aria-current={service === "shop" ? "page" : undefined}
+              className={cn(linkClass, service === "shop" && !transparentOverlay && activeLinkClass)}
+            >
+              Shop
+            </Link>
+            <Link
+              href={surfaceUrl("main", "/contact")}
+              onClick={closeAll}
+              prefetch={false}
+              aria-current={pathname === "/contact" ? "page" : undefined}
+              className={cn(linkClass, pathname === "/contact" && !transparentOverlay && activeLinkClass)}
+            >
+              Contact
+            </Link>
+          </div>
+
+          {/* Desktop: account and primary action */}
+          <div className="ml-auto hidden items-center gap-2 lg:flex">
+            {!authReady ? (
+              <div aria-hidden className="h-9 w-28" />
+            ) : isLoggedIn ? (
+              <AccountMenu
+                open={menu === "account"}
+                onOpenChange={setAccountOpen}
+                triggerClass={accountTriggerClass}
+                name={accountName}
+                isAdmin={isAdmin}
+                isFacilitator={isFacilitator}
+                onLogout={handleLogout}
+              />
+            ) : (
+              <Link
+                href={surfaceUrl("main", "/auth/login")}
+                prefetch={false}
+                className={accountTriggerClass}
+              >
+                Sign in
+              </Link>
             )}
-            aria-label={isOpen ? "Close menu" : "Open menu"}
-            aria-expanded={isOpen}
-          >
-            {isOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </button>
+            {!hydrated ? (
+              <div aria-hidden className="h-10 w-28" />
+            ) : (
+              action && <ActionButton action={action} size="bar" onNavigate={closeAll} />
+            )}
+          </div>
+
+          {/* Mobile: the action stays visible, the rest lives in the drawer */}
+          <div className="ml-auto flex items-center gap-2 lg:hidden">
+            {action && !isOpen && (
+              <ActionButton action={action} size="compact" onNavigate={closeAll} />
+            )}
+            <button
+              ref={toggleRef}
+              type="button"
+              onClick={() => {
+                setMenu(null);
+                setIsOpen((v) => !v);
+              }}
+              className={cn(
+                "inline-flex h-11 w-11 items-center justify-center rounded-full border shadow-sm transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent",
+                transparentOverlay
+                  ? "border-white/25 bg-black/35 text-white backdrop-blur-xl hover:border-white/45 hover:bg-black/50"
+                  : "border-border bg-background/70 text-foreground backdrop-blur-xl hover:border-accent/50 hover:bg-accent/10 hover:text-accent",
+              )}
+              aria-label={isOpen ? "Close menu" : "Open menu"}
+              aria-expanded={isOpen}
+              aria-controls="mobile-nav"
+            >
+              {isOpen ? <X aria-hidden className="h-5 w-5" /> : <Menu aria-hidden className="h-5 w-5" />}
+            </button>
+          </div>
         </div>
 
-        {/* Frosted-Glass Mobile Menu */}
+        {/* Mobile drawer */}
         <AnimatePresence initial={false}>
           {isOpen && (
             <motion.div
-              key="mobile-menu"
-              initial={{ height: 0, opacity: 0 }}
+              id="mobile-nav"
+              key="mobile-nav"
+              initial={reduceMotion ? false : { height: 0, opacity: 0 }}
               animate={{ height: "auto", opacity: 1 }}
               exit={{ height: 0, opacity: 0 }}
               transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
               className="overflow-hidden lg:hidden"
             >
-              <div className="pb-5 pt-2">
-                <div className="relative overflow-hidden rounded-3xl border border-white/15 bg-background/75 p-3.5 shadow-2xl shadow-black/30 ring-1 ring-inset ring-white/10 backdrop-blur-2xl">
-                  {/* Subtle ambient frosted glow */}
-                  <div
-                    aria-hidden
-                    className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-accent/15 blur-2xl"
-                  />
+              <div className="max-h-[calc(100dvh-4.5rem)] overflow-y-auto overscroll-contain pb-24 pt-2">
+                <div className="rounded-3xl border border-border bg-background/95 p-3 shadow-xl shadow-black/10">
+                  <MobileServices current={service} onNavigate={closeAll} />
 
-                  <div className="relative flex flex-col gap-1">
-                    <Link
-                      href={surfaceUrl("main", "/#services")}
-                      onClick={closeAll}
-                      prefetch={true}
-                      className="font-display flex items-center justify-between rounded-2xl px-4 py-3 text-lg font-semibold tracking-wide text-foreground transition-colors hover:bg-white/10 hover:text-accent"
-                    >
-                      <span>Services</span>
-                    </Link>
+                  <div className="my-2 border-t border-border" />
 
-                    {/* Staff accordion (admin sees both) */}
-                    {hasStaffAccess && (
-                      <div className="mt-1.5 rounded-2xl border border-white/10 bg-white/[0.04] p-1.5 backdrop-blur-md">
-                        <button
-                          type="button"
-                          onClick={() => setMobileStaffOpen((v) => !v)}
-                          aria-expanded={mobileStaffOpen}
-                          className="font-display flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-base font-semibold tracking-wide text-foreground transition-colors hover:bg-white/5"
-                        >
-                          <span>Workspace</span>
-                          <ChevronDown
-                            className={cn(
-                              "h-4 w-4 text-muted-foreground transition-transform duration-200",
-                              mobileStaffOpen && "rotate-180",
-                            )}
-                          />
-                        </button>
+                  <Link
+                    href={surfaceUrl("main", "/contact")}
+                    onClick={closeAll}
+                    prefetch={false}
+                    aria-current={pathname === "/contact" ? "page" : undefined}
+                    className={drawerRowClass}
+                  >
+                    Contact
+                  </Link>
 
-                        <AnimatePresence initial={false}>
-                          {mobileStaffOpen && (
-                            <motion.div
-                              initial={{ height: 0, opacity: 0 }}
-                              animate={{ height: "auto", opacity: 1 }}
-                              exit={{ height: 0, opacity: 0 }}
-                              transition={{ duration: 0.2 }}
-                              className="overflow-hidden"
-                            >
-                              <div className="mt-1 flex flex-col gap-0.5 px-1 pb-1">
-                                {isAdmin && (
-                                  <Link
-                                    href={surfaceUrl("admin")}
-                                    prefetch={false}
-                                    onClick={closeAll}
-                                    className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-foreground/90 transition-colors hover:bg-accent/15 hover:text-accent"
-                                  >
-                                    <ShieldCheck className="h-4 w-4 text-accent" />
-                                    <span>Admin</span>
-                                  </Link>
-                                )}
-                                {isFacilitator && (
-                                  <Link
-                                    href={surfaceUrl("facilitator")}
-                                    prefetch={false}
-                                    onClick={closeAll}
-                                    className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-foreground/90 transition-colors hover:bg-accent/15 hover:text-accent"
-                                  >
-                                    <Briefcase className="h-4 w-4 text-accent" />
-                                    <span>Facilitator</span>
-                                  </Link>
-                                )}
-                              </div>
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Mobile auth & CTA */}
-                  <div className="relative mt-3.5 flex flex-col gap-2 border-t border-white/10 pt-3.5">
-                    {!authReady ? (
-                      <div
-                        aria-hidden
-                        className="h-11 w-full rounded-full bg-white/5"
-                      />
-                    ) : isLoggedIn ? (
-                      <div className="flex gap-2">
-                        <Button
-                          variant="outline"
-                          asChild
-                          className="h-11 flex-1 rounded-full border-white/15 bg-background/50 font-bold backdrop-blur-md hover:bg-white/10"
-                        >
-                          <Link
-                            href={surfaceUrl("main", "/dashboard")}
-                            prefetch={false}
-                            onClick={closeAll}
-                          >
-                            Profile
-                          </Link>
-                        </Button>
-                        <Button
-                          variant="outline"
-                          className="h-11 flex-1 rounded-full border-white/15 bg-background/50 font-bold backdrop-blur-md hover:bg-white/10"
-                          onClick={handleLogout}
-                        >
-                          Log Out
-                        </Button>
-                      </div>
-                    ) : (
-                      <Button
-                        variant="outline"
-                        asChild
-                        className="h-11 w-full rounded-full border-white/15 bg-background/50 font-bold backdrop-blur-md hover:bg-white/10"
+                  {/* Account */}
+                  {!authReady ? (
+                    <div aria-hidden className="mt-1 h-12 rounded-2xl bg-muted/50" />
+                  ) : isLoggedIn ? (
+                    <div className="mt-1">
+                      <p className="px-4 pb-1 pt-2 text-sm text-muted-foreground">
+                        Signed in as <span className="font-semibold text-foreground">{accountName}</span>
+                      </p>
+                      <Link
+                        href={surfaceUrl("main", "/dashboard")}
+                        prefetch={false}
+                        onClick={closeAll}
+                        className={drawerRowClass}
                       >
+                        <LayoutDashboard aria-hidden className="h-5 w-5 text-accent" />
+                        My dashboard
+                      </Link>
+                      {isAdmin && (
                         <Link
-                          href={surfaceUrl("main", "/auth/login")}
+                          href={surfaceUrl("admin")}
                           prefetch={false}
                           onClick={closeAll}
+                          className={drawerRowClass}
                         >
-                          Sign In
+                          <ShieldCheck aria-hidden className="h-5 w-5 text-accent" />
+                          Admin
                         </Link>
-                      </Button>
-                    )}
+                      )}
+                      {isFacilitator && (
+                        <Link
+                          href={surfaceUrl("facilitator")}
+                          prefetch={false}
+                          onClick={closeAll}
+                          className={drawerRowClass}
+                        >
+                          <Briefcase aria-hidden className="h-5 w-5 text-accent" />
+                          Facilitator
+                        </Link>
+                      )}
+                      <button
+                        type="button"
+                        onClick={handleLogout}
+                        className={cn(drawerRowClass, "w-full text-left")}
+                      >
+                        <LogOut aria-hidden className="h-5 w-5 text-accent" />
+                        Log out
+                      </button>
+                    </div>
+                  ) : (
+                    <Link
+                      href={surfaceUrl("main", "/auth/login")}
+                      prefetch={false}
+                      onClick={closeAll}
+                      className={cn(drawerRowClass, "mt-1")}
+                    >
+                      Sign in
+                    </Link>
+                  )}
 
+                  {/* Reach us */}
+                  <div className="mt-3 grid grid-cols-2 gap-2 border-t border-border pt-3">
                     <Button
                       asChild
-                      className="mt-0.5 h-12 w-full rounded-full bg-accent font-extrabold text-accent-foreground shadow-lg shadow-accent/25 transition-all duration-200 hover:-translate-y-0.5 hover:bg-accent/90"
+                      variant="outline"
+                      className="h-11 rounded-full border-border bg-background font-semibold"
                     >
-                      <Link href={surfaceUrl("cars")} onClick={closeAll}>
-                        Book Now
-                        <ArrowUpRight className="ml-1 h-4 w-4" />
-                      </Link>
+                      <a href={CONTACT.whatsapp} target="_blank" rel="noopener noreferrer">
+                        <MessageCircle aria-hidden className="h-4 w-4" />
+                        WhatsApp
+                      </a>
+                    </Button>
+                    <Button
+                      asChild
+                      variant="outline"
+                      className="h-11 rounded-full border-border bg-background font-semibold"
+                    >
+                      <a href={`tel:${CONTACT.phone}`}>
+                        <Phone aria-hidden className="h-4 w-4" />
+                        Call us
+                      </a>
                     </Button>
                   </div>
+
+                  {action && (
+                    <div className="mt-3">
+                      <ActionButton action={action} size="drawer" onNavigate={closeAll} />
+                    </div>
+                  )}
                 </div>
               </div>
             </motion.div>
