@@ -5,7 +5,6 @@ import { ChevronDown } from "lucide-react";
 import { ProductGallery } from "@/components/shop/product-gallery";
 import { ProductPurchase } from "@/components/shop/product-purchase";
 import { ShopProductCard } from "@/components/shop/product-card";
-import { ShopFooter } from "@/components/shop/shop-footer";
 import { ShopHeader } from "@/components/shop/shop-header";
 import { getShopProductBySlug, getShopProducts, getShopSettings } from "@/lib/services/shop";
 import { surfaceUrl } from "@/lib/routing/surfaces";
@@ -150,7 +149,6 @@ export default async function ShopProductPage({ params }: { params: Params }) {
         </section>
       )}
 
-      <ShopFooter />
     </main>
   );
 }

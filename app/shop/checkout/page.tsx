@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { CartCheckout } from "@/components/shop/cart-checkout";
-import { ShopFooter } from "@/components/shop/shop-footer";
 import { ShopHeader } from "@/components/shop/shop-header";
 import { getShopSettings } from "@/lib/services/shop";
 import { surfaceUrl } from "@/lib/routing/surfaces";
@@ -21,7 +20,6 @@ export default async function CheckoutPage() {
       <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <CartCheckout courierFee={settings.courier_fee} pickupAddress={settings.pickup_address} />
       </section>
-      <ShopFooter />
     </main>
   );
 }

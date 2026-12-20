@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { CartView } from "@/components/shop/cart-view";
 import { CheckoutSteps } from "@/components/shop/checkout-steps";
-import { ShopFooter } from "@/components/shop/shop-footer";
 import { ShopHeader } from "@/components/shop/shop-header";
 import { getShopSettings } from "@/lib/services/shop";
 import { surfaceUrl } from "@/lib/routing/surfaces";
@@ -24,7 +23,6 @@ export default async function CartPage() {
         <h1 className="mb-8 font-display text-4xl font-medium tracking-tight sm:text-5xl">Your cart</h1>
         <CartView courierFee={settings.courier_fee} />
       </section>
-      <ShopFooter />
     </main>
   );
 }
