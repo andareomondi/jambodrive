@@ -112,3 +112,81 @@ ${notes ? `<p style="line-height:1.6;color:#555">${escapeHtml(notes)}</p>` : ""}
   });
 }
 
+
+export interface PartnerBookingNotice {
+  bookingId: string;
+  partnerName: string;
+  partnerEmail: string;
+  carName: string;
+  payoutPerDay: number;
+  pickupDate: string;
+  returnDate: string;
+  pickupLocation: string;
+  returnLocation: string;
+  days: number;
+  paymentMode: "Pay now" | "Pay later (in person)";
+}
+
+/**
+ * Tells a partner that one of their cars has been booked. It deliberately carries no renter
+ * name, phone or email: the partner sees only the car, dates, locations, mode and their payout.
+ */
+export async function sendPartnerBookingNotice(input: PartnerBookingNotice): Promise<void> {
+  const reference = input.bookingId.slice(0, 8).toUpperCase();
+  const fmt = (iso: string) =>
+    new Date(iso).toLocaleString("en-KE", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Nairobi" });
+  const days = Math.max(1, input.days);
+  const payout = input.payoutPerDay * days;
+  const payoutText = `KSh ${Math.round(payout).toLocaleString("en-KE")}`;
+  const subject = `${input.carName} has been booked — ${reference}`;
+  const details: [string, string][] = [
+    ["Car", input.carName],
+    ["Booking reference", reference],
+    ["Payment", input.paymentMode],
+    ["Pickup", `${fmt(input.pickupDate)} at ${input.pickupLocation}`],
+    ["Return", `${fmt(input.returnDate)} at ${input.returnLocation}`],
+    ["Days", String(days)],
+    ["Your estimated payout", payoutText],
+  ];
+  const dashboardUrl = surfaceUrl("main", "/dashboard/partner");
+
+  const text = [
+    `Hello ${input.partnerName || "there"},`,
+    "",
+    "One of your cars has been booked. Renter details are not shared with partners.",
+    "",
+    ...details.map(([label, value]) => `${label}: ${value}`),
+    "",
+    "The payout shown is an estimate based on the booked days. Track the booking in your partner dashboard:",
+    dashboardUrl,
+    "",
+    "Cosmara",
+  ].join("\n");
+
+  const rows = details
+    .map(
+      ([label, value]) =>
+        `<tr><td style="padding:6px 16px 6px 0;color:#666;vertical-align:top">${escapeHtml(label)}</td>` +
+        `<td style="padding:6px 0;font-weight:600;color:#222">${escapeHtml(value)}</td></tr>`,
+    )
+    .join("");
+  const html = `<!doctype html><html><body style="margin:0;background:#f5f5f5;font-family:Arial,sans-serif;color:#222">
+<div style="max-width:560px;margin:24px auto;background:#fff;border-radius:16px;padding:32px">
+<p style="margin:0 0 12px;color:#8b6b45;font-size:12px;font-weight:bold;letter-spacing:2px;text-transform:uppercase">Cosmara partners</p>
+<h1 style="margin:0 0 12px;font-size:24px">${escapeHtml(subject)}</h1>
+<p style="line-height:1.6;color:#555">Hello ${escapeHtml(input.partnerName || "there")}, one of your cars has been booked. Renter details are not shared with partners.</p>
+<table style="border-collapse:collapse;margin:16px 0">${rows}</table>
+<p style="line-height:1.6;color:#555">The payout is an estimate based on the booked days.</p>
+<p style="margin:16px 0 0"><a href="${escapeHtml(dashboardUrl)}" style="color:#8b6b45">Open your partner dashboard</a></p>
+</div></body></html>`;
+
+  await sendEmail({
+    idempotencyKey: `partner-booking:${input.bookingId}`,
+    to: input.partnerEmail,
+    subject,
+    html,
+    text,
+  }).catch((error: unknown) => {
+    console.error(`[partner] booking notice failed (${reference}):`, error);
+  });
+}

@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { ActionError, runAction, type ActionResult } from "@/lib/actions/outcome";
 import { ADMIN_ROLES, requireRole } from "@/lib/auth/require-role";
-import { sendPartnerDecisionEmail, sendPartnerSubmittedEmails } from "@/lib/email/partner";
+import { sendPartnerBookingNotice, sendPartnerDecisionEmail, sendPartnerSubmittedEmails } from "@/lib/email/partner";
+import { createAdminClient } from "@/lib/payments-admin";
 import {
   getApplicationCars,
   getMyPartnerState,
@@ -275,5 +276,56 @@ export async function reviewPartnerApplication(input: {
     revalidatePath("/dashboard/partner");
     revalidatePath("/cars");
     return { carsListed: Number(carsListed ?? 0) };
+  });
+}
+
+/**
+ * Emails the partner that their car has been booked, for both pay-now and pay-later bookings.
+ * The caller must own the booking. The partner's email is read on the server with the admin
+ * client and is never returned to the browser. Renter details are not included in the email.
+ */
+export async function notifyPartnerOfBooking(bookingId: string): Promise<ActionResult<null>> {
+  return runAction("partner:booking-notice", async () => {
+    const { supabase, user } = await requireUser();
+
+    const { data: booking, error: bookingError } = await supabase
+      .from("bookings")
+      .select("id, car_id, profile_id, pickup_date, return_date, pickup_location, return_location, days, notes")
+      .eq("id", bookingId)
+      .single();
+    if (bookingError || !booking || booking.profile_id !== user.id || !booking.car_id) return null;
+
+    const admin = createAdminClient();
+    const { data: car } = await admin
+      .from("cars")
+      .select("name, model, partner_id, partner_payout_per_day")
+      .eq("id", booking.car_id)
+      .single();
+    if (!car?.partner_id) return null;
+
+    const { data: partner } = await admin
+      .from("profiles")
+      .select("full_name, email")
+      .eq("id", car.partner_id)
+      .single();
+    if (!partner?.email) {
+      console.error(`[partner] booking ${bookingId}: partner has no email on file`);
+      return null;
+    }
+
+    await sendPartnerBookingNotice({
+      bookingId,
+      partnerName: partner.full_name ?? "",
+      partnerEmail: partner.email,
+      carName: `${car.name} ${car.model}`.trim(),
+      payoutPerDay: Number(car.partner_payout_per_day ?? 0),
+      pickupDate: booking.pickup_date,
+      returnDate: booking.return_date,
+      pickupLocation: booking.pickup_location,
+      returnLocation: booking.return_location,
+      days: booking.days ?? 1,
+      paymentMode: (booking.notes ?? "").startsWith("Mode: Pay Now") ? "Pay now" : "Pay later (in person)",
+    });
+    return null;
   });
 }
