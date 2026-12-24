@@ -13,6 +13,7 @@ import { DashboardClient } from "@/components/dashboard/dashboard-client";
 import type { Metadata } from "next";
 import { BackToHome } from "@/components/layout/back-to-home";
 import { MyTripReviews } from "@/components/reviews/my-trip-reviews";
+import Link from "next/link";
 
 export const dynamic = "force-dynamic";
 
@@ -70,6 +71,11 @@ async function DashboardContent() {
     <>
       <div className="mx-auto w-full max-w-7xl px-4 pt-6 sm:px-6 lg:px-8">
         <BackToHome />
+      </div>
+      <div className="mx-auto w-full max-w-7xl px-4 pt-4 sm:px-6 lg:px-8">
+        <Link href="/dashboard/partner" className="inline-flex rounded-md border px-4 py-2 text-sm font-medium hover:bg-accent">
+          Car partner dashboard
+        </Link>
       </div>
       <DashboardClient
         profile={profile}

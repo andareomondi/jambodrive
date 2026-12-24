@@ -9,6 +9,8 @@ import { getAdminWeddingEventRequests } from "@/lib/actions/wedding-events";
 import { getAdminTourData } from "@/lib/actions/tours";
 import { getAdminAirportPickupData } from "@/lib/actions/airport-pickups";
 import { getShopProducts } from "@/lib/services/shop";
+import { getAdminPartnerApplications } from "@/lib/actions/partner";
+import { PartnerApplicationsSection } from "@/components/admin/partner-applications-section";
 import { AdminDashboardClient } from "@/components/admin/admin-dashboard-client";
 import type { Metadata } from "next";
 import { BackToHome } from "@/components/layout/back-to-home";
@@ -41,6 +43,8 @@ async function AdminContent() {
 
   // Schema uses "super_admin" not "admin"
   if (profileData?.role !== "super_admin") redirect("/");
+
+  const partnerResult = await getAdminPartnerApplications();
 
   const [
     cars,
@@ -83,6 +87,10 @@ async function AdminContent() {
         <BackToHome />
       </div>
       <ReviewModeration />
+      <PartnerApplicationsSection
+        applications={partnerResult.ok ? partnerResult.data : []}
+        loadError={partnerResult.ok ? undefined : "Partner applications could not be loaded. Run the partner_car_hire migration, then refresh."}
+      />
       <AdminDashboardClient
         initialCars={cars}
         initialBookings={bookings}
