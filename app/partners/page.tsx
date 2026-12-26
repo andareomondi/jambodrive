@@ -12,7 +12,15 @@ export const metadata: Metadata = {
   title: "Offer Your Car for Hire in Kenya | Cosmara Car Partners",
   description:
     "Earn a daily payout by offering your car to Cosmara Group for hire in Kenya. We handle bookings, pricing and payments. Apply online in minutes.",
+  keywords: [
+    "offer my car for hire Kenya",
+    "car rental partner Kenya",
+    "earn money from my car Nairobi",
+    "car hire partnership Kenya",
+    "list my car for rent Kenya",
+  ],
   alternates: { canonical: PAGE_URL },
+  robots: { index: true, follow: true },
   openGraph: {
     title: "Earn from your car with Cosmara Car Partners",
     description: "Offer your car to Cosmara Group for hire in Kenya and earn a payout for every day it is rented.",
@@ -66,6 +74,31 @@ const faqs = [
   },
 ];
 
+const serviceJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "Service",
+  name: "Car partner programme",
+  serviceType: "Car hire partnership",
+  description:
+    "Offer your car to Cosmara Group for hire in Kenya and earn a payout for every day it is rented.",
+  url: PAGE_URL,
+  provider: {
+    "@type": "Organization",
+    name: "Cosmara Group",
+    url: surfaceUrl("main"),
+  },
+  areaServed: { "@type": "Country", name: "Kenya" },
+};
+
+const breadcrumbJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  itemListElement: [
+    { "@type": "ListItem", position: 1, name: "Home", item: surfaceUrl("main") },
+    { "@type": "ListItem", position: 2, name: "Car partners", item: PAGE_URL },
+  ],
+};
+
 const faqJsonLd = {
   "@context": "https://schema.org",
   "@type": "FAQPage",
@@ -79,6 +112,8 @@ const faqJsonLd = {
 export default function PartnersPage() {
   return (
     <main className="mx-auto w-full max-w-5xl space-y-16 px-4 py-8 sm:px-6 lg:px-8">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(serviceJsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faqJsonLd) }} />
       <BackToHome />
 

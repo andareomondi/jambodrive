@@ -61,6 +61,15 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link
+                  href={surfaceUrl("main", "/partners")}
+                  className="text-muted-foreground hover:text-accent transition-colors"
+                  title="Offer your car to Cosmara and earn a daily payout"
+                >
+                  Become a car partner
+                </Link>
+              </li>
+              <li>
                 {/* Auth-protected routes shouldn't prefetch automatically */}
                 <Link
                   href="/dashboard"

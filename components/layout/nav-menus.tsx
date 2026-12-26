@@ -333,6 +333,20 @@ export function AccountMenu({
                 <span className="block text-xs text-muted-foreground">Bookings, orders and profile</span>
               </span>
             </Link>
+            <Link
+              href={surfaceUrl("main", "/dashboard/partner")}
+              prefetch={false}
+              onClick={close}
+              className={itemClass}
+            >
+              <span className={iconClass}>
+                <LayoutDashboard aria-hidden className="h-4 w-4" />
+              </span>
+              <span>
+                <span className="block text-sm font-semibold text-foreground">Partner dashboard</span>
+                <span className="block text-xs text-muted-foreground">Your cars and their bookings</span>
+              </span>
+            </Link>
 
             {isAdmin && (
               <Link href={surfaceUrl("admin")} prefetch={false} onClick={close} className={itemClass}>

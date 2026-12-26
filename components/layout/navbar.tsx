@@ -333,6 +333,15 @@ export function Navbar() {
               Shop
             </Link>
             <Link
+              href={surfaceUrl("main", "/partners")}
+              onClick={closeAll}
+              prefetch={false}
+              aria-current={pathname === "/partners" ? "page" : undefined}
+              className={cn(linkClass, pathname === "/partners" && !transparentOverlay && activeLinkClass)}
+            >
+              Partners
+            </Link>
+            <Link
               href={surfaceUrl("main", "/contact")}
               onClick={closeAll}
               prefetch={false}
@@ -418,6 +427,15 @@ export function Navbar() {
 
                   <div className="my-2 border-t border-border" />
 
+                  <Link
+                    href={surfaceUrl("main", "/partners")}
+                    onClick={closeAll}
+                    prefetch={false}
+                    aria-current={pathname === "/partners" ? "page" : undefined}
+                    className={drawerRowClass}
+                  >
+                    Partners
+                  </Link>
                   <Link
                     href={surfaceUrl("main", "/contact")}
                     onClick={closeAll}
