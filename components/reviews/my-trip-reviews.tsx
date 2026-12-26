@@ -52,17 +52,20 @@ export function MyTripReviews() {
   if (!items || items.length === 0) return null;
 
   return (
-    <section className="mx-auto mt-10 w-full max-w-5xl px-4 sm:px-6" aria-labelledby="my-reviews-heading">
-      <h2 id="my-reviews-heading" className="mb-4 text-xl font-bold tracking-tight">
-        Rate your car hires
-      </h2>
-      <ul className="space-y-3">
+    <section className="mx-auto mb-16 mt-12 w-full max-w-5xl px-4 sm:px-6 lg:px-8" aria-labelledby="my-reviews-heading">
+      <div className="mb-5 space-y-1">
+        <h2 id="my-reviews-heading" className="text-xl font-bold tracking-tight">
+          Rate your car hires
+        </h2>
+        <p className="text-sm text-muted-foreground">Share how your recent hires went. Reviews are published after approval.</p>
+      </div>
+      <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
         {items.map((item) => (
-          <li key={item.bookingId} className="rounded-xl border border-border bg-card p-4">
+          <li key={item.bookingId} className="p-5 transition-colors hover:bg-muted/40">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="font-semibold">{item.carName}</p>
-                <p className="text-sm text-muted-foreground">{formatDate(item.startDate)}</p>
+                <p className="font-semibold text-foreground">{item.carName}</p>
+                <p className="text-sm text-muted-foreground">Hired {formatDate(item.startDate)}</p>
               </div>
               {item.review ? (
                 <div className="flex items-center gap-2 text-sm">
@@ -80,7 +83,7 @@ export function MyTripReviews() {
               )}
             </div>
             {!item.review && openId === item.bookingId && (
-              <div className="mt-4">
+              <div className="mt-5 border-t border-border pt-5">
                 <ReviewForm
                   bookingId={item.bookingId}
                   carName={item.carName}
