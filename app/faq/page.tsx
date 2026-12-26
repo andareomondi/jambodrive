@@ -128,6 +128,46 @@ const faqs = [
     answer:
       "Late returns incur additional charges based on your rental agreement. We charge hourly rates for returns up to 24 hours late, and daily rates for returns beyond that. Contact support if you anticipate a late return.",
   },
+  {
+    question: "How do I offer my car to Cosmara as a partner?",
+    answer:
+      "Sign in to your Cosmara account and open the partner application from the Partners page or your account menu. Enter your personal details and the number of cars you want to offer, add the details and at least five photos for each car, then submit your request for review.",
+  },
+  {
+    question: "Who can become a car partner?",
+    answer:
+      "Anyone aged 18 or older who wants to offer one or more cars for hire through Cosmara. You can save your progress and come back to finish your application at any time.",
+  },
+  {
+    question: "Is my car listed for hire as soon as I apply?",
+    answer:
+      "No. Every request is reviewed by our team first. Your cars only appear for hire once they are approved, and we email you when we have decided.",
+  },
+  {
+    question: "What photos do I need to provide for my car?",
+    answer:
+      "At least five clear photos for each car. You can upload JPEG, PNG or WebP files of up to 5MB each. Your application cannot be submitted until every car has its details and at least five photos.",
+  },
+  {
+    question: "How are partner payouts calculated?",
+    answer:
+      "You set a payout per rented day for each car when you apply. Your partner dashboard shows the estimated payout for each booking, based on the number of days booked. Cosmara sets the rental price customers pay, which can differ from your payout.",
+  },
+  {
+    question: "How will I know when my car is booked?",
+    answer:
+      "We email you when one of your approved cars is booked, whether the customer chose to pay now or pay later in person. The email shows the car, dates, locations, days and your estimated payout. Renter details are never shared with partners.",
+  },
+  {
+    question: "Can I see the bookings made on my car?",
+    answer:
+      "Yes. Your partner dashboard lists every booking on your cars, with its dates, status and estimated payout. You can also see how much each car has earned.",
+  },
+  {
+    question: "Can I change or remove a car I have listed?",
+    answer:
+      "Contact our support team to change or remove a listed car. At the moment changes are handled by our team, not from the partner dashboard, which is view only.",
+  },
 ];
 
 export default function FAQPage() {
