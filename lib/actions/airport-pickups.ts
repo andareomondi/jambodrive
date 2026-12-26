@@ -1,5 +1,7 @@
 "use server";
 
+import { notifyEvent } from "@/lib/email/parties";
+import { profileContact } from "@/lib/email/contact";
 import { ActionError, runAction, type ActionResult } from "@/lib/actions/outcome";
 import { createClient } from "@/lib/supabase/server";
 import { ADMIN_ROLES, STAFF_ROLES, requireRole } from "@/lib/auth/require-role";
@@ -122,6 +124,22 @@ export async function createAirportPickupRequest(
       throw new Error(error?.message ?? "Could not create airport pickup request.");
     }
 
+    await notifyEvent({
+      key: `airport-requested:${data.id}`,
+      event: "Airport pickup requested",
+      subject: "We received your airport pickup request",
+      message: "Thank you. Your pickup request is waiting for payment. We will confirm once payment is received.",
+      facts: [
+        ["Airport", rate.airport_name],
+        ["Destination", rate.destination],
+        ["Arrival", arrivalAt.toISOString()],
+        ["Flight", flightNumber],
+        ["Passengers", String(passengerCount)],
+        ["Fare", `${rate.currency} ${rate.fare_amount}`],
+        ["Status", "Awaiting payment"],
+      ],
+      customer: await profileContact(user.id),
+    });
     return data as AirportPickup;
   });
 }
@@ -211,7 +229,7 @@ export async function updateAirportPickupStatus(
 
   const { data: pickup, error: lookupError } = await supabase
     .from("airport_pickups")
-    .select("status, payment_status")
+    .select("status, payment_status, customer_id")
     .eq("id", pickupId)
     .single();
 
@@ -238,4 +256,12 @@ export async function updateAirportPickupStatus(
     .update({ status })
     .eq("id", pickupId);
   if (error) throw new Error(`Could not update airport pickup: ${error.message}`);
+  await notifyEvent({
+    key: `airport-status:${pickupId}:${status}`,
+    event: `Airport pickup ${status.replace(/_/g, " ")}`,
+    subject: `Your airport pickup is now ${status.replace(/_/g, " ")}`,
+    message: `Your airport pickup status is now ${status.replace(/_/g, " ")}.`,
+    facts: [["Status", status.replace(/_/g, " ")]],
+    customer: await profileContact(pickup.customer_id),
+  });
 }

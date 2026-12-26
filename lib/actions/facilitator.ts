@@ -1,5 +1,6 @@
 "use server";
 
+import { notifyBookingChange } from "@/lib/email/booking-events";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { initiatePayment } from "@/lib/payments";
@@ -89,7 +90,7 @@ export async function processCarReturn(
     .eq("id", bookingId)
     .eq("car_id", carId)
     .eq("status", "confirmed")
-    .select("id")
+    .select("id, profile_id, car_id, pickup_date, return_date, pickup_location, return_location, days, total_price")
     .maybeSingle();
   if (bookingError || !updated) {
     console.error("[processCarReturn] booking update failed:", bookingError);
@@ -101,6 +102,14 @@ export async function processCarReturn(
     console.error("[processCarReturn] car update failed:", carError);
     return { success: false, error: carError.message };
   }
+  await notifyBookingChange({
+    key: `booking-returned:${bookingId}`,
+    event: "Car returned",
+    subject: "Your car return is complete",
+    message: "Thank you for returning your car. Your booking is now complete.",
+    booking: { ...updated, status: "completed" },
+    extraFacts: damageFee > 0 ? [["Damage fee", `KSh ${damageFee}`]] : undefined,
+  });
   return { success: true };
 }
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyBookingCreated } from "@/lib/actions/notifications";
 import { bookingErrorMessage } from "@/lib/booking/conflict";
 import { useRef, useState } from "react";
 import Link from "next/link";
@@ -113,6 +114,7 @@ export default function BookingClientPage({ car }: { car: Car | null }) {
         );
       }
 
+      void notifyBookingCreated(newBooking.id);
       setBookingData(data);
 
       // The engine listens for the result and polls as a fallback. It never

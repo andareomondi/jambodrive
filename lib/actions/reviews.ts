@@ -1,5 +1,7 @@
 "use server";
 
+import { notifyEvent } from "@/lib/email/parties";
+import { profileContact } from "@/lib/email/contact";
 import { ActionError, runAction, type ActionResult } from "@/lib/actions/outcome";
 import { createClient } from "@/lib/supabase/server";
 import { ADMIN_ROLES, requireRole } from "@/lib/auth/require-role";
@@ -78,6 +80,14 @@ export async function submitReview(input: ReviewInput): Promise<ActionResult<{ s
       throw new Error(`submitReview insert: ${error.message}`);
     }
 
+    await notifyEvent({
+      key: `review-submitted:${booking.id}`,
+      event: "Review submitted",
+      subject: "Thank you for your review",
+      message: "Thank you for reviewing your hire. It will appear on our site once approved.",
+      facts: [["Rating", `${rating} / 5`], ["Title", title || "—"], ["Status", "Pending approval"]],
+      customer: await profileContact(user.id),
+    });
     return { saved: true as const };
   });
 }
@@ -179,8 +189,21 @@ export async function moderateReview(
     if (!UUID_PATTERN.test(id)) throw new ActionError("invalid", "Invalid review.");
     if (status !== "approved" && status !== "rejected") throw new ActionError("invalid", "Invalid decision.");
     const { supabase } = await assertStaff();
-    const { error } = await supabase.from("reviews").update({ status }).eq("id", id);
+    const { data: review, error } = await supabase
+      .from("reviews")
+      .update({ status })
+      .eq("id", id)
+      .select("profile_id")
+      .single();
     if (error) throw new ActionError("unavailable", "The review could not be updated.");
+    await notifyEvent({
+      key: `review-moderated:${id}:${status}`,
+      event: `Review ${status}`,
+      subject: status === "approved" ? "Your review is now live" : "Update on your review",
+      message: status === "approved" ? "Thank you. Your review is now live on our site." : "Your review was not published.",
+      facts: [["Decision", status]],
+      customer: await profileContact(review.profile_id),
+    });
     return { saved: true as const };
   });
 }

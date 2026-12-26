@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { sendBookingReceipt, sendPickupReceipt } from "@/lib/email/receipts";
+import { notifyPaymentFailed } from "@/lib/email/booking-events";
 import { notifyTeam } from "@/lib/notifications/team-alerts";
 
 const PAID_KIND_LABELS: Record<PaymentKind, string> = {
@@ -432,6 +433,10 @@ async function markFailed(
     .neq(config.statusColumn, config.paidValue)
     .select("id");
   if (error) throw error;
+
+  if (changed?.length) {
+    await notifyPaymentFailed(admin, kind, id, reason, config.table);
+  }
 
   if (!changed?.length) {
     // Another request recorded the payment in the meantime. Report that instead.

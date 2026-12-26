@@ -1,5 +1,6 @@
 "use client";
 
+import { notifyBookingCreated } from "@/lib/actions/notifications";
 import { bookingErrorMessage } from "@/lib/booking/conflict";
 import { useState } from "react";
 import Link from "next/link";
@@ -61,7 +62,7 @@ export default function TestDriveClientPage({ car }: TestDriveClientPageProps) {
       const days = calcDays(data);
       const total = days * car!.price;
 
-      const { error: bookingError } = await supabase.from("bookings").insert({
+      const { data: newBooking, error: bookingError } = await supabase.from("bookings").insert({
         car_id: car!.id,
         profile_id: user.id,
         pickup_date: new Date(data.pickupDate).toISOString(),
@@ -71,12 +72,13 @@ export default function TestDriveClientPage({ car }: TestDriveClientPageProps) {
         total_price: total,
         status: "pending",
         days,
-      });
+      }).select("id").single();
 
-      if (bookingError)
+      if (bookingError || !newBooking)
         throw new Error(
           bookingErrorMessage(bookingError, "Failed to create booking."),
         );
+      void notifyBookingCreated(newBooking.id);
 
       setIsSuccess(true);
     } catch (err: unknown) {

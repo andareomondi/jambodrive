@@ -1,5 +1,7 @@
 "use server";
 
+import { notifyEvent } from "@/lib/email/parties";
+import { profileContact } from "@/lib/email/contact";
 import { revalidatePath } from "next/cache";
 import { ActionError, runAction, type ActionResult } from "@/lib/actions/outcome";
 import { AuthorizationError, requireRole, STAFF_ROLES } from "@/lib/auth/require-role";
@@ -224,6 +226,18 @@ export async function placeShopOrder(input: PlaceOrderInput): Promise<ActionResu
     });
 
     revalidateShop();
+    await notifyEvent({
+      key: `shop-order:${order.id}`,
+      event: "Shop order placed",
+      subject: "We received your order",
+      message: "Thank you for your order. We will update you as it moves forward.",
+      facts: [
+        ["Total", `KSh ${Math.round(total).toLocaleString("en-KE")}`],
+        ["Delivery", deliveryMethod],
+        ["Status", "Being made"],
+      ],
+      customer: await profileContact(user.id),
+    });
     return { orderId: order.id as string, total };
   });
 }
@@ -266,6 +280,14 @@ export async function requestShopReturn(orderId: string, reason: string): Promis
     if (error) throw error;
 
     await admin.from("shop_order_events").insert({ order_id: orderId, event: "Return requested by customer.", actor_id: user.id });
+    await notifyEvent({
+      key: `shop-return-requested:${orderId}`,
+      event: "Shop return requested",
+      subject: "We received your return request",
+      message: "Thank you. Our team will review your return request and reply soon.",
+      facts: [["Order", orderId.slice(0, 8).toUpperCase()], ["Reason", message]],
+      customer: await profileContact(user.id),
+    });
     revalidateShop();
     return true as const;
   });
@@ -372,7 +394,7 @@ export async function setShopOrderStep(
 
     const { data: order } = await supabase
       .from("shop_orders")
-      .select("id, status, payment_status, delivery_method")
+      .select("id, status, payment_status, delivery_method, customer_id")
       .eq("id", orderId)
       .maybeSingle();
     if (!order) invalid("We could not find that order.");
@@ -401,6 +423,18 @@ export async function setShopOrderStep(
       event: `Moved to: ${STEP_LABELS[status]}${tracking ? ` (tracking ${tracking})` : ""}`,
       actor_id: user.id,
     });
+    await notifyEvent({
+      key: `shop-status:${orderId}:${status}`,
+      event: `Shop order ${STEP_LABELS[status]}`,
+      subject: `Your order is ${STEP_LABELS[status].toLowerCase()}`,
+      message: `Your order is now ${STEP_LABELS[status].toLowerCase()}.`,
+      facts: [
+        ["Order", orderId.slice(0, 8).toUpperCase()],
+        ["Status", STEP_LABELS[status]],
+        ...(tracking ? [["Tracking number", tracking] as [string, string]] : []),
+      ],
+      customer: await profileContact(order.customer_id),
+    });
     revalidateShop();
     return true as const;
   });
@@ -416,7 +450,7 @@ export async function resolveShopReturn(
 
     const { data: order } = await supabase
       .from("shop_orders")
-      .select("id, return_requested_at, return_closed_at")
+      .select("id, return_requested_at, return_closed_at, customer_id")
       .eq("id", orderId)
       .maybeSingle();
     if (!order || !order.return_requested_at) invalid("There is no open return for this order.");
@@ -433,6 +467,14 @@ export async function resolveShopReturn(
       order_id: orderId,
       event: `Return closed: ${resolution}.`,
       actor_id: user.id,
+    });
+    await notifyEvent({
+      key: `shop-return-resolved:${orderId}:${resolution}`,
+      event: `Shop return ${resolution}`,
+      subject: "Update on your return request",
+      message: `Your return has been closed: ${resolution}.`,
+      facts: [["Order", orderId.slice(0, 8).toUpperCase()], ["Outcome", resolution]],
+      customer: await profileContact(order.customer_id),
     });
     revalidateShop();
     return true as const;

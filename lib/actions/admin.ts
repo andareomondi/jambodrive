@@ -1,7 +1,9 @@
 "use server";
 
 import { ADMIN_ROLES, requireRole } from "@/lib/auth/require-role";
-import { notifyTeam } from "@/lib/notifications/team-alerts";
+import { notifyBookingChange } from "@/lib/email/booking-events";
+import { notifyEvent } from "@/lib/email/parties";
+import { profileContact, partnerForCar } from "@/lib/email/contact";
 import { canTransition } from "@/lib/domain/booking-status";
 import type { Booking, BookingStatus, Car, Profile, ProfileRole } from "@/types";
 
@@ -49,6 +51,13 @@ export async function adminUpdateBookingStatus(
     .single();
 
   if (error) throw new Error(error.message);
+  await notifyBookingChange({
+    key: `booking-status:${id}:${status}`,
+    event: `Booking status changed to ${status}`,
+    subject: `Your booking is now ${status}`,
+    message: `The status of your booking is now ${status}.`,
+    booking: data,
+  });
   return { booking: data, carId: data.car_id };
 }
 
@@ -93,17 +102,12 @@ export async function adminCreateBooking(bookingData: {
     .eq("id", bookingData.car_id);
   if (carError) throw new Error(carError.message);
 
-  await notifyTeam({
-    key: `admin-booking-${data.id}`,
-    subject: "New car hire booking created by staff",
-    lines: [
-      ["Reference", String(data.id).slice(0, 8).toUpperCase()],
-      ["Pickup", `${bookingData.pickup_date} at ${bookingData.pickup_location}`],
-      ["Return", `${bookingData.return_date} at ${bookingData.return_location}`],
-      ["Days", String(days)],
-      ["Total", `KSh ${Number(bookingData.total_price).toLocaleString("en-KE")}`],
-      ["Status", "Confirmed"],
-    ],
+  await notifyBookingChange({
+    key: `admin-booking:${data.id}`,
+    event: "Booking created by staff",
+    subject: "Your booking is confirmed",
+    message: "A booking has been created for you by our team.",
+    booking: { ...data, status: "confirmed" },
   });
 
   return data;
@@ -116,17 +120,42 @@ export async function adminUpdateCarAvailability(
   available: boolean,
 ): Promise<void> {
   const { supabase } = await requireRole(ADMIN_ROLES);
-  const { error } = await supabase
+  const { data: car, error } = await supabase
     .from("cars")
     .update({ available })
-    .eq("id", carId);
+    .eq("id", carId)
+    .select("name, model")
+    .single();
   if (error) throw new Error(error.message);
+  const partner = await partnerForCar(carId);
+  if (partner) {
+    await notifyEvent({
+      key: `car-availability:${carId}:${available}:${Date.now()}`,
+      event: "Car availability changed",
+      subject: `Your car is now ${available ? "available" : "unavailable"} for hire`,
+      message: `${car.name} ${car.model} is now ${available ? "available" : "unavailable"} for hire.`,
+      facts: [["Car", `${car.name} ${car.model}`], ["Available", available ? "Yes" : "No"]],
+      partner,
+    });
+  }
 }
 
 export async function adminDeleteCar(carId: string): Promise<void> {
   const { supabase } = await requireRole(ADMIN_ROLES);
+  const { data: car } = await supabase.from("cars").select("name, model").eq("id", carId).maybeSingle();
+  const partner = await partnerForCar(carId);
   const { error } = await supabase.from("cars").delete().eq("id", carId);
   if (error) throw new Error(error.message);
+  if (partner && car) {
+    await notifyEvent({
+      key: `car-removed:${carId}`,
+      event: "Car removed from listings",
+      subject: "Your car has been removed from our listings",
+      message: `${car.name} ${car.model} has been removed from our listings.`,
+      facts: [["Car", `${car.name} ${car.model}`]],
+      partner,
+    });
+  }
 }
 
 // ── Users ─────────────────────────────────────────────────────────────────────
@@ -151,6 +180,17 @@ export async function adminUpdateUserRole(
     .select()
     .single();
   if (error) throw new Error(error.message);
+  const contact = await profileContact(userId);
+  if (contact) {
+    await notifyEvent({
+      key: `role-changed:${userId}:${role}`,
+      event: "Account role changed",
+      subject: "Your account access has changed",
+      message: `Your account role is now ${role.replace("_", " ")}.`,
+      facts: [["New role", role.replace("_", " ")]],
+      customer: contact,
+    });
+  }
   return data;
 }
 

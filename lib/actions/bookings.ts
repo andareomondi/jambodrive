@@ -3,6 +3,7 @@
 import { ActionError, runAction, type ActionResult } from "@/lib/actions/outcome";
 import { requireRole, STAFF_ROLES } from "@/lib/auth/require-role";
 import { createClient } from "@/lib/supabase/server";
+import { notifyBookingChange } from "@/lib/email/booking-events";
 import type { Booking, BookingStatusUpdate } from "@/types";
 
 const CANCELLABLE_STATUSES = ["pending", "confirmed"];
@@ -51,6 +52,13 @@ export async function cancelBookingAction(id: string): Promise<ActionResult<Book
       .single();
 
     if (error) throw new Error(`cancelBooking: ${error.message}`);
+    await notifyBookingChange({
+      key: `booking-cancelled:${id}`,
+      event: "Booking cancelled",
+      subject: "Your booking has been cancelled",
+      message: "Your booking has been cancelled. If you did not ask for this, please contact us.",
+      booking: data,
+    });
     return data;
   });
 }
@@ -88,6 +96,13 @@ export async function restoreBookingAction(
       .select("*, cars ( name, image ), profiles ( full_name, email, phone )")
       .single();
     if (error) throw new Error(`restoreBooking: ${error.message}`);
+    await notifyBookingChange({
+      key: `booking-restored:${id}`,
+      event: "Booking restored",
+      subject: "Your booking has been restored",
+      message: "Your cancelled booking has been restored.",
+      booking: data,
+    });
     return data;
   });
 }
