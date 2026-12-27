@@ -24,8 +24,10 @@ export function Footer() {
               <span className="font-bold text-lg text-foreground">Cosmara</span>
             </div>
             <p className="text-muted-foreground text-sm">
-              Premium car rental service offering luxury and affordable vehicles
-              for your journey.
+              One Family of Services from Car Rentals, Chauffeur Services,
+              Airport Transfers, Wedding Events, Tours and Excursions. We are
+              committed to providing exceptional service and unforgettable
+              experiences.
             </p>
           </div>
 
