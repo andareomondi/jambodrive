@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { AlertCircle, Clock3, X, type LucideIcon } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { apiRequest } from "@/lib/api/browser";
+import { AUTH_EVENT } from "@/lib/auth/client";
 import { surfaceUrl } from "@/lib/routing/surfaces";
 
 interface Reminder {
@@ -49,52 +50,33 @@ export function BusinessContextBar() {
   const [dismissedKey, setDismissedKey] = useState<string | null>(null);
 
   useEffect(() => {
-    const supabase = createClient();
     let active = true;
 
-    const load = async (userId: string | null) => {
-      if (!userId) {
+    // Each list is the signed-in customer's own, so a signed-out visitor gets nothing here.
+    const load = async () => {
+      try {
+        const [bookings, pickups, weddings] = await Promise.all([
+          apiRequest<{ id: string; status: string }[]>("/bookings/mine/"),
+          apiRequest<{ id: string; status: string }[]>("/airport/mine/"),
+          apiRequest<{ id: string; status: string; payment_status: string }[]>("/weddings/mine/"),
+        ]);
+        if (!active) return;
+        const booking = bookings.find((b) => b.status === "pending" || b.status === "failed") ?? null;
+        const airport = pickups.find((p) => p.status === "pending_payment" || p.status === "payment_failed") ?? null;
+        const wedding = weddings.find((w) => w.payment_status === "pending") ?? null;
+        setReminder(pickReminder(booking, airport, wedding));
+      } catch {
         if (active) setReminder(null);
-        return;
       }
-
-      const [booking, airport, wedding] = await Promise.all([
-        supabase
-          .from("bookings")
-          .select("id,status")
-          .eq("profile_id", userId)
-          .in("status", ["pending", "failed"])
-          .limit(1)
-          .maybeSingle(),
-        supabase
-          .from("airport_pickups")
-          .select("id,status")
-          .eq("customer_id", userId)
-          .in("status", ["pending_payment", "payment_failed"])
-          .limit(1)
-          .maybeSingle(),
-        supabase
-          .from("wedding_event_requests")
-          .select("id,status,payment_status")
-          .eq("customer_id", userId)
-          .eq("payment_status", "pending")
-          .limit(1)
-          .maybeSingle(),
-      ]);
-
-      if (!active) return;
-      setReminder(pickReminder(booking.data, airport.data, wedding.data));
     };
 
     // The bar lives in the layout, so reload it on sign-in and sign-out.
-    void supabase.auth.getSession().then(({ data }) => load(data.session?.user.id ?? null));
-    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
-      void load(session?.user.id ?? null);
-    });
+    void load();
+    window.addEventListener(AUTH_EVENT, load);
 
     return () => {
       active = false;
-      listener.subscription.unsubscribe();
+      window.removeEventListener(AUTH_EVENT, load);
     };
   }, []);
 

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { UserCircle, Save, X } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
+import { apiRequest } from "@/lib/api/browser";
 import type { Profile, ProfileUpdate } from "@/types";
 
 interface EditProfileModalProps {
@@ -29,8 +29,6 @@ export function EditProfileModal({
   profile,
   onSuccess,
 }: EditProfileModalProps) {
-  const supabase = createClient();
-
   const {
     register,
     handleSubmit,
@@ -53,21 +51,30 @@ export function EditProfileModal({
       phone: data.phone,
     };
 
-    const { data: updated, error } = await supabase
-      .from("profiles")
-      .update(updates)
-      .eq("id", profile.id)
-      .select()
-      .single();
+    try {
+      const me = await apiRequest<{
+        id: string;
+        email: string;
+        full_name: string;
+        phone: string;
+        profile_image: string | null;
+        role: Profile["role"];
+        total_bookings: number;
+        join_date: string;
+      }>("/auth/me/", { method: "PATCH", body: updates });
 
-    if (error) {
-      toast.error(error.message);
-      return;
+      const updated: Profile = {
+        ...profile,
+        full_name: me.full_name || null,
+        phone: me.phone || null,
+        profile_image: me.profile_image,
+      };
+      toast.success("Profile updated successfully!");
+      onSuccess(updated);
+      onOpenChange(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not update your profile.");
     }
-
-    toast.success("Profile updated successfully!");
-    onSuccess(updated as Profile);
-    onOpenChange(false);
   };
 
   return (
