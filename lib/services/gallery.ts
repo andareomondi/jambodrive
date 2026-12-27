@@ -1,6 +1,6 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { apiFetch } from "@/lib/api/client";
 import { createPublicClient } from "@/lib/supabase/public";
 
 export interface GalleryEvent {
@@ -12,22 +12,21 @@ export interface GalleryEvent {
   created_at: string;
 }
 
+/**
+ * Gallery events, newest first, one page at a time.
+ * The backend returns the full list; paging happens here until the backend gains a page param.
+ */
 export async function getGalleryEvents(page = 0, limit = 12): Promise<GalleryEvent[]> {
-  const supabase = createPublicClient();
-  const from = page * limit;
-  const to = from + limit - 1;
-
-  const { data, error } = await supabase
-    .from("gallery_events")
-    .select("*")
-    .order("event_date", { ascending: false })
-    .range(from, to);
-
-  if (error) {
-    console.error(`[gallery] getGalleryEvents failed: ${error.message}`);
+  try {
+    const events = await apiFetch<GalleryEvent[]>("/gallery/", { revalidate: 300 });
+    const sorted = [...events].sort((a, b) =>
+      (b.event_date ?? "").localeCompare(a.event_date ?? ""),
+    );
+    return sorted.slice(page * limit, page * limit + limit);
+  } catch (err) {
+    console.error(`[gallery] getGalleryEvents failed: ${(err as Error).message}`);
     return [];
   }
-  return data ?? [];
 }
 
 export async function getCarGalleryImages(page = 0, limit = 12): Promise<string[]> {
@@ -57,10 +56,5 @@ export async function getCarGalleryImages(page = 0, limit = 12): Promise<string[
 }
 
 export async function deleteGalleryEvent(id: string): Promise<void> {
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("gallery_events")
-    .delete()
-    .eq("id", id);
-  if (error) throw new Error(`deleteGalleryEvent: ${error.message}`);
+  await apiFetch<void>(`/staff/gallery/${id}/`, { method: "DELETE", auth: true });
 }
