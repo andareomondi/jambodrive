@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
-import { getCars } from "@/lib/services/cars";
+import { getAllCarsForStaff } from "@/lib/services/cars";
 import { getBookings } from "@/lib/services/bookings";
 import { getProfiles } from "@/lib/services/profile";
 import { getGalleryEvents } from "@/lib/services/gallery";
@@ -56,7 +56,7 @@ async function AdminContent() {
     airportData,
     shopProducts,
   ] = await Promise.all([
-    getCars(),
+    getAllCarsForStaff(),
     getBookings(),
     getProfiles(),
     getGalleryEvents().catch(() => []),

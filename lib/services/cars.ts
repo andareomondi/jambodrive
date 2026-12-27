@@ -1,47 +1,37 @@
+import { apiFetch } from "@/lib/api/client";
 import { createClient } from "@/lib/supabase/server";
-import { createPublicClient } from "@/lib/supabase/public";
 import type { Car, CarInsert, CarUpdate } from "@/types";
 
-export async function getCars(): Promise<Car[]> {
-  const supabase = createPublicClient();
-  const { data, error } = await supabase
-    .from("cars")
-    .select("*")
-    .order("name", { ascending: true });
+const byName = (a: Car, b: Car) => a.name.localeCompare(b.name);
 
-  if (error) {
+/** Cars customers can rent. Public, cached for 15 minutes. */
+export async function getAvailableCars(): Promise<Car[]> {
+  try {
+    const cars = await apiFetch<Car[]>("/cars/", { revalidate: 900 });
+    return [...cars].sort(byName);
+  } catch (err) {
     // Public pages degrade to an empty list rather than failing the build or the page.
-    console.error(`[cars] getCars failed: ${error.message}`);
+    console.error(`[cars] getAvailableCars failed: ${(err as Error).message}`);
     return [];
   }
-  return data ?? [];
 }
 
-export async function getAvailableCars(): Promise<Car[]> {
-  const supabase = createPublicClient();
-  const { data, error } = await supabase
-    .from("cars")
-    .select("*")
-    .eq("available", true)
-    .order("name", { ascending: true });
+/** The public endpoint only returns available cars, so this is the same list. */
+export const getCars = getAvailableCars;
 
-  if (error) {
-    console.error(`[cars] getAvailableCars failed: ${error.message}`);
+/** Every car, including unavailable ones. Staff only; uses the caller's session cookies. */
+export async function getAllCarsForStaff(): Promise<Car[]> {
+  try {
+    const cars = await apiFetch<Car[]>("/staff/cars/", { auth: true });
+    return [...cars].sort(byName);
+  } catch (err) {
+    console.error(`[cars] getAllCarsForStaff failed: ${(err as Error).message}`);
     return [];
   }
-  return data ?? [];
 }
 
 export async function getCarById(id: string): Promise<Car> {
-  const supabase = createPublicClient();
-  const { data, error } = await supabase
-    .from("cars")
-    .select("*")
-    .eq("id", id)
-    .single();
-
-  if (error) throw new Error(`getCarById: ${error.message}`);
-  return data;
+  return apiFetch<Car>(`/cars/${id}/`, { revalidate: 900 });
 }
 
 export async function createCar(carData: CarInsert): Promise<Car> {
@@ -78,22 +68,19 @@ export async function deleteCar(id: string): Promise<void> {
 
 /**
  * IDs of cars already booked (pending or confirmed) for a date range.
- * Runs as a database function so anonymous visitors never read booking rows.
  * Returns an empty list on failure: the fleet still shows rather than failing the page.
  */
 export async function getUnavailableCarIds(
   from: string,
   to: string,
 ): Promise<string[]> {
-  const supabase = createPublicClient();
-  const { data, error } = await supabase.rpc("unavailable_car_ids", {
-    p_from: from,
-    p_to: to,
-  });
-
-  if (error) {
-    console.error(`[cars] getUnavailableCarIds failed: ${error.message}`);
+  try {
+    const res = await apiFetch<{ unavailable_car_ids: string[] }>(
+      `/cars/availability/?pickup=${encodeURIComponent(from)}&return=${encodeURIComponent(to)}`,
+    );
+    return res.unavailable_car_ids ?? [];
+  } catch (err) {
+    console.error(`[cars] getUnavailableCarIds failed: ${(err as Error).message}`);
     return [];
   }
-  return (data as string[] | null) ?? [];
 }
