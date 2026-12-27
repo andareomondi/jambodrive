@@ -29,8 +29,8 @@ export function HeroCarousel() {
   return (
     <section className="relative flex min-h-[100svh] w-full items-center overflow-hidden bg-[hsl(80_14%_8%)]">
       <motion.div
-        initial={reduceMotion ? false : { opacity: 0, scale: 1.04 }}
-        animate={{ opacity: 1, scale: 1 }}
+        initial={reduceMotion ? false : { scale: 1.04 }}
+        animate={{ scale: 1 }}
         transition={{ duration: 1.4, ease: EASE }}
         className="absolute inset-0 z-0"
       >

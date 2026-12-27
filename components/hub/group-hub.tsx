@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { HeroCarousel } from "@/components/home/hero-carousel";
-import { listedServices } from "@/lib/platform/registry";
+import { listedServices, type ListedService } from "@/lib/platform/registry";
 import { surfaceUrl } from "@/lib/routing/surfaces";
 import { getRecentApprovedReviews } from "@/lib/services/reviews";
 import { getGalleryEvents } from "@/lib/services/gallery";
@@ -8,16 +9,13 @@ import { getShopProducts } from "@/lib/services/shop";
 import { ServiceGrid } from "@/components/hub/service-grid";
 import { StarRating } from "@/components/reviews/star-rating";
 
-/** The group landing page: the Cosmara mark, what the group is, and one card per service. */
-export async function GroupHub() {
+/**
+ * The group landing page. The hero is sent straight away: it does not wait for the
+ * database. The service photos and customer reviews stream in behind it, so the
+ * largest image on the page paints as soon as the server responds.
+ */
+export function GroupHub() {
   const services = listedServices();
-  const [recentReviews, galleryEvents, shopProducts] = await Promise.all([
-    getRecentApprovedReviews(6),
-    getGalleryEvents(0, 12).catch(() => []),
-    getShopProducts().catch(() => []),
-  ]);
-  const shopPhotos = shopProducts.map((product) => product.photo_url).filter((url): url is string => Boolean(url));
-  const galleryImages = galleryEvents.map((event) => event.image_url).filter(Boolean);
 
   return (
     <div className="min-h-screen bg-background">
@@ -32,26 +30,14 @@ export async function GroupHub() {
             Each service has its own page, and your Cosmara account works in all of them.
           </p>
         </div>
-        <ServiceGrid services={services} galleryImages={galleryImages} shopPhotos={shopPhotos} />
+        <Suspense fallback={<div className="min-h-[32rem]" aria-hidden="true" />}>
+          <ServicesGrid services={services} />
+        </Suspense>
       </section>
 
-      {recentReviews.length > 0 && (
-        <section className="border-t border-border">
-          <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
-            <h2 className="font-display text-3xl font-medium tracking-tight text-foreground md:text-4xl">What customers say</h2>
-            <ul className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {recentReviews.map((review) => (
-                <li key={review.id} className="rounded-2xl border border-border bg-card p-6">
-                  <StarRating value={review.rating} size={14} />
-                  {review.title && <p className="mt-3 font-semibold text-foreground">{review.title}</p>}
-                  <p className="mt-2 text-sm leading-6 text-muted-foreground">{review.comment}</p>
-                  <p className="mt-4 text-xs font-medium text-accent">{review.author_name ?? "Cosmara customer"}</p>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </section>
-      )}
+      <Suspense fallback={null}>
+        <Reviews />
+      </Suspense>
 
       <section className="border-t border-border bg-secondary/30">
         <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-12 sm:px-6 md:flex-row md:items-center md:justify-between">
@@ -70,5 +56,39 @@ export async function GroupHub() {
         </div>
       </section>
     </div>
+  );
+}
+
+async function ServicesGrid({ services }: { services: ListedService[] }) {
+  const [galleryEvents, shopProducts] = await Promise.all([
+    getGalleryEvents(0, 12).catch(() => []),
+    getShopProducts().catch(() => []),
+  ]);
+  const shopPhotos = shopProducts.map((product) => product.photo_url).filter((url): url is string => Boolean(url));
+  const galleryImages = galleryEvents.map((event) => event.image_url).filter(Boolean);
+
+  return <ServiceGrid services={services} galleryImages={galleryImages} shopPhotos={shopPhotos} />;
+}
+
+async function Reviews() {
+  const recentReviews = await getRecentApprovedReviews(6).catch(() => []);
+  if (recentReviews.length === 0) return null;
+
+  return (
+    <section className="border-t border-border">
+      <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6">
+        <h2 className="font-display text-3xl font-medium tracking-tight text-foreground md:text-4xl">What customers say</h2>
+        <ul className="mt-8 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {recentReviews.map((review) => (
+            <li key={review.id} className="rounded-2xl border border-border bg-card p-6">
+              <StarRating value={review.rating} size={14} />
+              {review.title && <p className="mt-3 font-semibold text-foreground">{review.title}</p>}
+              <p className="mt-2 text-sm leading-6 text-muted-foreground">{review.comment}</p>
+              <p className="mt-4 text-xs font-medium text-accent">{review.author_name ?? "Cosmara customer"}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
   );
 }
