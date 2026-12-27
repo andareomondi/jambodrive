@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { ApiError, apiRequest } from "@/lib/api/browser";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { AppImage } from "@/components/ui/app-image";
 import { Button } from "@/components/ui/button";
@@ -50,8 +50,8 @@ export default function UpdatePasswordPage() {
     if (submittingRef.current) return;
     setError(null);
 
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters.");
       return;
     }
     if (password !== confirmPassword) {
@@ -62,19 +62,21 @@ export default function UpdatePasswordPage() {
     submittingRef.current = true;
     setIsLoading(true);
     try {
-      const supabase = createClient();
-      const { error: updateError } = await supabase.auth.updateUser({
-        password,
-      });
-
-      if (updateError) {
-        setError(updateError.message);
+      const token = new URLSearchParams(window.location.search).get("token") ?? "";
+      if (!token) {
+        setError("This reset link is incomplete. Request a new one.");
         return;
       }
+      await apiRequest("/auth/password-reset/confirm/", {
+        method: "POST",
+        body: { token, password },
+      });
 
       setDone(true);
-    } catch {
-      setError("Could not update password. Please try again.");
+    } catch (err) {
+      setError(
+        err instanceof ApiError ? err.message : "Could not update password. Please try again.",
+      );
     } finally {
       submittingRef.current = false;
       setIsLoading(false);

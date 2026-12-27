@@ -19,9 +19,10 @@ import {
   ShoppingBag,
 } from "lucide-react";
 import { toast } from "sonner";
-import { createClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils";
-import type { User } from "@supabase/supabase-js";
+import type { SessionUser } from "@/lib/auth/session";
+import { apiRequest } from "@/lib/api/browser";
+import { AUTH_EVENT, signOut } from "@/lib/auth/client";
 import { surfaceUrl } from "@/lib/routing/surfaces";
 import { SERVICES } from "@/lib/platform/registry";
 import {
@@ -105,8 +106,8 @@ function ActionButton({
 export function Navbar() {
   const pathname = usePathname();
   const reduceMotion = useReducedMotion();
-  const [user, setUser] = useState<User | null>(null);
-  const [role, setRole] = useState<string | null>(null);
+  const [user, setUser] = useState<SessionUser | null>(null);
+  const role: string | null = user?.role ?? null;
   const [authReady, setAuthReady] = useState(false);
   const [isOpen, setIsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -116,40 +117,24 @@ export function Navbar() {
   const toggleRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
-    const supabase = createClient();
     let active = true;
 
-    const applySession = async (currentUser: User | null) => {
-      if (!active) return;
-      setUser((prevUser) =>
-        prevUser?.id === currentUser?.id ? prevUser : currentUser,
-      );
-      if (!currentUser) {
-        setRole(null);
-        return;
+    const load = async () => {
+      try {
+        const me = await apiRequest<SessionUser>("/auth/me/");
+        if (active) setUser(me);
+      } catch {
+        if (active) setUser(null);
+      } finally {
+        if (active) setAuthReady(true);
       }
-      const { data } = await supabase
-        .from("profiles")
-        .select("role")
-        .eq("id", currentUser.id)
-        .single();
-      if (active) setRole(data?.role ?? "customer");
     };
 
-    supabase.auth.getSession().then(async ({ data }) => {
-      await applySession(data.session?.user ?? null);
-      if (active) setAuthReady(true);
-    });
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
-      void applySession(session?.user ?? null);
-    });
-
+    void load();
+    window.addEventListener(AUTH_EVENT, load);
     return () => {
       active = false;
-      subscription.unsubscribe();
+      window.removeEventListener(AUTH_EVENT, load);
     };
   }, []);
 
@@ -205,9 +190,8 @@ export function Navbar() {
   );
 
   const handleLogout = useCallback(async () => {
-    const supabase = createClient();
     try {
-      await supabase.auth.signOut();
+      await signOut();
       closeAll();
       toast.success("Logged out successfully!");
     } catch {
@@ -218,7 +202,7 @@ export function Navbar() {
   const isLoggedIn = !!user;
   const isAdmin = role === "super_admin" || role === "admin";
   const isFacilitator = role === "facilitator" || isAdmin;
-  const accountName = user ? firstName(user) : "";
+  const accountName = user ? firstName({ email: user.email, user_metadata: { full_name: user.full_name } }) : "";
 
   // The host decides which service we are in. Null until the page hydrates, so the
   // service label and action never flash the hub's version first.

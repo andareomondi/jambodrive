@@ -1,24 +1,14 @@
 import { cookies } from "next/headers";
+import { ApiError } from "@/lib/api/errors";
+
+export { ApiError } from "@/lib/api/errors";
 
 /**
- * Typed client for the Cosmara Django backend.
+ * Server-side client for the Cosmara Django backend.
  *
- * Public reads run without cookies and can be cached by Next.js. Staff and
- * signed-in calls on the server forward the browser's auth cookies so the
- * backend sees the same session the user has.
+ * Public reads run without cookies and can be cached by Next.js. Signed-in and staff
+ * calls forward the browser's auth cookies so the backend sees the same session.
  */
-
-export class ApiError extends Error {
-  constructor(
-    public status: number,
-    public code: string,
-    message: string,
-    public fields?: Record<string, string[]>,
-  ) {
-    super(message);
-    this.name = "ApiError";
-  }
-}
 
 function baseUrl(): string {
   const url = process.env.NEXT_PUBLIC_API_URL;

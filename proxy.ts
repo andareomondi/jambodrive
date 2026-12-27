@@ -1,4 +1,4 @@
-import { updateSession } from "@/lib/supabase/proxy";
+import { updateSession } from "@/lib/auth/proxy";
 import { decideRoute, hostTarget } from "@/lib/platform/routing";
 import { ROOT_HOST, surfaceUrl } from "@/lib/routing/surfaces";
 import { NextResponse, type NextRequest } from "next/server";

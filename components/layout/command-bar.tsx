@@ -23,7 +23,9 @@ import {
   Store,
 } from "lucide-react";
 import { rank, sanitizeRemoteTerm } from "@/lib/command/search";
-import { createClient } from "@/lib/supabase/client";
+import { apiRequest } from "@/lib/api/browser";
+import { signOut } from "@/lib/auth/client";
+import type { Car } from "@/types";
 import { surfaceUrl } from "@/lib/routing/surfaces";
 
 type Group = "Recent" | "Cars" | "Pages" | "Partners" | "Account" | "Help";
@@ -110,10 +112,12 @@ function CommandPanel({ onClose }: { onClose: () => void }) {
   // Who is signed in, for the account actions. Loaded once, when the panel mounts.
   useEffect(() => {
     let cancelled = false;
-    createClient()
-      .auth.getUser()
-      .then(({ data }) => {
-        if (!cancelled) setSignedIn(Boolean(data.user));
+    apiRequest("/auth/me/")
+      .then(() => {
+        if (!cancelled) setSignedIn(true);
+      })
+      .catch(() => {
+        if (!cancelled) setSignedIn(false);
       });
     return () => {
       cancelled = true;
@@ -125,16 +129,16 @@ function CommandPanel({ onClose }: { onClose: () => void }) {
     if (term.length < 2) return;
     let cancelled = false;
     const timer = window.setTimeout(async () => {
-      const { data } = await createClient()
-        .from("cars")
-        .select("id, name, model, price, image, type, available")
-        .or(`name.ilike.%${term}%,model.ilike.%${term}%`)
-        .order("name", { ascending: true })
-        .limit(6);
+      let cars: Car[] = [];
+      try {
+        cars = await apiRequest<Car[]>(`/cars/?q=${encodeURIComponent(term)}`);
+      } catch {
+        cars = [];
+      }
       if (cancelled) return;
       setCarResult({
         term,
-        items: (data ?? []).map((car) => ({
+        items: cars.slice(0, 6).map((car) => ({
           id: `car-${car.id}`,
           group: "Cars" as const,
           title: `${car.name} ${car.model}`.trim(),
@@ -186,7 +190,7 @@ function CommandPanel({ onClose }: { onClose: () => void }) {
             keywords: "logout log out leave",
             icon: LogOut,
             run: async () => {
-              await createClient().auth.signOut();
+              await signOut();
               router.refresh();
               router.push("/");
             },

@@ -1,10 +1,29 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { createClient } from "@/lib/supabase/client";
+import { apiRequest } from "@/lib/api/browser";
+import { notifyAuthChanged } from "@/lib/auth/client";
+import { safeRedirectTarget } from "@/lib/auth/safe-redirect";
+import { ROOT_HOST } from "@/lib/routing/surfaces";
+
+declare global {
+  interface Window {
+    google?: {
+      accounts: {
+        id: {
+          initialize: (config: { client_id: string; callback: (r: { credential: string }) => void }) => void;
+          renderButton: (el: HTMLElement, options: Record<string, unknown>) => void;
+        };
+      };
+    };
+  }
+}
+
+const GIS_SRC = "https://accounts.google.com/gsi/client";
 
 function GoogleMark() {
   return (
@@ -18,52 +37,79 @@ function GoogleMark() {
 }
 
 /**
- * Starts Google sign-in. Google returns to /auth/callback, which then sends the
- * visitor to the page they came from (such as an unfinished booking).
+ * Google sign-in. Google's button returns an ID token, which the backend verifies and
+ * turns into a Cosmara session. The visitor then goes back to where they were.
  */
 export function GoogleSignInButton({
   label = "Continue with Google",
 }: {
   label?: string;
 }) {
+  const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
+  const [ready, setReady] = useState(false);
+  const buttonRef = useRef<HTMLDivElement>(null);
+  const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
-  const handleClick = async () => {
-    setIsLoading(true);
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const returnUrl = params.get("returnUrl");
-      const callback = new URL("/auth/callback", window.location.origin);
-      if (returnUrl) callback.searchParams.set("next", returnUrl);
+  useEffect(() => {
+    if (!clientId) return;
 
-      const supabase = createClient();
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: "google",
-        options: { redirectTo: callback.toString() },
+    const onLoad = () => {
+      if (!window.google || !buttonRef.current) return;
+      window.google.accounts.id.initialize({
+        client_id: clientId,
+        callback: async ({ credential }) => {
+          setIsLoading(true);
+          try {
+            await apiRequest("/auth/google/", { method: "POST", body: { id_token: credential } });
+            notifyAuthChanged("signed-in");
+            const params = new URLSearchParams(window.location.search);
+            const target = safeRedirectTarget(params.get("returnUrl"), "/dashboard", ROOT_HOST);
+            router.push(target);
+          } catch {
+            toast.error("Could not sign in with Google. Please try again.");
+            setIsLoading(false);
+          }
+        },
       });
-      if (error) throw error;
-      // The browser leaves the page here, so there is nothing more to do.
-    } catch {
-      toast.error("Could not start Google sign-in. Please try again.");
-      setIsLoading(false);
+      window.google.accounts.id.renderButton(buttonRef.current, {
+        theme: "outline",
+        size: "large",
+        text: "continue_with",
+        width: 320,
+      });
+      setReady(true);
+    };
+
+    if (window.google) {
+      onLoad();
+      return;
     }
-  };
+    const script = document.createElement("script");
+    script.src = GIS_SRC;
+    script.async = true;
+    script.onload = onLoad;
+    document.head.appendChild(script);
+  }, [clientId, router]);
+
+  if (!clientId) {
+    return (
+      <Button type="button" variant="outline" disabled className="h-11 w-full rounded-xl">
+        {label}
+      </Button>
+    );
+  }
 
   return (
-    <Button
-      type="button"
-      variant="outline"
-      onClick={handleClick}
-      disabled={isLoading}
-      className="h-11 w-full rounded-xl border-border/80 bg-background font-semibold shadow-none transition-colors hover:bg-secondary/60"
-    >
-      {isLoading ? (
-        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-      ) : (
-        <GoogleMark />
+    <div className="relative flex min-h-11 w-full justify-center">
+      {!ready && (
+        <Button type="button" variant="outline" disabled className="h-11 w-full rounded-xl">
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          {label}
+        </Button>
       )}
-      {label}
-    </Button>
+      <div ref={buttonRef} className={isLoading ? "pointer-events-none opacity-60" : ""} />
+    </div>
   );
 }
 

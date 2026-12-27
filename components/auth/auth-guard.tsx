@@ -2,23 +2,20 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { AUTH_EVENT, type AuthChange } from "@/lib/auth/client";
 
+/** Sends the tab to sign-in when the user signs out here. */
 export function AuthGuard() {
   const router = useRouter();
 
   useEffect(() => {
-    const supabase = createClient();
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event) => {
-      if (event === "SIGNED_OUT") {
+    const onChange = (event: Event) => {
+      if ((event as CustomEvent<AuthChange>).detail === "signed-out") {
         router.replace("/auth/login");
       }
-    });
-
-    return () => subscription.unsubscribe();
+    };
+    window.addEventListener(AUTH_EVENT, onChange);
+    return () => window.removeEventListener(AUTH_EVENT, onChange);
   }, [router]);
 
   return null;

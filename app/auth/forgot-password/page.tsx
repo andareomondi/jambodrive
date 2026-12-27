@@ -2,7 +2,7 @@
 
 import { useState, useRef } from "react";
 import Link from "next/link";
-import { createClient } from "@/lib/supabase/client";
+import { ApiError, apiRequest } from "@/lib/api/browser";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { AppImage } from "@/components/ui/app-image";
 import { Button } from "@/components/ui/button";
@@ -60,26 +60,17 @@ export default function ForgotPasswordPage() {
     setError(null);
 
     try {
-      const supabase = createClient();
-      const { error: resetError } = await supabase.auth.resetPasswordForEmail(
-        trimmedEmail,
-        {
-          redirectTo: `${window.location.origin}/auth/confirm?type=recovery`,
-          captchaToken,
-        },
-      );
+      await apiRequest("/auth/password-reset/", {
+        method: "POST",
+        body: { email: trimmedEmail, captcha_token: captchaToken },
+      });
 
       resetCaptcha();
-
-      if (resetError) {
-        setError(resetError.message);
-        return;
-      }
 
       setSubmitted(true);
-    } catch {
+    } catch (err) {
       resetCaptcha();
-      setError("Could not send reset email. Please try again.");
+      setError(err instanceof ApiError ? err.message : "Could not send reset email. Please try again.");
     } finally {
       submittingRef.current = false;
       setIsLoading(false);

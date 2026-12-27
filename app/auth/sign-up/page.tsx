@@ -3,7 +3,7 @@
 import { useState, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { ApiError, apiRequest } from "@/lib/api/browser";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { AppImage } from "@/components/ui/app-image";
 import { Button } from "@/components/ui/button";
@@ -116,41 +116,28 @@ export default function SignUpPage() {
     submittingRef.current = true;
     setIsLoading(true);
     try {
-      const supabase = createClient();
-
-      const { data, error: signUpError } = await supabase.auth.signUp({
-        email: trimmedEmail,
-        password: formData.password,
-        options: {
-          data: { full_name: trimmedName },
-          emailRedirectTo: `${window.location.origin}/auth/confirm?next=/dashboard`,
-          captchaToken,
+      await apiRequest("/auth/signup/", {
+        method: "POST",
+        body: {
+          email: trimmedEmail,
+          password: formData.password,
+          full_name: trimmedName,
+          captcha_token: captchaToken,
         },
       });
 
       resetCaptcha();
 
-      if (signUpError) {
-        const msg = signUpError.message.toLowerCase();
-        setError(
-          msg.includes("already registered")
-            ? "An account with this email already exists. Sign in instead."
-            : signUpError.message,
-        );
-        return;
-      }
-
-      if (data?.user && !data.user.identities?.length) {
-        setError("An account with this email already exists. Sign in instead.");
-        return;
-      }
-
       router.push(
         `/auth/sign-up-success?email=${encodeURIComponent(trimmedEmail)}`,
       );
-    } catch {
+    } catch (err) {
       resetCaptcha();
-      setError("Could not create account. Please try again.");
+      setError(
+        err instanceof ApiError && err.code === "captcha_failed"
+          ? "The security check failed. Please try again."
+          : err instanceof ApiError ? err.message : "Could not create account. Please try again.",
+      );
     } finally {
       submittingRef.current = false;
       setIsLoading(false);

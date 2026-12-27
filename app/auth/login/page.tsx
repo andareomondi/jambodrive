@@ -3,7 +3,8 @@
 import { useState, useEffect, useRef, Suspense } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { createClient } from "@/lib/supabase/client";
+import { ApiError, apiRequest } from "@/lib/api/browser";
+import { notifyAuthChanged } from "@/lib/auth/client";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { AppImage } from "@/components/ui/app-image";
 import { Button } from "@/components/ui/button";
@@ -129,24 +130,9 @@ function LoginFormContent() {
   };
 
   useEffect(() => {
-    let active = true;
-    const checkSession = async () => {
-      const supabase = createClient();
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-      if (!active) return;
-      if (session) {
-        navigateTo(router, returnUrl);
-      } else {
-        setIsCheckingSession(false);
-      }
-    };
-    void checkSession();
-    return () => {
-      active = false;
-    };
-  }, [router, returnUrl]);
+    // The proxy already sends signed-in visitors on, so the form can show right away.
+    setIsCheckingSession(false);
+  }, []);
 
   const handleResendVerification = async () => {
     if (submittingRef.current) return;
@@ -157,20 +143,11 @@ function LoginFormContent() {
     submittingRef.current = true;
     setIsLoading(true);
     try {
-      const supabase = createClient();
-      const { error } = await supabase.auth.resend({
-        type: "signup",
-        email: unverifiedEmail,
-        options: {
-          emailRedirectTo: `${window.location.origin}/auth/confirm?next=/dashboard`,
-          captchaToken,
-        },
+      await apiRequest("/auth/verify-email/resend/", {
+        method: "POST",
+        body: { email: unverifiedEmail, captcha_token: captchaToken },
       });
       resetCaptcha();
-      if (error) {
-        toast.error(error.message);
-        return;
-      }
       toast.success("Verification email sent. Check your inbox.");
       setShowUnverified(false);
     } catch {
@@ -200,37 +177,22 @@ function LoginFormContent() {
     setIsLoading(true);
     setShowUnverified(false);
     try {
-      const supabase = createClient();
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: trimmedEmail,
-        password,
-        options: { captchaToken },
+      await apiRequest("/auth/login/", {
+        method: "POST",
+        body: { email: trimmedEmail, password, captcha_token: captchaToken },
       });
-
       resetCaptcha();
-
-      if (error) {
-        const msg = error.message.toLowerCase();
-        if (msg.includes("email not confirmed")) {
-          setUnverifiedEmail(trimmedEmail);
-          setShowUnverified(true);
-          return;
-        }
-        setFormError(error.message);
-        return;
-      }
-
-      if (data.user && !data.user.email_confirmed_at) {
-        setUnverifiedEmail(trimmedEmail);
-        setShowUnverified(true);
-        await supabase.auth.signOut();
-        return;
-      }
-
+      notifyAuthChanged("signed-in");
       toast.success("Welcome back.");
       navigateTo(router, returnUrl);
-    } catch {
-      setFormError("Could not sign in. Please try again.");
+    } catch (err) {
+      resetCaptcha();
+      if (err instanceof ApiError && err.code === "email_not_verified") {
+        setUnverifiedEmail(trimmedEmail);
+        setShowUnverified(true);
+        return;
+      }
+      setFormError(err instanceof ApiError ? err.message : "Could not sign in. Please try again.");
     } finally {
       submittingRef.current = false;
       setIsLoading(false);
