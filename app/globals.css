@@ -155,3 +155,31 @@
     radial-gradient(circle at 36px 36px, hsl(var(--primary) / 0.5) 0 4px, transparent 4.5px) 0 0 / 48px 48px,
     hsl(var(--secondary));
 }
+
+/*
+ * Edge scrollbar: the bar is invisible until the pointer reaches the right edge of the
+ * element (or the element is being scrolled), then it fades in. Add with the class
+ * `edge-scrollbar` and set `data-reveal="true"` to show it.
+ */
+.edge-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+  transition: scrollbar-color 200ms ease;
+}
+.edge-scrollbar[data-reveal="true"] {
+  scrollbar-color: hsl(var(--border)) transparent;
+}
+.edge-scrollbar::-webkit-scrollbar {
+  width: 8px;
+}
+.edge-scrollbar::-webkit-scrollbar-track {
+  background: transparent;
+}
+.edge-scrollbar::-webkit-scrollbar-thumb {
+  background: transparent;
+  border-radius: 9999px;
+  transition: background 200ms ease;
+}
+.edge-scrollbar[data-reveal="true"]::-webkit-scrollbar-thumb {
+  background: hsl(var(--border));
+}

@@ -78,6 +78,24 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return ["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName) || element.isContentEditable;
 }
 
+/** Shows the scrollbar when the pointer is within 24px of the element's right edge. */
+function revealNearEdge(event: React.MouseEvent<HTMLElement>) {
+  const element = event.currentTarget;
+  const { right } = element.getBoundingClientRect();
+  element.dataset.reveal = String(event.clientX > right - 24);
+}
+
+/** Briefly shows the scrollbar while the list is scrolled, then hides it again. */
+function flashScrollbar(element: HTMLElement) {
+  element.dataset.reveal = "true";
+  window.clearTimeout(Number(element.dataset.hideTimer) || undefined);
+  element.dataset.hideTimer = String(
+    window.setTimeout(() => {
+      element.dataset.reveal = "false";
+    }, 900),
+  );
+}
+
 function CommandPanel({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -267,7 +285,17 @@ function CommandPanel({ onClose }: { onClose: () => void }) {
         <kbd className="rounded-md border border-border px-2 py-1 text-xs text-muted-foreground">Esc</kbd>
       </div>
 
-      <div id="cmd-listbox" role="listbox" className="flex-1 overflow-y-auto overscroll-contain p-2">
+      <div
+        id="cmd-listbox"
+        role="listbox"
+        data-reveal="false"
+        onMouseMove={(event) => revealNearEdge(event)}
+        onMouseLeave={(event) => {
+          event.currentTarget.dataset.reveal = "false";
+        }}
+        onScroll={(event) => flashScrollbar(event.currentTarget)}
+        className="edge-scrollbar flex-1 overflow-y-auto overscroll-contain p-2"
+      >
         {grouped.map(({ group, items }) => (
           <div key={group} className="mb-2">
             <p className="px-3 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">{group}</p>
