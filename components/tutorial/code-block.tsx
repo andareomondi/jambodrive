@@ -50,6 +50,7 @@ export function CodeBlock({ code }: { code: string }) {
       <Button
         size="icon"
         onClick={copy}
+        aria-label="Copy code"
         variant={"outline"}
         className="absolute right-2 top-2"
       >

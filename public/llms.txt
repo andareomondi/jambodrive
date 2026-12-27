@@ -1,0 +1,30 @@
+# Cosmara Group
+
+> Cosmara Group is a Nairobi-based group of services under one account: car hire, airport transfers, wedding transport, tours and a shop. Sign in once to move between them.
+
+Contact: cosmaragroup@gmail.com, +254 758 500 943. Base: Nairobi, Kenya.
+
+## Services
+
+- [Car hire](https://cosmara.co.ke/cars): browse and book the fleet. Each car page shows photos, specifications and price per day.
+- [Airport pickups](https://cosmara.co.ke/airport-pickup): request a transfer to or from the airport with an upfront fare.
+- [Wedding transport](https://cosmara.co.ke/wedding-events): wedding convoys and event transport, quoted per event.
+- [Tours](https://cosmara.co.ke/tours): guided trips and destinations across Kenya.
+- [Gallery](https://cosmara.co.ke/gallery): event photos from the Cosmara fleet and services.
+- [Shop](https://cosmara.co.ke/shop): products, with cart and checkout.
+
+## Partners
+
+- [Become a car partner](https://cosmara.co.ke/partners): owners of one or more cars can apply to list them for hire. Applications are reviewed before any car becomes rentable. Partners see their own cars and bookings in the partner dashboard.
+
+## Help and policies
+
+- [Frequently asked questions](https://cosmara.co.ke/faq)
+- [Contact](https://cosmara.co.ke/contact)
+- [Privacy policy](https://cosmara.co.ke/privacy)
+- [Terms](https://cosmara.co.ke/terms)
+
+## Notes for automated agents
+
+- Account areas (dashboard, sign-in) are for signed-in users only and are excluded from crawling.
+- Booking and payment steps need a signed-in user and are not available to anonymous agents.

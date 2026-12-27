@@ -47,7 +47,6 @@ export function HeroCarousel() {
               fill
               priority={i === 0}
               loading={i === 0 ? "eager" : "lazy"}
-              unoptimized
               className="object-cover object-[58%_center]"
               sizes="100vw"
             />

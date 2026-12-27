@@ -148,6 +148,7 @@ function Pagination({
           className="h-8 w-8 rounded-lg"
           disabled={page === 1}
           onClick={() => onPageChange(page - 1)}
+          aria-label="Previous page"
         >
           <ChevronLeft className="h-4 w-4" />
         </Button>
@@ -160,6 +161,7 @@ function Pagination({
           className="h-8 w-8 rounded-lg"
           disabled={page === totalPages}
           onClick={() => onPageChange(page + 1)}
+          aria-label="Next page"
         >
           <ChevronRight className="h-4 w-4" />
         </Button>

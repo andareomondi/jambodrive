@@ -148,6 +148,7 @@ return (
             <Dialog.Close
               className="rounded-md p-1 text-muted-foreground hover:text-foreground transition-colors focus:outline-none"
               disabled={isLoading}
+              aria-label="Close"
             >
               <X className="h-4 w-4" />
             </Dialog.Close>

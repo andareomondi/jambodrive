@@ -678,6 +678,7 @@ ${customNotes || "None."}
                 variant="ghost"
                 size="icon"
                 onClick={closeModal}
+                aria-label="Close booking details"
                 className="rounded-full shrink-0"
               >
                 <X className="w-5 h-5" />
