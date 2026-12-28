@@ -57,7 +57,7 @@ export function BookingSummaryModal({
         (1000 * 60 * 60 * 24),
     );
 
-  // Car data comes from the Supabase join — no extra fetch needed
+  // Car data comes with the booking from the backend, so no extra fetch is needed
   const car = booking.cars ?? null;
   const status = booking.status ?? "pending";
 

@@ -6,7 +6,7 @@ const DEFAULT_INTERVAL_MS = 30_000;
 
 /**
  * Runs `callback` every `intervalMs` while the tab is visible, and again when the tab
- * becomes visible. Replaces the Supabase realtime subscriptions, which the backend does not provide.
+ * becomes visible. The backend has no live subscriptions, so pages refresh on this timer instead.
  */
 export function usePolling(callback: () => void | Promise<void>, intervalMs = DEFAULT_INTERVAL_MS) {
   const latest = useRef(callback);

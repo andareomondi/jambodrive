@@ -86,7 +86,7 @@ async function AdminContent() {
         initialWeddingEventRequests={weddingEventRequests ?? []}
         weddingEventLoadError={
           weddingEventRequests === null
-            ? "Wedding enquiries could not be loaded. Confirm wedding_events.sql has been run in Supabase, then refresh."
+            ? "Wedding enquiries could not be loaded. Refresh the page to try again."
             : undefined
         }
         initialAirportPickups={airportData?.pickups ?? []}
