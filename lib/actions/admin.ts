@@ -1,12 +1,19 @@
 "use server";
 
 import { ADMIN_ROLES, requireRole } from "@/lib/auth/require-role";
-import { notifyBookingChange } from "@/lib/email/booking-events";
 import { notifyEvent } from "@/lib/email/parties";
 import { profileContact } from "@/lib/email/contact";
-import { apiFetch } from "@/lib/api/client";
-import { canTransition } from "@/lib/domain/booking-status";
+import { ApiError, apiFetch } from "@/lib/api/client";
+import { toBooking, type BackendBooking } from "@/lib/services/bookings";
+import { getProfiles, toProfile } from "@/lib/services/profile";
+import type { SessionUser } from "@/lib/auth/session";
 import type { Booking, BookingStatus, Car, Profile, ProfileRole } from "@/types";
+
+/**
+ * Admin actions. The Django backend checks each change, enforces the booking status rules,
+ * and sends the booking emails. The role-change email is still sent from here, since the
+ * backend does not send one.
+ */
 
 const BOOKING_STATUSES: BookingStatus[] = [
   "pending",
@@ -18,6 +25,11 @@ const BOOKING_STATUSES: BookingStatus[] = [
 
 const PROFILE_ROLES: ProfileRole[] = ["customer", "super_admin", "facilitator"];
 
+function rethrow(err: unknown, fallback: string): never {
+  if (err instanceof ApiError) throw new Error(err.message || fallback);
+  throw err;
+}
+
 // ── Bookings ──────────────────────────────────────────────────────────────────
 
 export async function adminUpdateBookingStatus(
@@ -27,39 +39,18 @@ export async function adminUpdateBookingStatus(
   if (!id || !BOOKING_STATUSES.includes(status)) {
     throw new Error("A valid booking and status are required.");
   }
-
-  const { supabase } = await requireRole(ADMIN_ROLES);
-
-  const { data: current, error: currentError } = await supabase
-    .from("bookings")
-    .select("status")
-    .eq("id", id)
-    .single();
-
-  if (currentError || !current) {
-    throw new Error("Booking not found.");
+  await requireRole(ADMIN_ROLES);
+  try {
+    const row = await apiFetch<BackendBooking>(`/staff/bookings/${id}/status/`, {
+      method: "PATCH",
+      body: { status },
+      auth: true,
+    });
+    const booking = toBooking(row);
+    return { booking, carId: booking.car_id };
+  } catch (err) {
+    rethrow(err, "This status change is not allowed.");
   }
-
-  if (!canTransition(current.status as BookingStatus | null, status)) {
-    throw new Error("This status change is not allowed.");
-  }
-
-  const { data, error } = await supabase
-    .from("bookings")
-    .update({ status })
-    .eq("id", id)
-    .select("*, cars(name, image), profiles(full_name, email, phone)")
-    .single();
-
-  if (error) throw new Error(error.message);
-  await notifyBookingChange({
-    key: `booking-status:${id}:${status}`,
-    event: `Booking status changed to ${status}`,
-    subject: `Your booking is now ${status}`,
-    message: `The status of your booking is now ${status}.`,
-    booking: data,
-  });
-  return { booking: data, carId: data.car_id };
 }
 
 export async function adminCreateBooking(bookingData: {
@@ -72,46 +63,27 @@ export async function adminCreateBooking(bookingData: {
   total_price: number;
   insurance: boolean;
 }): Promise<Booking> {
-  const { supabase } = await requireRole(ADMIN_ROLES);
+  await requireRole(ADMIN_ROLES);
 
-  const start = new Date(bookingData.pickup_date).getTime();
-  const end = new Date(bookingData.return_date).getTime();
-  if (Number.isNaN(start) || Number.isNaN(end) || end <= start) {
-    throw new Error("The return date must be after the pickup date.");
-  }
-  const days = Math.ceil((end - start) / 86_400_000);
-
-  const { data, error } = await supabase
-    .from("bookings")
-    .insert([
-      {
-        ...bookingData,
-        profile_id:
-          bookingData.profile_id === "none" ? null : bookingData.profile_id,
-        status: "confirmed", // admin bookings skip pending
-        days,
+  try {
+    const row = await apiFetch<BackendBooking>("/staff/bookings/create/", {
+      method: "POST",
+      auth: true,
+      body: {
+        car_id: bookingData.car_id,
+        customer_id: bookingData.profile_id === "none" ? null : bookingData.profile_id,
+        pickup_date: bookingData.pickup_date,
+        return_date: bookingData.return_date,
+        pickup_location: bookingData.pickup_location,
+        return_location: bookingData.return_location,
+        total_price: bookingData.total_price,
+        insurance: bookingData.insurance,
       },
-    ])
-    .select()
-    .single();
-
-  if (error) throw new Error(error.message);
-
-  const { error: carError } = await supabase
-    .from("cars")
-    .update({ available: false })
-    .eq("id", bookingData.car_id);
-  if (carError) throw new Error(carError.message);
-
-  await notifyBookingChange({
-    key: `admin-booking:${data.id}`,
-    event: "Booking created by staff",
-    subject: "Your booking is confirmed",
-    message: "A booking has been created for you by our team.",
-    booking: { ...data, status: "confirmed" },
-  });
-
-  return data;
+    });
+    return toBooking(row);
+  } catch (err) {
+    rethrow(err, "The booking could not be created.");
+  }
 }
 
 // ── Cars ──────────────────────────────────────────────────────────────────────
@@ -141,7 +113,7 @@ export async function adminUpdateUserRole(
   userId: string,
   role: ProfileRole,
 ): Promise<Profile> {
-  const { supabase, user } = await requireRole(ADMIN_ROLES);
+  const { user } = await requireRole(ADMIN_ROLES);
 
   if (!PROFILE_ROLES.includes(role)) {
     throw new Error("That role does not exist.");
@@ -150,13 +122,18 @@ export async function adminUpdateUserRole(
     throw new Error("You cannot remove your own admin access.");
   }
 
-  const { data, error } = await supabase
-    .from("profiles")
-    .update({ role })
-    .eq("id", userId)
-    .select()
-    .single();
-  if (error) throw new Error(error.message);
+  let profile: Profile;
+  try {
+    const updated = await apiFetch<SessionUser>(`/staff/users/${userId}/role/`, {
+      method: "PATCH",
+      body: { role },
+      auth: true,
+    });
+    profile = toProfile(updated);
+  } catch (err) {
+    rethrow(err, "The role could not be changed.");
+  }
+
   const contact = await profileContact(userId);
   if (contact) {
     await notifyEvent({
@@ -168,7 +145,7 @@ export async function adminUpdateUserRole(
       customer: contact,
     });
   }
-  return data;
+  return profile;
 }
 
 // ── Data refresh ──────────────────────────────────────────────────────────────
@@ -180,21 +157,14 @@ export async function fetchAdminCars(): Promise<Car[]> {
 }
 
 export async function fetchAdminBookings(): Promise<Booking[]> {
-  const { supabase } = await requireRole(ADMIN_ROLES);
-  const { data, error } = await supabase
-    .from("bookings")
-    .select("*, cars(name, image), profiles(full_name, email, phone)")
-    .order("created_at", { ascending: false });
-  if (error) throw new Error(error.message);
-  return data;
+  await requireRole(ADMIN_ROLES);
+  const rows = await apiFetch<BackendBooking[]>("/staff/bookings/", { auth: true });
+  return rows
+    .map(toBooking)
+    .sort((a, b) => (b.created_at ?? "").localeCompare(a.created_at ?? ""));
 }
 
 export async function fetchAdminProfiles(): Promise<Profile[]> {
-  const { supabase } = await requireRole(ADMIN_ROLES);
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("*")
-    .order("join_date", { ascending: false });
-  if (error) throw new Error(error.message);
-  return data;
+  await requireRole(ADMIN_ROLES);
+  return getProfiles();
 }

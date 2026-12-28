@@ -3,7 +3,7 @@ import { getCurrentUser, type SessionUser } from "@/lib/auth/session";
 import type { Profile, ProfileUpdate } from "@/types";
 
 /** Map a backend account onto the frontend Profile shape. */
-function toProfile(u: SessionUser): Profile {
+export function toProfile(u: SessionUser): Profile {
   return {
     id: u.id,
     updated_at: null,
