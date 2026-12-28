@@ -1,13 +1,18 @@
 "use server";
 
 import { ActionError, runAction, type ActionResult } from "@/lib/actions/outcome";
-import { randomUUID } from "node:crypto";
-import { createClient } from "@/lib/supabase/server";
-import { notifyTeam } from "@/lib/notifications/team-alerts";
+import { ApiError, apiFetch } from "@/lib/api/client";
+import { getCurrentUser } from "@/lib/auth/session";
+import { ADMIN_ROLES, requireRole } from "@/lib/auth/require-role";
 import type {
   WeddingEventRequest,
   WeddingEventRequestStatus,
 } from "@/types";
+
+/**
+ * Wedding transport enquiries. The Django backend validates, stores and notifies
+ * (team and customer). These actions handle sign-in checks and the input shape.
+ */
 
 export interface WeddingEventRequestInput {
   contactName: string;
@@ -34,40 +39,43 @@ const WEDDING_CAR_TYPES = [
   "Other",
 ];
 
-async function requireWeddingEventAdmin() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+/** The backend omits some columns from its customer and staff views. Fill them in. */
+type BackendWedding = Omit<WeddingEventRequest, "customer_id" | "checkout_request_id" | "mpesa_receipt_number" | "mpesa_transaction_date" | "mpesa_phone" | "admin_notes" | "updated_at"> & {
+  customer?: string | null;
+  admin_notes?: string | null;
+  updated_at?: string;
+};
 
-  if (authError || !user) throw new Error("Please sign in to continue.");
+function toWeddingRequest(r: BackendWedding, customerId?: string | null): WeddingEventRequest {
+  return {
+    ...r,
+    customer_id: customerId ?? r.customer ?? null,
+    admin_notes: r.admin_notes ?? null,
+    checkout_request_id: null,
+    mpesa_receipt_number: null,
+    mpesa_transaction_date: null,
+    mpesa_phone: null,
+    updated_at: r.updated_at ?? r.created_at,
+  };
+}
 
-  const { data: profile, error } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (error || profile?.role !== "super_admin") {
-    throw new Error("You are not authorized to manage wedding enquiries.");
+function toActionError(err: unknown): never {
+  if (err instanceof ApiError) {
+    throw new ActionError(err.status === 401 ? "unauthenticated" : "invalid", err.message);
   }
+  throw err;
+}
 
-  return supabase;
+function rethrow(err: unknown, fallback: string): never {
+  if (err instanceof ApiError) throw new Error(err.message || fallback);
+  throw err;
 }
 
 export async function createWeddingEventRequest(
   input: WeddingEventRequestInput,
 ): Promise<ActionResult<{ id: string }>> {
   return runAction("createWeddingEventRequest", async () => {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-    if (authError) {
-      throw new Error(`Could not verify your account: ${authError.message}`);
-    }
+    const user = await getCurrentUser();
     if (!user) {
       throw new ActionError("unauthenticated", "Sign in to send a wedding transport enquiry. Your answers are saved.");
     }
@@ -94,11 +102,7 @@ export async function createWeddingEventRequest(
     if (!/^\+?\d{9,15}$/.test(contactPhone)) {
       throw new ActionError("invalid", "Enter a valid phone number.");
     }
-    if (
-      !input.eventDate ||
-      !Number.isFinite(eventDate.getTime()) ||
-      eventDate <= new Date()
-    ) {
+    if (!input.eventDate || !Number.isFinite(eventDate.getTime()) || eventDate <= new Date()) {
       throw new ActionError("invalid", "Choose a wedding date in the future.");
     }
     if (
@@ -129,101 +133,55 @@ export async function createWeddingEventRequest(
       throw new ActionError("invalid", "Venue or additional notes are too long.");
     }
 
-    if (sampleCarIds.length > 0) {
-      const { data: selectedCars, error: carError } = await supabase
-        .from("cars")
-        .select("id")
-        .in("id", sampleCarIds);
-
-      if (carError) throw new Error(`Could not validate sample cars: ${carError.message}`);
-      if (selectedCars?.length !== sampleCarIds.length) {
-        throw new ActionError("unavailable", "One or more selected sample cars are no longer available.");
-      }
-    }
-
-    const requestId = randomUUID();
-    const { error } = await supabase
-      .from("wedding_event_requests")
-      .insert({
-        id: requestId,
-        customer_id: user.id,
-        contact_name: contactName,
-        contact_email: contactEmail,
-        contact_phone: contactPhone,
-        event_date: input.eventDate,
-        budget_min: budgetMin,
-        budget_max: budgetMax,
-        car_count: carCount,
-        preferred_car_types: preferredCarTypes,
-        color_scheme: colorScheme,
-        sample_car_ids: sampleCarIds,
-        venue: venue || null,
-        notes: notes || null,
-        status: "new",
+    try {
+      const created = await apiFetch<BackendWedding>("/weddings/", {
+        method: "POST",
+        auth: true,
+        body: {
+          contact_name: contactName,
+          contact_email: contactEmail,
+          contact_phone: contactPhone,
+          event_date: input.eventDate,
+          budget_min: budgetMin,
+          budget_max: budgetMax,
+          car_count: carCount,
+          preferred_car_types: preferredCarTypes,
+          color_scheme: colorScheme,
+          sample_car_ids: sampleCarIds,
+          venue,
+          notes,
+        },
       });
-
-    if (error) {
-      throw new Error(error.message ?? "Could not submit your wedding enquiry.");
+      return { id: created.id };
+    } catch (err) {
+      toActionError(err);
     }
-
-    await notifyTeam({
-      key: `wedding-enquiry-${requestId}`,
-      subject: `New wedding transport enquiry from ${contactName}`,
-      lines: [
-        ["Reference", requestId.slice(0, 8).toUpperCase()],
-        ["Name", contactName],
-        ["Email", contactEmail],
-        ["Phone", contactPhone],
-        ["Event date", input.eventDate],
-        ["Cars needed", String(carCount)],
-        ["Budget", `KSh ${budgetMin.toLocaleString("en-KE")} to KSh ${budgetMax.toLocaleString("en-KE")}`],
-        ["Car types", preferredCarTypes.join(", ")],
-        ["Colour scheme", colorScheme],
-        ["Venue", venue || "Not given"],
-        ["Notes", notes || "None"],
-      ],
-    });
-
-    return { id: requestId };
   });
 }
 
 export async function getUserWeddingEventRequests(
   customerId: string,
 ): Promise<WeddingEventRequest[]> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
-
-  if (authError || !user || user.id !== customerId) {
+  const user = await getCurrentUser();
+  if (!user || user.id !== customerId) {
     throw new Error("You are not authorized to view these wedding enquiries.");
   }
-
-  const { data, error } = await supabase
-    .from("wedding_event_requests")
-    .select("*")
-    .eq("customer_id", user.id)
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    throw new Error(`Could not load your wedding enquiries: ${error.message}`);
+  try {
+    const rows = await apiFetch<BackendWedding[]>("/weddings/mine/", { auth: true });
+    return rows.map((r) => toWeddingRequest(r, user.id));
+  } catch (err) {
+    rethrow(err, "Could not load your wedding enquiries.");
   }
-  return data as WeddingEventRequest[];
 }
 
 export async function getAdminWeddingEventRequests(): Promise<WeddingEventRequest[]> {
-  const supabase = await requireWeddingEventAdmin();
-  const { data, error } = await supabase
-    .from("wedding_event_requests")
-    .select("*")
-    .order("created_at", { ascending: false });
-
-  if (error) {
-    throw new Error(`Could not load wedding enquiries: ${error.message}`);
+  await requireRole(ADMIN_ROLES);
+  try {
+    const rows = await apiFetch<BackendWedding[]>("/staff/weddings/", { auth: true });
+    return rows.map((r) => toWeddingRequest(r));
+  } catch (err) {
+    rethrow(err, "Could not load wedding enquiries.");
   }
-  return data as WeddingEventRequest[];
 }
 
 export async function markWeddingEventContacted(
@@ -231,30 +189,22 @@ export async function markWeddingEventContacted(
   method: "email" | "whatsapp" | "call",
   adminNotes: string,
 ): Promise<WeddingEventRequest> {
-  const supabase = await requireWeddingEventAdmin();
+  await requireRole(ADMIN_ROLES);
   const notes = adminNotes.trim();
-
   if (!id || !["email", "whatsapp", "call"].includes(method)) {
     throw new Error("Choose a valid contact method.");
   }
   if (notes.length > 2000) throw new Error("Admin notes must be 2,000 characters or fewer.");
-
-  const { data, error } = await supabase
-    .from("wedding_event_requests")
-    .update({
-      status: "contacted",
-      admin_notes: notes || null,
-      contact_method: method,
-    })
-    .eq("id", id)
-    .eq("status", "new")
-    .select()
-    .single();
-
-  if (error || !data) {
-    throw new Error(error?.message ?? "This enquiry is no longer awaiting contact.");
+  try {
+    const row = await apiFetch<BackendWedding>(`/staff/weddings/${id}/contacted/`, {
+      method: "POST",
+      auth: true,
+      body: { contact_method: method, admin_notes: notes },
+    });
+    return toWeddingRequest(row);
+  } catch (err) {
+    rethrow(err, "This enquiry is no longer awaiting contact.");
   }
-  return data as WeddingEventRequest;
 }
 
 export async function saveWeddingEventQuote(
@@ -263,7 +213,7 @@ export async function saveWeddingEventQuote(
   quoteNotes: string,
   adminNotes: string,
 ): Promise<WeddingEventRequest> {
-  const supabase = await requireWeddingEventAdmin();
+  await requireRole(ADMIN_ROLES);
   const quote = Number(amount);
   const message = quoteNotes.trim();
   const notes = adminNotes.trim();
@@ -273,44 +223,16 @@ export async function saveWeddingEventQuote(
   if (message.length > 2000 || notes.length > 2000) {
     throw new Error("Quote and admin notes must be 2,000 characters or fewer.");
   }
-
-  const { data: current, error: currentError } = await supabase
-    .from("wedding_event_requests")
-    .select("status, payment_status")
-    .eq("id", id)
-    .single();
-  if (currentError || !current) {
-    throw new Error(currentError?.message ?? "Wedding enquiry not found.");
+  try {
+    const row = await apiFetch<BackendWedding>(`/staff/weddings/${id}/quote/`, {
+      method: "POST",
+      auth: true,
+      body: { amount: quote, quote_notes: message, admin_notes: notes },
+    });
+    return toWeddingRequest(row);
+  } catch (err) {
+    rethrow(err, "Only contacted enquiries or unpaid quotes can be quoted.");
   }
-  if (
-    current.status !== "contacted" &&
-    !(current.status === "quoted" && !["pending", "paid"].includes(current.payment_status))
-  ) {
-    throw new Error("Only contacted enquiries or unpaid quotes can be quoted.");
-  }
-
-  const update = {
-      status: "quoted",
-      quote_amount: quote,
-      quote_notes: message || null,
-      admin_notes: notes || null,
-      payment_status: "unpaid",
-      payment_failure_reason: null,
-      checkout_request_id: null,
-    };
-  let updateQuery = supabase
-    .from("wedding_event_requests")
-    .update(update)
-    .eq("id", id)
-    .eq("status", current.status);
-  if (current.status === "quoted") {
-    updateQuery = updateQuery.eq("payment_status", current.payment_status);
-  }
-  const { data, error } = await updateQuery.select().single();
-  if (error || !data) {
-    throw new Error(error?.message ?? "Quote changed concurrently; refresh and try again.");
-  }
-  return data as WeddingEventRequest;
 }
 
 export async function cancelWeddingEventEnquiry(
@@ -318,46 +240,49 @@ export async function cancelWeddingEventEnquiry(
   status: Extract<WeddingEventRequestStatus, "cancelled" | "spam">,
   adminNotes: string,
 ): Promise<WeddingEventRequest> {
-  const supabase = await requireWeddingEventAdmin();
+  await requireRole(ADMIN_ROLES);
   const notes = adminNotes.trim();
   if (!id || !["cancelled", "spam"].includes(status)) {
     throw new Error("Choose whether this enquiry is cancelled or spam.");
   }
   if (notes.length > 2000) throw new Error("Admin notes must be 2,000 characters or fewer.");
-
-  const { data, error } = await supabase
-    .from("wedding_event_requests")
-    .update({ status, admin_notes: notes || null })
-    .eq("id", id)
-    .eq("status", "new")
-    .select()
-    .single();
-  if (error || !data) {
-    throw new Error(error?.message ?? "Only new enquiries can be cancelled or marked as spam.");
+  try {
+    // Notes lock once the enquiry is closed, so save them before closing.
+    if (notes) {
+      await apiFetch(`/staff/weddings/${id}/notes/`, {
+        method: "PATCH",
+        auth: true,
+        body: { admin_notes: notes },
+      });
+    }
+    const row = await apiFetch<BackendWedding>(`/staff/weddings/${id}/close/`, {
+      method: "POST",
+      auth: true,
+      body: { status },
+    });
+    return toWeddingRequest(row);
+  } catch (err) {
+    rethrow(err, "Only new enquiries can be cancelled or marked as spam.");
   }
-  return data as WeddingEventRequest;
 }
 
 export async function saveWeddingEventAdminNotes(
   id: string,
   adminNotes: string,
 ): Promise<WeddingEventRequest> {
-  const supabase = await requireWeddingEventAdmin();
+  await requireRole(ADMIN_ROLES);
   const notes = adminNotes.trim();
   if (!id || notes.length > 2000) {
     throw new Error("Admin notes must be 2,000 characters or fewer.");
   }
-  const { data, error } = await supabase
-    .from("wedding_event_requests")
-    .update({ admin_notes: notes || null })
-    .eq("id", id)
-    .neq("status", "confirmed")
-    .neq("status", "cancelled")
-    .neq("status", "spam")
-    .select()
-    .single();
-  if (error || !data) {
-    throw new Error(error?.message ?? "This enquiry is locked or could not be updated.");
+  try {
+    const row = await apiFetch<BackendWedding>(`/staff/weddings/${id}/notes/`, {
+      method: "PATCH",
+      auth: true,
+      body: { admin_notes: notes },
+    });
+    return toWeddingRequest(row);
+  } catch (err) {
+    rethrow(err, "This enquiry is locked or could not be updated.");
   }
-  return data as WeddingEventRequest;
 }
