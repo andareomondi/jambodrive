@@ -1,48 +1,30 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { RealtimeChannel } from "@supabase/supabase-js";
-import { createClient } from "@/lib/supabase/client";
+import { ApiError, apiRequest } from "@/lib/api/browser";
 import { openPaystackCheckout } from "@/lib/paystack-inline";
 
 /**
- * Shared M-Pesa payment engine for every service (bookings, airport pickups,
- * wedding quotes, facilitator fees).
+ * Shared payment engine for every service (bookings, airport pickups, wedding quotes,
+ * tours, shop orders, facilitator fees). Payments run on the Django backend through
+ * Paystack; the backend records every outcome, so the page never writes payment state.
  *
  * Rules this engine enforces, so no page can break them by accident:
- *  1. The realtime subscription is NOT awaited before the STK push is sent.
- *     A slow or failed websocket never fails a payment.
- *  2. Polling runs alongside realtime as a fallback, so a dropped socket
- *     still settles the payment.
- *  3. Nothing fails on a timer. A "taking longer than expected" note is shown
- *     after SLOW_NOTICE_MS, and the payment stays open until M-Pesa or the
- *     callback reports a paid/failed value.
- *  4. Only a real paid or failed value from the database or the status route
- *     settles the payment. Pending and unknown values keep it open.
+ *  1. Nothing fails on a timer. A "taking longer than expected" note is shown after
+ *     SLOW_NOTICE_MS, and the payment stays open until the backend reports paid or failed.
+ *  2. Only a paid or failed status from the backend settles a payment. Pending and
+ *     unknown values keep it open.
+ *  3. Polling is the only source of truth. Nothing else sets the outcome.
  */
 
 export type MpesaPaymentType = "booking" | "airport" | "wedding" | "tour" | "facilitator" | "shop";
 export type MpesaPhase = "idle" | "processing" | "waiting" | "success" | "failed";
 
-export interface MpesaWatch {
-  table: "bookings" | "airport_pickups" | "wedding_event_requests" | "tour_requests" | "shop_orders";
-  id: string;
-  /** Column that carries the payment outcome, e.g. "status" or "payment_status". */
-  statusColumn: string;
-  /** Column value that means paid. Must match what the callback writes. */
-  paidValue: string;
-  /** Column value that means failed. */
-  failedValue: string;
-  reasonColumn: string;
-  receiptColumn?: string;
-  amountColumn?: string;
-}
-
 export interface MpesaInitiateResult {
   success: boolean;
   authorizationUrl?: string;
   error?: string | null;
-  /** True when M-Pesa may still have accepted the prompt. Never a hard failure. */
+  /** True when a prompt may still be open. Never a hard failure. */
   paymentMayBePending?: boolean;
 }
 
@@ -54,9 +36,10 @@ export interface MpesaOutcome {
 
 export interface MpesaStartOptions {
   pollType: MpesaPaymentType;
-  watch: MpesaWatch;
-  /** Sends the STK push and records its own database side effects. */
-  initiate: () => Promise<MpesaInitiateResult>;
+  /** The booking, pickup, wedding request, tour request, shop order or fee record to pay. */
+  recordId: string;
+  /** Overrides the default start, for flows that open a checkout some other way. */
+  initiate?: () => Promise<MpesaInitiateResult>;
   /** Customer phone. Needed to send a new prompt from the resend button. */
   phone?: string | null;
   /** Per-payment callbacks. They override the hook-level ones for this payment only. */
@@ -64,13 +47,14 @@ export interface MpesaStartOptions {
   onFailed?: (outcome: MpesaOutcome) => void;
 }
 
-interface MpesaPaymentStatusBody {
-  status?: string;
-  pending?: boolean;
-  error?: string;
-  reason?: string | null;
-  receiptNumber?: string | null;
+/** A checkout state as the backend returns it (snake_case). */
+interface BackendPaymentState {
+  state?: string;
+  authorization_url?: string | null;
+  receipt_number?: string | null;
   amount?: number | null;
+  failure_reason?: string | null;
+  error?: string;
 }
 
 interface Run {
@@ -78,7 +62,6 @@ interface Run {
   startedAt: number;
   options: MpesaStartOptions | null;
   settled: boolean;
-  channel: RealtimeChannel | null;
   pollTimer: ReturnType<typeof setTimeout> | null;
   slowTimer: ReturnType<typeof setTimeout> | null;
   resendTimer: ReturnType<typeof setTimeout> | null;
@@ -89,41 +72,54 @@ const MAX_BACKOFF_MS = 15_000;
 const SLOW_NOTICE_MS = 90_000;
 /** The resend button appears after this long without a result. */
 const RESEND_AFTER_MS = 45_000;
-/** After this, we stop auto-checking. The payment still updates in the database. */
+/** After this, we stop auto-checking. The payment still updates on the backend. */
 const MAX_POLL_MS = 10 * 60_000;
-
-/** Realtime and polling watch for a car hire booking. */
-export function bookingWatch(id: string): MpesaWatch {
-  return {
-    table: "bookings",
-    id,
-    statusColumn: "status",
-    paidValue: "confirmed",
-    failedValue: "failed",
-    reasonColumn: "payment_failure_reason",
-    receiptColumn: "mpesa_receipt_number",
-  };
-}
 
 export const MPESA_DEFAULT_WAITING_MESSAGE =
   "Complete checkout in the Paystack window. We will confirm once Paystack verifies the payment.";
 
 const EMPTY_OUTCOME: MpesaOutcome = { receiptNumber: null, amount: null, reason: null };
 
-function readOutcome(row: Record<string, unknown>, watch: MpesaWatch): MpesaOutcome {
-  const receipt = watch.receiptColumn ? row[watch.receiptColumn] : null;
-  const amount = watch.amountColumn ? row[watch.amountColumn] : null;
-  const reason = row[watch.reasonColumn];
-  return {
-    receiptNumber: typeof receipt === "string" && receipt ? receipt : null,
-    amount:
-      typeof amount === "number"
-        ? amount
-        : typeof amount === "string" && amount !== "" && !Number.isNaN(Number(amount))
-          ? Number(amount)
-          : null,
-    reason: typeof reason === "string" && reason ? reason : null,
-  };
+/** The backend route that opens a checkout for each kind of payment. */
+function payPath(kind: MpesaPaymentType, recordId: string): string {
+  switch (kind) {
+    case "booking":
+      return `/bookings/${recordId}/pay/`;
+    case "airport":
+      return `/airport/${recordId}/pay/`;
+    case "wedding":
+      return `/weddings/${recordId}/pay/`;
+    case "tour":
+      return `/tours/requests/${recordId}/pay/`;
+    case "shop":
+      return `/shop/orders/${recordId}/pay/`;
+    case "facilitator":
+      return `/payments/facilitator/${recordId}/resend/`;
+  }
+}
+
+/** Opens a Paystack checkout for a record on the backend. The amount is always the backend's. */
+export async function initiateBackendPayment(
+  kind: MpesaPaymentType,
+  recordId: string,
+  phone?: string | null,
+): Promise<MpesaInitiateResult> {
+  try {
+    const state = await apiRequest<BackendPaymentState>(payPath(kind, recordId), {
+      method: "POST",
+      body: phone ? { phone } : {},
+    });
+    if (state.state === "paid") return { success: true, error: null };
+    if (state.authorization_url) {
+      return { success: true, authorizationUrl: state.authorization_url, error: null };
+    }
+    return { success: false, error: state.error ?? "Paystack checkout could not start." };
+  } catch (error) {
+    return {
+      success: false,
+      error: error instanceof ApiError ? error.message : "Could not start the payment. Check your connection.",
+    };
+  }
 }
 
 export function useMpesaPayment(handlers: {
@@ -147,8 +143,6 @@ export function useMpesaPayment(handlers: {
   const teardown = useCallback((run: Run | null) => {
     if (!run) return;
     run.settled = true;
-    run.channel?.unsubscribe();
-    run.channel = null;
     if (run.pollTimer) clearTimeout(run.pollTimer);
     if (run.slowTimer) clearTimeout(run.slowTimer);
     if (run.resendTimer) clearTimeout(run.resendTimer);
@@ -170,7 +164,7 @@ export function useMpesaPayment(handlers: {
         const onPaid = run.options?.onPaid ?? handlersRef.current.onPaid;
         void onPaid?.(result);
       } else {
-        setMessage(result.reason ?? "M-Pesa could not complete the payment.");
+        setMessage(result.reason ?? "The payment could not be completed.");
         setPhase("failed");
         const onFailed = run.options?.onFailed ?? handlersRef.current.onFailed;
         onFailed?.(result);
@@ -188,7 +182,6 @@ export function useMpesaPayment(handlers: {
         startedAt: Date.now(),
         options,
         settled: false,
-        channel: null,
         pollTimer: null,
         slowTimer: null,
         resendTimer: null,
@@ -202,37 +195,7 @@ export function useMpesaPayment(handlers: {
       setCanResend(false);
       setOutcome(EMPTY_OUTCOME);
 
-      const { watch } = options;
-
-      // 1. Listen first, but never wait for the socket. Polling covers any gap.
-      const supabase = createClient();
-      run.channel = supabase
-        .channel(`mpesa_${watch.table}_${watch.id}_${run.id}`)
-        .on(
-          "postgres_changes",
-          {
-            event: "UPDATE",
-            schema: "public",
-            table: watch.table,
-            filter: `id=eq.${watch.id}`,
-          },
-          (payload) => {
-            const row = payload.new as Record<string, unknown>;
-            const status = row[watch.statusColumn];
-            if (status === watch.paidValue) {
-              settle(run, "paid", readOutcome(row, watch));
-            } else if (status === watch.failedValue) {
-              settle(run, "failed", readOutcome(row, watch));
-            }
-          },
-        )
-        .subscribe((status) => {
-          if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
-            console.warn("[M-Pesa] Live status connection dropped; polling will keep checking.");
-          }
-        });
-
-      // The checkout is a popup. The listeners and polling above still settle the payment.
+      // The checkout opens as a popup. Polling settles the payment whatever the popup does.
       const openCheckout = (authorizationUrl: string) => {
         setPhase("idle");
         openPaystackCheckout(authorizationUrl, {
@@ -250,11 +213,13 @@ export function useMpesaPayment(handlers: {
         }).catch((error: Error) => settle(run, "failed", { ...EMPTY_OUTCOME, reason: error.message }));
       };
 
-      // 2. Send the STK push. Its result decides only whether we wait or fail now.
+      // 1. Start the checkout. Its result decides only whether we wait or fail now.
       void (async () => {
         let result: MpesaInitiateResult;
         try {
-          result = await options.initiate();
+          result = options.initiate
+            ? await options.initiate()
+            : await initiateBackendPayment(options.pollType, options.recordId, options.phone);
         } catch (error) {
           result = {
             success: false,
@@ -266,29 +231,28 @@ export function useMpesaPayment(handlers: {
         if (!result.success && !result.paymentMayBePending) {
           settle(run, "failed", {
             ...EMPTY_OUTCOME,
-            reason: result.error ?? "M-Pesa request failed.",
+            reason: result.error ?? "The payment could not be started.",
           });
           return;
         }
 
         if (result.authorizationUrl) {
           openCheckout(result.authorizationUrl);
-          return;
+        } else {
+          setPhase("waiting");
+          setMessage(
+            result.paymentMayBePending
+              ? (result.error ??
+                  "A payment prompt may already be open. Do not retry if you approved it; we are checking its status.")
+              : MPESA_DEFAULT_WAITING_MESSAGE,
+          );
         }
-
-        setPhase("waiting");
-        setMessage(
-          result.paymentMayBePending
-            ? (result.error ??
-                "The request may have reached M-Pesa. Do not retry if you approved it; we are checking its status.")
-            : MPESA_DEFAULT_WAITING_MESSAGE,
-        );
 
         run.slowTimer = setTimeout(() => {
           if (runRef.current !== run || run.settled) return;
           setSlow(true);
           setMessage(
-            "Still waiting for M-Pesa to confirm. Check your messages; if you approved the prompt, do not retry while we verify the payment.",
+            "Still waiting for the payment to be confirmed. If you have already paid, do not pay again while we verify it.",
           );
         }, SLOW_NOTICE_MS);
 
@@ -299,55 +263,43 @@ export function useMpesaPayment(handlers: {
           }, RESEND_AFTER_MS);
         }
 
-        // 3. Poll as the fallback. Pending responses are normal, not failures.
+        // 2. Poll the backend. Pending is normal; only the backend's paid or failed settles.
         const check = async (failures: number) => {
           if (runRef.current !== run || run.settled) return;
 
           if (Date.now() - run.startedAt > MAX_POLL_MS) {
             setSlow(true);
             setMessage(
-              "We stopped checking automatically. Check your M-Pesa messages or contact support before retrying.",
+              "We stopped checking automatically. Refresh the page to see the latest status, or contact support before retrying.",
             );
             return;
           }
 
           let nextFailures = failures;
           try {
-            const response = await fetch("/api/payments", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ action: "status", kind: options.pollType, id: watch.id }),
-              cache: "no-store",
-            });
-            const body = (await response.json()) as MpesaPaymentStatusBody;
-            if (response.ok) {
-              nextFailures = 0;
-              if (body.pending === false) {
-                if (body.status === watch.paidValue) {
-                  settle(run, "paid", {
-                    receiptNumber: body.receiptNumber ?? null,
-                    amount: body.amount ?? null,
-                    reason: null,
-                  });
-                  return;
-                }
-                if (body.status === watch.failedValue) {
-                  settle(run, "failed", {
-                    receiptNumber: null,
-                    amount: null,
-                    reason: body.reason ?? null,
-                  });
-                  return;
-                }
-              }
-            } else if (body.pending !== true) {
-              // The route marks "still processing" as pending. Only other errors count.
-              nextFailures = failures + 1;
-              console.error("[M-Pesa] Status check failed:", body.error);
+            const body = await apiRequest<BackendPaymentState>(
+              `/payments/${options.pollType}/${options.recordId}/status/`,
+            );
+            nextFailures = 0;
+            if (body.state === "paid") {
+              settle(run, "paid", {
+                receiptNumber: body.receipt_number ?? null,
+                amount: body.amount ?? null,
+                reason: null,
+              });
+              return;
+            }
+            if (body.state === "failed") {
+              settle(run, "failed", {
+                receiptNumber: null,
+                amount: null,
+                reason: body.failure_reason ?? null,
+              });
+              return;
             }
           } catch (error) {
             nextFailures = failures + 1;
-            console.error("[M-Pesa] Could not check status:", error);
+            console.error("[Payment] Could not check status:", error);
           }
 
           const delay = nextFailures
@@ -375,7 +327,7 @@ export function useMpesaPayment(handlers: {
   }, [teardown]);
 
   /**
-   * Sends a fresh prompt for the same payment. The server decides whether the
+   * Sends a fresh prompt for the same payment. The backend decides whether the
    * previous prompt has ended. This only restarts the engine with that answer.
    */
   const resend = useCallback(() => {
@@ -385,30 +337,20 @@ export function useMpesaPayment(handlers: {
       ...previous,
       initiate: async () => {
         try {
-          const response = await fetch("/api/payments", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              action: "resend", kind: previous.pollType,
-              id: previous.watch.id,
-              phone: previous.phone,
-            }),
-            cache: "no-store",
-          });
-          const body = (await response.json().catch(() => ({}))) as {
-            state?: string;
-            error?: string;
-            authorizationUrl?: string;
-          };
-          if (body.state === "sent" || body.state === "paid") {
-            return { success: true, authorizationUrl: body.authorizationUrl };
-          }
-          if (body.state === "open") {
-            return { success: false, paymentMayBePending: true, error: body.error };
+          const body = await apiRequest<BackendPaymentState>(
+            `/payments/${previous.pollType}/${previous.recordId}/resend/`,
+            { method: "POST", body: { phone: previous.phone } },
+          );
+          if (body.state === "paid") return { success: true, error: null };
+          if (body.authorization_url) {
+            return { success: true, authorizationUrl: body.authorization_url, error: null };
           }
           return { success: false, error: body.error ?? "Could not send a new prompt." };
-        } catch {
-          return { success: false, error: "Could not send a new prompt. Check your connection." };
+        } catch (error) {
+          return {
+            success: false,
+            error: error instanceof ApiError ? error.message : "Could not send a new prompt. Check your connection.",
+          };
         }
       },
     });

@@ -27,7 +27,7 @@ const PUBLIC_ROUTES = new Set([
   "/auth/error",
 ]);
 
-const PUBLIC_PREFIXES = ["/cars/", "/shop/", "/api/paystack/", "/_next/", "/favicon", "/hero/", "/car/"];
+const PUBLIC_PREFIXES = ["/cars/", "/shop/", "/_next/", "/favicon", "/hero/", "/car/"];
 
 const AUTH_ONLY_ROUTES = new Set(["/auth/login", "/auth/sign-up", "/auth/forgot-password"]);
 

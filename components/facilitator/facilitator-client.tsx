@@ -319,16 +319,8 @@ ${customNotes || "None."}
     // payment is confirmed, so this still works if the screen is closed first.
     payment.start({
       pollType: "facilitator",
-      watch: {
-        table: "bookings",
-        id: booking.id,
-        statusColumn: "additional_fee_status",
-        paidValue: "confirmed",
-        failedValue: "failed",
-        reasonColumn: "additional_fee_reason",
-        receiptColumn: "additional_fee_receipt",
-        amountColumn: "additional_fee_amount",
-      },
+
+      recordId: booking.id,
       initiate: async () => {
         const result = await initiateFacilitatorCharge(booking.id, carId, notes, damageFee);
         return {

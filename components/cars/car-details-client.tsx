@@ -36,14 +36,10 @@ import {
   BookingForm,
   BookingFormData,
 } from "@/components/booking/booking-form";
-import { createClient } from "@/lib/supabase/client";
+import { apiRequest, ApiError } from "@/lib/api/browser";
 import { toast } from "sonner";
 import type { Car, RentalSearch } from "@/types";
-import {
-  bookingWatch,
-  useMpesaPayment,
-  type MpesaInitiateResult,
-} from "@/hooks/use-mpesa-payment";
+import { useMpesaPayment } from "@/hooks/use-mpesa-payment";
 import { BookingStepper } from "@/components/booking/booking-stepper";
 import { BackToHome } from "@/components/layout/back-to-home";
 
@@ -79,7 +75,6 @@ export function CarDetailsClient({ car, rentalSearch, reviews }: CarDetailsClien
   const [createdBookingId, setCreatedBookingId] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  const supabase = createClient();
   const payment = useMpesaPayment();
   // The Paystack popup takes over the screen, so this modal steps aside while it is open.
   const modalVisible =
@@ -149,40 +144,31 @@ export function CarDetailsClient({ car, rentalSearch, reviews }: CarDetailsClien
 
     try {
       setIsSubmitting(true);
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-
-      if (!user) {
-        toast.error("Please log in to make a booking.");
-        return;
-      }
-
-      const days = calcDays(formData);
-      const total = days * car.price;
       const payNow = bookingMode === "pay_now";
 
       if (payNow) setModalStep("processing");
 
-      const { data: newBooking, error: bookingError } = await supabase
-        .from("bookings")
-        .insert({
-          car_id: car.id,
-          profile_id: user.id,
-          pickup_date: new Date(formData.pickupDate).toISOString(),
-          return_date: new Date(formData.returnDate).toISOString(),
-          pickup_location: formData.pickupLocation,
-          return_location: formData.returnLocation,
-          total_price: total,
-          status: "pending",
-          days,
-          notes: `Mode: ${payNow ? "Pay Now (M-Pesa STK)" : "Pay Later (In-Person)"}`,
-        })
-        .select()
-        .single();
-
-      if (bookingError || !newBooking) {
-        throw new Error(bookingError?.message ?? "Failed to create booking.");
+      // The backend prices the booking and checks availability. Nothing about the price comes from here.
+      let newBooking: { id: string };
+      try {
+        newBooking = await apiRequest<{ id: string }>("/bookings/", {
+          method: "POST",
+          body: {
+            car_id: car.id,
+            pickup_date: new Date(formData.pickupDate).toISOString(),
+            return_date: new Date(formData.returnDate).toISOString(),
+            pickup_location: formData.pickupLocation,
+            return_location: formData.returnLocation,
+            pay_now: payNow,
+            notes: `Mode: ${payNow ? "Pay Now (Paystack)" : "Pay Later (In-Person)"}`,
+          },
+        });
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          toast.error("Please log in to make a booking.");
+          return;
+        }
+        throw new Error(err instanceof ApiError ? err.message : "Failed to create booking.");
       }
 
       setCreatedBookingId(newBooking.id);
@@ -197,40 +183,9 @@ export function CarDetailsClient({ car, rentalSearch, reviews }: CarDetailsClien
       setModalStep("checkout");
       payment.start({
         pollType: "booking",
-        watch: bookingWatch(newBooking.id),
-        initiate: async (): Promise<MpesaInitiateResult> => {
-          const response = await fetch("/api/payments", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              phone: formData.phone,
-              amount: total,
-              action: "initiate",
-              kind: "booking",
-              id: newBooking.id,
-            }),
-          });
-          const body: MpesaInitiateResult = await response.json();
-
-          if ((!response.ok || !body.success) && !body.paymentMayBePending) {
-            const { error: failureUpdateError } = await supabase
-              .from("bookings")
-              .update({ status: "failed", payment_failure_reason: body.error })
-              .eq("id", newBooking.id);
-            if (failureUpdateError) {
-              console.error(
-                "[CarDetails] Could not record rejected M-Pesa request:",
-                failureUpdateError,
-              );
-            }
-          }
-          return body;
-        },
+        recordId: newBooking.id,
+        phone: formData.phone,
         onPaid: async (outcome) => {
-          await supabase
-            .from("cars")
-            .update({ available: false })
-            .eq("id", car.id);
           setReceiptNumber(outcome.receiptNumber);
           setModalStep("success");
           toast.success("Payment confirmed! Vehicle reserved.");

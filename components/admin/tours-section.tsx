@@ -299,47 +299,9 @@ export function ToursSection({
     payment.start({
       pollType: "tour",
       phone,
-      watch: {
-        table: "tour_requests",
-        id: requestId,
-        statusColumn: "payment_status",
-        paidValue: "paid",
-        failedValue: "failed",
-        reasonColumn: "payment_failure_reason",
-        receiptColumn: "mpesa_receipt_number",
-        amountColumn: "paid_amount",
-      },
-      initiate: async () => {
-        const response = await fetch("/api/payments", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "initiate", kind: "tour", id: requestId, phone }),
-        });
-        const result = await response.json();
-        if (result.success || result.paymentMayBePending) {
-          setRequests((current) =>
-            current.map((item) =>
-              item.id === requestId
-                ? {
-                    ...item,
-                    payment_status: "pending",
-                    mpesa_phone: phone,
-                    checkout_request_id: result.checkoutRequestId ?? null,
-                  }
-                : item,
-            ),
-          );
-          setPaymentRequest(null);
-          setPaymentPhone("");
-          await refresh();
-        }
-        return {
-          success: Boolean(result.success),
-          authorizationUrl: typeof result.authorizationUrl === "string" ? result.authorizationUrl : undefined,
-          error: result.error ?? null,
-          paymentMayBePending: Boolean(result.paymentMayBePending),
-        };
-      },
+
+      recordId: requestId,
+
       onPaid: async (outcome) => {
         setRequests((current) =>
           current.map((item) =>

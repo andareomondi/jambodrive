@@ -272,68 +272,9 @@ export function WeddingEventsSection({
     weddingPayment.start({
       pollType: "wedding",
       phone: paymentPhone,
-      watch: {
-        table: "wedding_event_requests",
-        id: requestId,
-        statusColumn: "payment_status",
-        paidValue: "paid",
-        failedValue: "failed",
-        reasonColumn: "payment_failure_reason",
-        receiptColumn: "mpesa_receipt_number",
-        amountColumn: "paid_amount",
-      },
-      initiate: async () => {
-        try {
-          const response = await fetch("/api/payments", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              phone: paymentPhone,
-              action: "initiate", kind: "wedding", id: requestId,
-            }),
-          });
-          const result = await response.json();
 
-          if (result.success || result.paymentMayBePending) {
-            setRequests((current) =>
-              current.map((request) =>
-                request.id === requestId
-                  ? request.payment_status === "paid" || request.payment_status === "failed"
-                    ? request
-                    : {
-                        ...request,
-                        payment_status: "pending",
-                        mpesa_phone: paymentPhone,
-                        checkout_request_id: result.checkoutRequestId,
-                      }
-                  : request,
-              ),
-            );
-            toast.success(
-              result.paymentMayBePending
-                ? "Payment request may still be processing. Check status before retrying."
-                : "Paystack checkout opened.",
-            );
-            setPaymentRequest(null);
-            setPaymentPhone("");
-            await refresh();
-          }
+      recordId: requestId,
 
-          return {
-            success: Boolean(result.success),
-            authorizationUrl: typeof result.authorizationUrl === "string" ? result.authorizationUrl : undefined,
-            error: result.error ?? null,
-            paymentMayBePending: Boolean(result.paymentMayBePending),
-          };
-        } catch (error) {
-          return {
-            success: false,
-            error: error instanceof Error ? error.message : "Could not initiate payment.",
-          };
-        } finally {
-          setPaymentLoading(false);
-        }
-      },
       onPaid: (outcome) => {
         setRequests((current) =>
           current.map((request) =>

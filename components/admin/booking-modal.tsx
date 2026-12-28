@@ -228,63 +228,9 @@ export function BookingModal({
       payment.start({
         pollType: "booking",
         phone: data.mpesa_phone,
-        watch: {
-          table: "bookings",
-          id: bookingId,
-          statusColumn: "status",
-          paidValue: "confirmed",
-          failedValue: "failed",
-          reasonColumn: "payment_failure_reason",
-          receiptColumn: "mpesa_receipt_number",
-          amountColumn: "paid_amount",
-        },
-        initiate: async () => {
-          const stkResponse = await fetch("/api/payments", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              phone: data.mpesa_phone,
-              amount: data.total_price,
-              action: "initiate",
-              kind: "booking",
-              id: bookingId,
-            }),
-          });
-          const stkData = await stkResponse.json();
 
-          if (
-            (!stkResponse.ok || !stkData.success) &&
-            !stkData.paymentMayBePending
-          ) {
-            const { error: failureUpdateError } = await supabase
-              .from("bookings")
-              .update({
-                status: "failed",
-                payment_failure_reason: stkData.error,
-              })
-              .eq("id", bookingId);
-            if (failureUpdateError) {
-              console.error(
-                "[BookingModal] Could not record rejected M-Pesa request:",
-                failureUpdateError,
-              );
-            }
-            return {
-              success: false,
-              error: stkData.error ?? "M-Pesa request failed.",
-            };
-          }
+        recordId: bookingId,
 
-          return {
-            success: Boolean(stkData.success),
-            authorizationUrl:
-              typeof stkData.authorizationUrl === "string"
-                ? stkData.authorizationUrl
-                : undefined,
-            error: stkData.error ?? null,
-            paymentMayBePending: Boolean(stkData.paymentMayBePending),
-          };
-        },
         onPaid: async () => {
           try {
             await createClient()

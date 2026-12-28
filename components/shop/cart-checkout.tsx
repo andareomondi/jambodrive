@@ -104,29 +104,9 @@ export function CartCheckout({
       payment.start({
         pollType: "shop",
         phone,
-        watch: {
-          table: "shop_orders",
-          id: order.orderId,
-          statusColumn: "payment_status",
-          paidValue: "paid",
-          failedValue: "failed",
-          reasonColumn: "payment_failure_reason",
-          receiptColumn: "mpesa_receipt_number",
-          amountColumn: "paid_amount",
-        },
-        initiate: async () => {
-          const response = await fetch("/api/payments", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ action: "initiate", kind: "shop", id: order.orderId, phone }),
-          });
-          const result = await response.json();
-          return {
-            success: Boolean(result.success),
-            authorizationUrl: typeof result.authorizationUrl === "string" ? result.authorizationUrl : undefined,
-            error: result.error ?? null,
-          };
-        },
+
+        recordId: order.orderId,
+
       });
     } finally {
       setIsSubmitting(false);

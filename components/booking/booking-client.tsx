@@ -13,7 +13,7 @@ import { PaystackPaymentDialog } from "@/components/booking/paystack-payment-dia
 import { toast } from "sonner";
 import { CheckCircle, Copy } from "lucide-react";
 
-import { createClient } from "@/lib/supabase/client";
+import { apiRequest, ApiError } from "@/lib/api/browser";
 import type { Car } from "@/types";
 import { useMpesaPayment } from "@/hooks/use-mpesa-payment";
 import {
@@ -38,19 +38,8 @@ export default function BookingClientPage({ car }: { car: Car | null }) {
     }
     restoreRef.current = true;
   });
-  const supabase = createClient();
-
   const payment = useMpesaPayment({
     onPaid: async () => {
-      if (!car) return;
-      try {
-        await supabase
-          .from("cars")
-          .update({ available: false })
-          .eq("id", car.id);
-      } catch (carError) {
-        console.error("Failed to update car availability:", carError);
-      }
       clearDraft(draftKey);
       toast.success("Payment confirmed! Your car is booked.");
     },
@@ -77,10 +66,6 @@ export default function BookingClientPage({ car }: { car: Car | null }) {
       );
       if (!signedIn) return;
 
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) return;
       if (!car) throw new Error("Car not found.");
       if (data.returnDate <= data.pickupDate) {
         throw new Error("Return date must be after pickup date.");
@@ -89,96 +74,32 @@ export default function BookingClientPage({ car }: { car: Car | null }) {
         throw new Error("Sorry, this car is no longer available.");
       }
 
-      const days = calcDays(data);
-      const total = days * car.price;
-
-      const { data: newBooking, error: bookingError } = await supabase
-        .from("bookings")
-        .insert({
-          car_id: car.id,
-          profile_id: user.id,
-          pickup_date: new Date(data.pickupDate).toISOString(),
-          return_date: new Date(data.returnDate).toISOString(),
-          pickup_location: data.pickupLocation,
-          return_location: data.returnLocation,
-          total_price: total,
-          status: "pending",
-          days,
-        })
-        .select()
-        .single();
-
-      if (bookingError || !newBooking) {
-        throw new Error(
-          bookingErrorMessage(bookingError, "Failed to create booking."),
-        );
+      // The backend prices the booking and checks the dates. The total shown here is only a preview.
+      let newBooking: { id: string };
+      try {
+        newBooking = await apiRequest<{ id: string }>("/bookings/", {
+          method: "POST",
+          body: {
+            car_id: car.id,
+            pickup_date: new Date(data.pickupDate).toISOString(),
+            return_date: new Date(data.returnDate).toISOString(),
+            pickup_location: data.pickupLocation,
+            return_location: data.returnLocation,
+            pay_now: true,
+          },
+        });
+      } catch (err) {
+        throw new Error(err instanceof ApiError ? err.message : "Failed to create booking.");
       }
 
       void notifyBookingCreated(newBooking.id);
       setBookingData(data);
 
-      // The engine listens for the result and polls as a fallback. It never
-      // fails the booking before the prompt is sent.
+      // The payment engine opens Paystack and polls the backend until the outcome is known.
       payment.start({
         pollType: "booking",
+        recordId: newBooking.id,
         phone: data.phone,
-        watch: {
-          table: "bookings",
-          id: newBooking.id,
-          statusColumn: "status",
-          paidValue: "confirmed",
-          failedValue: "failed",
-          reasonColumn: "payment_failure_reason",
-          receiptColumn: "mpesa_receipt_number",
-          amountColumn: "paid_amount",
-        },
-        initiate: async () => {
-          const stkResponse = await fetch("/api/payments", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              action: "initiate",
-              kind: "booking",
-              id: newBooking.id,
-              phone: data.phone,
-              amount: total,
-            }),
-          });
-          const stkData = await stkResponse.json();
-
-          if (
-            (!stkResponse.ok || !stkData.success) &&
-            !stkData.paymentMayBePending
-          ) {
-            const { error: failureUpdateError } = await supabase
-              .from("bookings")
-              .update({
-                status: "failed",
-                payment_failure_reason: stkData.error,
-              })
-              .eq("id", newBooking.id);
-            if (failureUpdateError) {
-              console.error(
-                "[BookingPage] Could not record rejected M-Pesa request:",
-                failureUpdateError,
-              );
-            }
-            return {
-              success: false,
-              error: stkData.error ?? "Paystack checkout could not start.",
-            };
-          }
-
-          return {
-            success: Boolean(stkData.success),
-            authorizationUrl:
-              typeof stkData.authorizationUrl === "string"
-                ? stkData.authorizationUrl
-                : undefined,
-            error: stkData.error ?? null,
-            paymentMayBePending: false,
-          };
-        },
       });
     } catch (err: unknown) {
       console.error("[BookingPage] handleBooking error:", err);

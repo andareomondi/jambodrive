@@ -44,7 +44,8 @@ import {
 import { surfaceUrl } from "@/lib/routing/surfaces";
 import { createClient } from "@/lib/supabase/client";
 import { downloadWeddingAgreement } from "@/lib/reports/generate-wedding-agreement";
-import { useMpesaPayment, type MpesaWatch, type MpesaOutcome } from "@/hooks/use-mpesa-payment";
+import { useMpesaPayment, initiateBackendPayment, type MpesaOutcome } from "@/hooks/use-mpesa-payment";
+import { apiRequest } from "@/lib/api/browser";
 import type { CustomerTourRequest } from "@/lib/services/tours";
 import type { ShopOrderRow } from "@/lib/services/shop";
 import type {
@@ -77,15 +78,6 @@ interface PayTarget {
   /** "initiate" sends the first prompt. "resend" retries a payment that already failed. */
   mode: "initiate" | "resend";
   defaultPhone: string;
-}
-
-interface ApiPaymentResult {
-  success?: boolean;
-  checkoutRequestId?: string;
-  paymentMayBePending?: boolean;
-  state?: "sent" | "paid" | "open" | "failed";
-  error?: string;
-  authorizationUrl?: string;
 }
 
 const SERVICE_META: Record<ServiceKey, { label: string; empty: string; body: string; cta: string; href: string }> = {
@@ -127,23 +119,6 @@ const SERVICE_META: Record<ServiceKey, { label: string; empty: string; body: str
 };
 
 const SERVICE_ICON = { car: CarIcon, airport: Plane, wedding: Heart, tours: Compass, shop: ShoppingBag };
-
-/** Realtime watch configuration for each payment kind. Matches what the payment engine writes. */
-function watchFor(target: PayTarget): MpesaWatch {
-  const shared = {
-    id: target.id,
-    reasonColumn: "payment_failure_reason",
-    receiptColumn: "mpesa_receipt_number",
-    amountColumn: "paid_amount",
-  };
-  if (target.kind === "booking") {
-    return { ...shared, table: "bookings", statusColumn: "status", paidValue: "confirmed", failedValue: "failed" };
-  }
-  if (target.kind === "airport") {
-    return { ...shared, table: "airport_pickups", statusColumn: "payment_status", paidValue: "paid", failedValue: "failed" };
-  }
-  return { ...shared, table: "wedding_event_requests", statusColumn: "payment_status", paidValue: "paid", failedValue: "failed" };
-}
 
 function CountUp({ value }: { value: number }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -352,26 +327,28 @@ export function DashboardClient({
     payment.start({
       pollType: target.kind,
       phone,
-      watch: watchFor(target),
+      recordId: target.id,
       initiate: async () => {
         setPayingId(target.id);
         try {
-          const response = await fetch("/api/payments", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ action: target.mode, kind: target.kind, id: target.id, phone }),
-          });
-          const result = (await response.json()) as ApiPaymentResult;
-          const resend = target.mode === "resend";
-          const accepted = resend ? result.state === "sent" || result.state === "paid" : Boolean(result.success);
-          const uncertain = resend ? result.state === "open" : Boolean(result.paymentMayBePending);
-          if (accepted || uncertain) applyStarted(target, phone, result.checkoutRequestId ?? null);
-          return {
-            success: accepted,
-            authorizationUrl: typeof result.authorizationUrl === "string" ? result.authorizationUrl : undefined,
-            error: result.error ?? null,
-            paymentMayBePending: uncertain,
-          };
+          if (target.mode === "resend") {
+            const result = await apiRequest<{ state?: string; authorization_url?: string | null; error?: string }>(
+              `/payments/${target.kind}/${target.id}/resend/`,
+              { method: "POST", body: { phone } },
+            );
+            const accepted = result.state === "sent" || result.state === "paid";
+            const uncertain = result.state === "open";
+            if (accepted || uncertain) applyStarted(target, phone, null);
+            return {
+              success: accepted,
+              authorizationUrl: result.authorization_url ?? undefined,
+              error: result.error ?? null,
+              paymentMayBePending: uncertain,
+            };
+          }
+          const result = await initiateBackendPayment(target.kind, target.id, phone);
+          if (result.success || result.paymentMayBePending) applyStarted(target, phone, null);
+          return result;
         } catch (error) {
           return { success: false, error: error instanceof Error ? error.message : "Could not start the payment." };
         } finally {
