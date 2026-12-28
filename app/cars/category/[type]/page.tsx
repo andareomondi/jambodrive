@@ -3,7 +3,7 @@ import { CarCard } from "@/components/cars/car-card";
 import { EmptyState } from "@/components/common/empty-state";
 import { Car as CarIcon, Loader2 } from "lucide-react";
 import { Metadata } from "next";
-import { createClient } from "@/lib/supabase/server";
+import { getAvailableCars } from "@/lib/services/cars";
 import { Car } from "@/types";
 import { BackToHome } from "@/components/layout/back-to-home";
 import { surfaceUrl } from "@/lib/routing/surfaces";
@@ -50,15 +50,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 async function getCarsByCategory(type: string): Promise<Car[]> {
   try {
-    const supabase = await createClient();
-    const { data, error } = await supabase
-      .from("cars")
-      .select("*")
-      .eq("available", true)
-      .ilike("type", type);
-
-    if (error || !data) return [];
-    return data as Car[];
+    const wanted = type.toLowerCase();
+    const cars = await getAvailableCars();
+    return cars.filter((car) => (car.type ?? "").toLowerCase() === wanted);
   } catch (error) {
     console.error("Error fetching category fleet:", error);
     return [];

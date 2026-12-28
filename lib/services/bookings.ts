@@ -8,6 +8,7 @@ export interface BackendBooking {
   car: string;
   car_name: string | null;
   car_image: string | null;
+  car_price?: string | number | null;
   pickup_date: string;
   return_date: string;
   pickup_location: string;
@@ -58,7 +59,9 @@ export function toBooking(b: BackendBooking): Booking {
     additional_fee_amount: b.additional_fee_amount === null ? null : Number(b.additional_fee_amount),
     additional_fee_reason: b.additional_fee_reason,
     notes: b.notes ?? null,
-    cars: b.car_name ? { name: b.car_name, image: b.car_image ?? "" } as Booking["cars"] : undefined,
+    cars: b.car_name
+      ? ({ name: b.car_name, image: b.car_image ?? "", price: Number(b.car_price ?? 0) } as Booking["cars"])
+      : undefined,
     profiles: b.customer_name !== undefined
       ? ({ full_name: b.customer_name ?? null, email: b.customer_email ?? null, phone: b.customer_phone ?? null } as Booking["profiles"])
       : undefined,

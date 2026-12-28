@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/session";
 import { getAllCarsForStaff } from "@/lib/services/cars";
 import { getBookings } from "@/lib/services/bookings";
 import { getProfiles } from "@/lib/services/profile";
@@ -25,24 +25,11 @@ export const metadata: Metadata = {
 };
 
 async function AdminContent() {
-  const supabase = await createClient();
+  const user = await getCurrentUser();
+  if (!user) redirect("/auth/login");
 
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-
-  if (error || !user) redirect("/auth/login");
-
-  // Role check server-side — no client-side flash
-  const { data: profileData } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  // Schema uses "super_admin" not "admin"
-  if (profileData?.role !== "super_admin") redirect("/");
+  // Role check server-side, so there is no client-side flash. The backend enforces it again on every call.
+  if (user.role !== "super_admin") redirect("/");
 
   const partnerResult = await getAdminPartnerApplications();
 
@@ -108,7 +95,7 @@ async function AdminContent() {
         initialTourRequests={tourData?.requests ?? []}
         tourLoadError={
           tourData === null
-            ? "Tours could not be loaded. Run supabase/migrations/20261201000000_tours.sql in Supabase, then refresh."
+            ? "Tours could not be loaded. Refresh the page to try again."
             : undefined
         }
       />

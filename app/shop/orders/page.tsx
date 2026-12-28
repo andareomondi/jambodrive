@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { BackToHome } from "@/components/layout/back-to-home";
 import { OrderCard } from "@/components/shop/order-card";
 import { getCustomerShopOrders } from "@/lib/services/shop";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/session";
 import { surfaceUrl } from "@/lib/routing/surfaces";
 
 export const metadata: Metadata = {
@@ -14,10 +14,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ShopOrdersPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) {
     const back = surfaceUrl("shop", "/orders");
     redirect(surfaceUrl("main", `/auth/login?returnUrl=${encodeURIComponent(back)}`));

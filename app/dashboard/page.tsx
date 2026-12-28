@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/session";
 import { getProfileById } from "@/lib/services/profile";
 import {
   getUserAirportPickups,
@@ -25,14 +25,8 @@ export const metadata: Metadata = {
 };
 
 async function DashboardContent() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-
-  if (error || !user) {
+  const user = await getCurrentUser();
+  if (!user) {
     redirect("/auth/login");
   }
 

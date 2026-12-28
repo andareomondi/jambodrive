@@ -1,7 +1,8 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/session";
 import { getStaffAirportPickups } from "@/lib/services/airport-pickups";
+import { getBookings } from "@/lib/services/bookings";
 import { FacilitatorClient } from "@/components/facilitator/facilitator-client";
 import type { Metadata } from "next";
 import { BackToHome } from "@/components/layout/back-to-home";
@@ -16,31 +17,28 @@ export const metadata: Metadata = {
 };
 
 async function FacilitatorContent() {
-  const supabase = await createClient();
-
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-  if (error || !user) redirect("/auth/login");
-
-  const { data: profileData } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  const role = profileData?.role;
+  const user = await getCurrentUser();
+  if (!user) redirect("/auth/login");
 
   // super_admin can also access the facilitator view
-  if (role !== "facilitator" && role !== "super_admin") redirect("/");
+  if (user.role !== "facilitator" && user.role !== "super_admin") redirect("/");
 
   const [bookingsResult, pickupsResult] = await Promise.all([
-    supabase
-      .from("bookings")
-      .select("*, cars(name, image, price), profiles(full_name, email, phone)")
-      .eq("status", "confirmed")
-      .order("return_date", { ascending: true }),
+    getBookings().then(
+      (all) => ({
+        data: all
+          .filter((b) => b.status === "confirmed")
+          .sort((a, b) => a.return_date.localeCompare(b.return_date))
+          .map((b) => ({
+            ...b,
+            cars: b.cars
+              ? { name: b.cars.name, image: b.cars.image, price: Number((b.cars as { price?: number }).price ?? 0) }
+              : null,
+          })),
+        error: null,
+      }),
+      (loadError: unknown) => ({ data: null, error: loadError }),
+    ),
     getStaffAirportPickups().then(
       (all) => ({
         data: all
@@ -78,7 +76,7 @@ async function FacilitatorContent() {
       <FacilitatorClient
         initialBookings={bookingsResult.data ?? []}
         initialAirportPickups={pickupsResult.data ?? []}
-        isSuperAdmin={role === "super_admin"}
+        isSuperAdmin={user.role === "super_admin"}
       />
     </>
   );

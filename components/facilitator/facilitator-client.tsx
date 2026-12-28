@@ -35,7 +35,7 @@ import { PaystackPaymentDialog } from "@/components/booking/paystack-payment-dia
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
-type BookingWithCarPrice = Booking & {
+type BookingWithCarPrice = Omit<Booking, "cars"> & {
   cars: { name: string; image: string | null; price: number } | null;
 };
 
