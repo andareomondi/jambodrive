@@ -2,207 +2,199 @@
 
 import { revalidatePath } from "next/cache";
 import { ActionError, runAction, type ActionResult } from "@/lib/actions/outcome";
+import { ApiError, apiFetch } from "@/lib/api/client";
+import { getCurrentUser } from "@/lib/auth/session";
 import { ADMIN_ROLES, requireRole } from "@/lib/auth/require-role";
-import { sendPartnerDecisionEmail, sendPartnerSubmittedEmails } from "@/lib/email/partner";
-import {
-  getApplicationCars,
-  getMyPartnerState,
-} from "@/lib/services/partner";
-import {
-  isCarPhotoUrl,
-  validateCar,
-  validatePersonal,
-  type CarInput,
-  type PersonalInput,
-} from "@/lib/partner/validation";
+import { getMyPartnerState } from "@/lib/services/partner";
+import { validateCar, validatePersonal, type CarInput, type PersonalInput } from "@/lib/partner/validation";
 import type { PartnerApplication, PartnerCarSubmission, PartnerState } from "@/lib/partner/types";
-import { createClient } from "@/lib/supabase/server";
+
+/**
+ * Partner application actions. The Django backend checks every step, keeps the record
+ * and sends the submitted and decision emails. These actions check sign-in and shape
+ * the input. They do not email anyone.
+ */
 
 const MAX_PHOTOS_PER_CAR = 30;
 
+function toActionError(err: unknown): never {
+  if (err instanceof ApiError) {
+    throw new ActionError(err.status === 401 ? "unauthenticated" : "invalid", err.message);
+  }
+  throw err;
+}
+
 async function requireUser() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-  if (error || !user) throw new ActionError("unauthenticated", "Please sign in to become a partner.");
-  return { supabase, user };
+  const user = await getCurrentUser();
+  if (!user) throw new ActionError("unauthenticated", "Please sign in to become a partner.");
+  return user;
 }
 
-/** Maps a database error to a message a partner can act on. */
-function dbError(error: { code?: string; message: string }): ActionError {
-  if (error.code === "42501") return new ActionError("unavailable", "This application can no longer be changed.");
-  return new ActionError("invalid", error.message.replace(/^ERROR:\s*/, ""));
-}
-
-async function loadOpenDraft(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
-  const state = await getMyPartnerState(supabase, userId);
+/** Only a draft can still be changed. The backend enforces this too. */
+async function loadOpenDraft(): Promise<PartnerState> {
+  const state = await getMyPartnerState();
   if (state.application?.status === "submitted") {
     throw new ActionError("invalid", "Your request is already with our team. You can't change it now.");
   }
   return state;
 }
 
+async function openApplication(): Promise<PartnerApplication> {
+  const state = await loadOpenDraft();
+  if (!state.application) throw new ActionError("invalid", "Start with your personal details first.");
+  return state.application;
+}
+
+function assertCarPosition(position: number, carCount: number | null) {
+  if (!Number.isInteger(position) || position < 1 || position > (carCount ?? 0)) {
+    throw new ActionError("invalid", "That car is not part of this application.");
+  }
+}
+
 /** Loads the signed-in partner's application and cars. Used when the wizard opens. */
 export async function loadPartnerState(): Promise<ActionResult<PartnerState>> {
   return runAction("partner:load", async () => {
-    const { supabase, user } = await requireUser();
-    return getMyPartnerState(supabase, user.id);
+    await requireUser();
+    return getMyPartnerState();
   });
 }
 
-/** Step 1. Creates or updates the draft and trims car slots if the car count went down. */
+/** Step 1. Creates or updates the draft. The backend trims car slots if the count went down. */
 export async function savePartnerPersonal(input: PersonalInput): Promise<ActionResult<PartnerState>> {
   return runAction("partner:personal", async () => {
-    const { supabase, user } = await requireUser();
+    await requireUser();
     const checked = validatePersonal(input);
     if (!checked.ok) throw new ActionError("invalid", checked.message);
     const value = checked.value;
 
-    const state = await loadOpenDraft(supabase, user.id);
-    const row = {
-      first_name: value.firstName,
-      last_name: value.lastName,
-      date_of_birth: value.dateOfBirth,
-      phone: value.phone,
-      email: user.email ?? null,
-      car_count: value.carCount,
-      current_step: 2,
-      updated_at: new Date().toISOString(),
-    };
-
-    if (state.application) {
-      const { error } = await supabase.from("partner_applications").update(row).eq("id", state.application.id);
-      if (error) throw dbError(error);
-      const { error: trimError } = await supabase
-        .from("partner_car_submissions")
-        .delete()
-        .eq("application_id", state.application.id)
-        .gt("position", value.carCount);
-      if (trimError) throw dbError(trimError);
-    } else {
-      const { error } = await supabase.from("partner_applications").insert({ ...row, profile_id: user.id, status: "draft" });
-      if (error) throw dbError(error);
+    await loadOpenDraft();
+    try {
+      await apiFetch("/partner/application/personal/", {
+        method: "PUT",
+        auth: true,
+        body: {
+          first_name: value.firstName,
+          last_name: value.lastName,
+          date_of_birth: value.dateOfBirth,
+          phone: value.phone,
+          car_count: value.carCount,
+        },
+      });
+    } catch (err) {
+      toActionError(err);
     }
 
     revalidatePath("/dashboard/partner");
     revalidatePath("/dashboard/partner/apply");
-    return getMyPartnerState(supabase, user.id);
+    return getMyPartnerState();
   });
 }
 
-async function openApplicationId(supabase: Awaited<ReturnType<typeof createClient>>, userId: string) {
-  const state = await loadOpenDraft(supabase, userId);
-  if (!state.application) throw new ActionError("invalid", "Start with your personal details first.");
-  return { application: state.application as PartnerApplication };
-}
-
-/** Step 2. Saves one car's details. Its photos are saved separately by saveCarPhotos. */
+/** Step 2. Saves one car's details. Its photos are saved separately by savePartnerCarPhotos. */
 export async function savePartnerCar(position: number, input: CarInput): Promise<ActionResult<PartnerCarSubmission[]>> {
   return runAction("partner:car", async () => {
-    const { supabase, user } = await requireUser();
-    const { application } = await openApplicationId(supabase, user.id);
-    if (!Number.isInteger(position) || position < 1 || position > (application.car_count ?? 0)) {
-      throw new ActionError("invalid", "That car is not part of this application.");
-    }
+    await requireUser();
+    const application = await openApplication();
+    assertCarPosition(position, application.car_count);
     const checked = validateCar(input);
     if (!checked.ok) throw new ActionError("invalid", checked.message);
     const value = checked.value;
 
-    const { error } = await supabase.from("partner_car_submissions").upsert(
-      {
-        application_id: application.id,
-        position,
-        manufacturer: value.manufacturer,
-        model: value.model,
-        year: value.year,
-        type: value.type,
-        transmission: value.transmission,
-        fuel: value.fuel,
-        seats: value.seats,
-        payout_per_day: value.payoutPerDay,
-        fuel_consumption: value.fuelConsumption || null,
-        description: value.description || null,
-        features: value.features,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "application_id,position" },
-    );
-    if (error) throw dbError(error);
+    try {
+      await apiFetch(`/partner/application/cars/${position}/`, {
+        method: "PUT",
+        auth: true,
+        body: {
+          manufacturer: value.manufacturer,
+          model: value.model,
+          year: value.year,
+          type: value.type,
+          transmission: value.transmission,
+          fuel: value.fuel,
+          seats: value.seats,
+          payout_per_day: value.payoutPerDay,
+          fuel_consumption: value.fuelConsumption || "",
+          description: value.description || "",
+          features: value.features,
+        },
+      });
+    } catch (err) {
+      toActionError(err);
+    }
 
-    await supabase.from("partner_applications").update({ current_step: 2, updated_at: new Date().toISOString() }).eq("id", application.id);
     revalidatePath("/dashboard/partner/apply");
-    return getApplicationCars(supabase, application.id);
+    return (await getMyPartnerState()).cars;
   });
 }
 
-/** Step 2. Stores the full photo list for one car. Only links to our own storage are accepted. */
-export async function savePartnerCarPhotos(position: number, urls: string[]): Promise<ActionResult<PartnerCarSubmission[]>> {
-  return runAction("partner:photos", async () => {
-    const { supabase, user } = await requireUser();
-    const { application } = await openApplicationId(supabase, user.id);
-    if (!Number.isInteger(position) || position < 1 || position > (application.car_count ?? 0)) {
-      throw new ActionError("invalid", "That car is not part of this application.");
+/** Presigns one photo upload for a car. The file goes straight to storage with the returned link. */
+export async function presignPartnerCarPhoto(
+  position: number,
+  contentType: string,
+  size: number,
+): Promise<ActionResult<{ key: string; upload_url: string }>> {
+  return runAction("partner:photo-presign", async () => {
+    await requireUser();
+    const application = await openApplication();
+    assertCarPosition(position, application.car_count);
+    try {
+      return await apiFetch<{ key: string; upload_url: string }>(
+        `/partner/application/cars/${position}/photos/presign/`,
+        { method: "POST", auth: true, body: { content_type: contentType, size } },
+      );
+    } catch (err) {
+      toActionError(err);
     }
-    if (urls.length > MAX_PHOTOS_PER_CAR) throw new ActionError("invalid", `Up to ${MAX_PHOTOS_PER_CAR} photos per car.`);
-    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-    if (!urls.every((url) => isCarPhotoUrl(url, supabaseUrl))) {
-      throw new ActionError("invalid", "One of the photos did not upload correctly. Try again.");
-    }
+  });
+}
 
-    const { error } = await supabase.from("partner_car_submissions").upsert(
-      { application_id: application.id, position, images: urls, updated_at: new Date().toISOString() },
-      { onConflict: "application_id,position" },
-    );
-    if (error) throw dbError(error);
+/** Stores the full photo list for one car, as storage keys returned by the upload step. */
+export async function savePartnerCarPhotos(position: number, keys: string[]): Promise<ActionResult<PartnerCarSubmission[]>> {
+  return runAction("partner:photos", async () => {
+    await requireUser();
+    const application = await openApplication();
+    assertCarPosition(position, application.car_count);
+    if (keys.length > MAX_PHOTOS_PER_CAR) throw new ActionError("invalid", `Up to ${MAX_PHOTOS_PER_CAR} photos per car.`);
+
+    try {
+      await apiFetch(`/partner/application/cars/${position}/photos/`, {
+        method: "PUT",
+        auth: true,
+        body: { keys },
+      });
+    } catch (err) {
+      toActionError(err);
+    }
     revalidatePath("/dashboard/partner/apply");
-    return getApplicationCars(supabase, application.id);
+    return (await getMyPartnerState()).cars;
   });
 }
 
 /** Moves the wizard to a step, so a returning partner lands where they left off. */
 export async function setPartnerStep(step: 1 | 2 | 3): Promise<ActionResult<null>> {
   return runAction("partner:step", async () => {
-    const { supabase, user } = await requireUser();
-    const { application } = await openApplicationId(supabase, user.id);
-    const { error } = await supabase
-      .from("partner_applications")
-      .update({ current_step: step, updated_at: new Date().toISOString() })
-      .eq("id", application.id);
-    if (error) throw dbError(error);
+    await requireUser();
+    await openApplication();
+    try {
+      await apiFetch(`/partner/application/step/${step}/`, { method: "PUT", auth: true });
+    } catch (err) {
+      toActionError(err);
+    }
     return null;
   });
 }
 
-/** Step 3. Records the agreement and submits. The database checks every requirement. */
+/** Step 3. Records the agreement and submits. The backend checks every requirement and sends the emails. */
 export async function submitPartnerApplication(agreed: boolean): Promise<ActionResult<{ reference: string }>> {
   return runAction("partner:submit", async () => {
     if (!agreed) throw new ActionError("invalid", "Tick the box to submit your request for review.");
-    const { supabase, user } = await requireUser();
-    const { application } = await openApplicationId(supabase, user.id);
-
-    const { error: agreeError } = await supabase
-      .from("partner_applications")
-      .update({ agreed_to_review: true, updated_at: new Date().toISOString() })
-      .eq("id", application.id);
-    if (agreeError) throw dbError(agreeError);
-
-    const { error } = await supabase.rpc("submit_partner_application", { p_application_id: application.id });
-    if (error) throw dbError(error);
-
-    const cars = await getApplicationCars(supabase, application.id);
-    await sendPartnerSubmittedEmails({
-      applicationId: application.id,
-      firstName: application.first_name ?? "",
-      email: application.email ?? user.email ?? "",
-      cars: cars.map((car) => ({
-        manufacturer: car.manufacturer ?? "",
-        model: car.model ?? "",
-        year: car.year ?? 0,
-        payoutPerDay: car.payout_per_day ?? 0,
-      })),
-    });
+    await requireUser();
+    const application = await openApplication();
+    try {
+      await apiFetch("/partner/application/submit/", { method: "POST", auth: true, body: { agreed: true } });
+    } catch (err) {
+      toActionError(err);
+    }
 
     revalidatePath("/dashboard/partner");
     revalidatePath("/dashboard/partner/apply");
@@ -210,33 +202,33 @@ export async function submitPartnerApplication(agreed: boolean): Promise<ActionR
   });
 }
 
+interface StaffApplicationRow extends PartnerApplication {
+  cars: (Omit<PartnerCarSubmission, "payout_per_day"> & { payout_per_day: string | number | null })[];
+}
+
 /** Admin: every application with its cars, newest first. Super admins only. */
 export async function getAdminPartnerApplications(): Promise<
   ActionResult<Array<PartnerApplication & { cars: PartnerCarSubmission[] }>>
 > {
   return runAction("partner:admin-list", async () => {
-    const { supabase } = await requireRole(ADMIN_ROLES);
-    const { data, error } = await supabase
-      .from("partner_applications")
-      .select("*, partner_car_submissions(*)")
-      .neq("status", "draft")
-      .order("submitted_at", { ascending: false, nullsFirst: false });
-    if (error) throw dbError(error);
-    return (data ?? []).map((row) => {
-      const { partner_car_submissions, ...application } = row as PartnerApplication & {
-        partner_car_submissions: PartnerCarSubmission[];
-      };
-      return {
+    await requireRole(ADMIN_ROLES);
+    try {
+      const rows = await apiFetch<StaffApplicationRow[]>("/staff/partners/applications/", { auth: true });
+      return rows.map(({ cars, ...application }) => ({
         ...application,
-        cars: [...partner_car_submissions].sort((a, b) => a.position - b.position),
-      };
-    });
+        cars: [...cars]
+          .map((car) => ({ ...car, payout_per_day: car.payout_per_day == null ? null : Number(car.payout_per_day) }))
+          .sort((a, b) => a.position - b.position),
+      }));
+    } catch (err) {
+      toActionError(err);
+    }
   });
 }
 
 /**
- * Admin: approve or reject a submitted application. Approval creates the rentable cars in the
- * database, using the rental price per car (default: the partner's payout).
+ * Admin: approve or reject a submitted application. Approval creates the rentable cars on the
+ * backend, using the rental price per car (default: the partner's payout). The backend sends the decision email.
  */
 export async function reviewPartnerApplication(input: {
   applicationId: string;
@@ -245,35 +237,29 @@ export async function reviewPartnerApplication(input: {
   notes: string;
 }): Promise<ActionResult<{ carsListed: number }>> {
   return runAction("partner:review", async () => {
-    const { supabase } = await requireRole(ADMIN_ROLES);
-
-    const { data: application, error: readError } = await supabase
-      .from("partner_applications")
-      .select("id, first_name, email, profile_id")
-      .eq("id", input.applicationId)
-      .single();
-    if (readError || !application) throw new ActionError("invalid", "Application not found.");
-
-    const { data: carsListed, error } = await supabase.rpc("review_partner_application", {
-      p_application_id: input.applicationId,
-      p_decision: input.decision,
-      p_prices: input.prices,
-      p_notes: input.notes.trim() || null,
-    });
-    if (error) throw dbError(error);
-
-    const decision = input.decision === "approve" ? "approved" : "rejected";
-    await sendPartnerDecisionEmail({
-      applicationId: input.applicationId,
-      firstName: application.first_name ?? "",
-      email: application.email ?? "",
-      decision,
-      notes: input.notes.trim() || null,
-    });
-
-    revalidatePath("/dashboard/admin");
-    revalidatePath("/dashboard/partner");
-    revalidatePath("/cars");
-    return { carsListed: Number(carsListed ?? 0) };
+    await requireRole(ADMIN_ROLES);
+    const notes = input.notes.trim();
+    try {
+      if (input.decision === "approve") {
+        const res = await apiFetch<{ cars_listed: number }>(
+          `/staff/partners/applications/${input.applicationId}/approve/`,
+          { method: "POST", auth: true, body: { prices: input.prices } },
+        );
+        revalidatePath("/dashboard/admin");
+        revalidatePath("/dashboard/partner");
+        revalidatePath("/cars");
+        return { carsListed: Number(res.cars_listed ?? 0) };
+      }
+      await apiFetch(`/staff/partners/applications/${input.applicationId}/reject/`, {
+        method: "POST",
+        auth: true,
+        body: { notes },
+      });
+      revalidatePath("/dashboard/admin");
+      revalidatePath("/dashboard/partner");
+      return { carsListed: 0 };
+    } catch (err) {
+      toActionError(err);
+    }
   });
 }

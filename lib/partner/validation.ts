@@ -110,21 +110,6 @@ export function validateCar(input: CarInput, today: Date = new Date()): Checked<
   };
 }
 
-/** Public Supabase storage URLs for the car-images bucket, the only photos accepted. */
-export function isCarPhotoUrl(url: string, supabaseUrl: string): boolean {
-  try {
-    const parsed = new URL(url);
-    const base = new URL(supabaseUrl);
-    return (
-      parsed.protocol === "https:" &&
-      parsed.hostname === base.hostname &&
-      parsed.pathname.startsWith("/storage/v1/object/public/car-images/partner-submissions/")
-    );
-  } catch {
-    return false;
-  }
-}
-
 export function photoProgress(count: number): { complete: boolean; missing: number } {
   return { complete: count >= MIN_CAR_PHOTOS, missing: Math.max(0, MIN_CAR_PHOTOS - count) };
 }

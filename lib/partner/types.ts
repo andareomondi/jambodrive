@@ -35,7 +35,10 @@ export interface PartnerCarSubmission {
   fuel_consumption: string | null;
   features: string[];
   description: string | null;
+  /** Storage keys. Stored privately; use image_urls to display them. */
   images: string[];
+  /** Short-lived read links, in the same order as images. */
+  image_urls: string[];
   approved_car_id: string | null;
 }
 

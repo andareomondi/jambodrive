@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  isCarPhotoUrl,
   normalizeKenyanPhone,
   photoProgress,
   validateCar,
@@ -68,11 +67,5 @@ describe("photos", () => {
   it("needs five photos", () => {
     expect(photoProgress(4)).toEqual({ complete: false, missing: 1 });
     expect(photoProgress(5)).toEqual({ complete: true, missing: 0 });
-  });
-  it("accepts only car photos under partner-submissions in our bucket", () => {
-    const supa = "https://axpglbklaqelbbkbynul.supabase.co";
-    expect(isCarPhotoUrl(`${supa}/storage/v1/object/public/car-images/partner-submissions/u/a.webp`, supa)).toBe(true);
-    expect(isCarPhotoUrl("https://evil.example/storage/v1/object/public/car-images/partner-submissions/a.webp", supa)).toBe(false);
-    expect(isCarPhotoUrl(`${supa}/storage/v1/object/public/car-images/cars/a.webp`, supa)).toBe(false);
   });
 });

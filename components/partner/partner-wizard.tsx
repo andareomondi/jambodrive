@@ -103,11 +103,9 @@ const selectClass =
 
 export function PartnerWizard({
   initialState,
-  userId,
   accountEmail,
 }: {
   initialState: PartnerState;
-  userId: string;
   accountEmail: string;
 }) {
   const initialApp = initialState.application;
@@ -220,11 +218,12 @@ export function PartnerWizard({
     try {
       const uploaded: string[] = [];
       for (const file of chosen) {
-        uploaded.push(await uploadPartnerCarPhoto(file, userId, application.id, position));
+        uploaded.push(await uploadPartnerCarPhoto(file, position));
       }
       const result = await runCustomerAction(() => savePartnerCarPhotos(position, [...current, ...uploaded]));
       if (result) {
-        setCars((existing) => existing.map((car) => (car.position === position ? { ...car, images: [...current, ...uploaded] } : car)));
+        // The server returns every car again, with fresh photo links for the new keys.
+        setCars(result);
         toast.success(`${uploaded.length} photo(s) added.`);
       }
     } catch (error) {
@@ -234,14 +233,12 @@ export function PartnerWizard({
     }
   }
 
-  async function removePhoto(position: number, url: string) {
-    const next = (carAt(position)?.images ?? []).filter((image) => image !== url);
+  async function removePhoto(position: number, key: string) {
+    const next = (carAt(position)?.images ?? []).filter((image) => image !== key);
     setBusy(true);
     const result = await runCustomerAction(() => savePartnerCarPhotos(position, next));
     setBusy(false);
-    if (result) {
-      setCars((existing) => existing.map((car) => (car.position === position ? { ...car, images: next } : car)));
-    }
+    if (result) setCars(result);
   }
 
   async function goTo(target: 1 | 2 | 3) {
@@ -374,6 +371,7 @@ export function PartnerWizard({
               const form = carForms[position] ?? emptyCar();
               const set = (patch: Partial<CarForm>) => setCarForms((current) => ({ ...current, [position]: { ...form, ...patch } }));
               const photos = carAt(position)?.images ?? [];
+              const photoUrls = carAt(position)?.image_urls ?? [];
               return (
                 <div key={position} className="space-y-6">
                   <div className="grid gap-4 sm:grid-cols-2">
@@ -449,13 +447,15 @@ export function PartnerWizard({
                       Photos: {photos.length} of at least {MIN_CAR_PHOTOS}
                     </p>
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                      {photos.map((url) => (
-                        <div key={url} className="relative aspect-video overflow-hidden rounded-md border">
-                          <AppImage src={url} alt={`Car ${position} photo`} fill className="object-cover" />
+                      {photos.map((key, index) => (
+                        <div key={key} className="relative aspect-video overflow-hidden rounded-md border">
+                          {photoUrls[index] && (
+                            <AppImage src={photoUrls[index]} alt={`Car ${position} photo`} fill className="object-cover" />
+                          )}
                           <button
                             type="button"
                             aria-label="Remove photo"
-                            onClick={() => removePhoto(position, url)}
+                            onClick={() => removePhoto(position, key)}
                             className="absolute right-1 top-1 rounded-full bg-background/90 p-1"
                           >
                             <Trash2 className="h-3.5 w-3.5" />

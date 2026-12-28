@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import { createClient } from "@/lib/supabase/server";
+import { getCurrentUser } from "@/lib/auth/session";
 import { getMyPartnerState } from "@/lib/services/partner";
 import { PartnerWizard } from "@/components/partner/partner-wizard";
 import { BackToHome } from "@/components/layout/back-to-home";
@@ -14,14 +14,10 @@ export const metadata: Metadata = {
 };
 
 export default async function PartnerApplyPage() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-  if (error || !user) redirect("/auth/login?returnUrl=/dashboard/partner/apply");
+  const user = await getCurrentUser();
+  if (!user) redirect("/auth/login?returnUrl=/dashboard/partner/apply");
 
-  const state = await getMyPartnerState(supabase, user.id);
+  const state = await getMyPartnerState();
 
   return (
     <main className="mx-auto w-full max-w-3xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
@@ -32,7 +28,7 @@ export default async function PartnerApplyPage() {
           Tell us about you and the car(s) you want to offer. Our team reviews every request before any car is listed for hire.
         </p>
       </header>
-      <PartnerWizard initialState={state} userId={user.id} accountEmail={user.email ?? ""} />
+      <PartnerWizard initialState={state} accountEmail={user.email ?? ""} />
     </main>
   );
 }

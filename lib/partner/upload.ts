@@ -1,31 +1,27 @@
-import { createClient } from "@/lib/supabase/client";
+"use client";
 
-const BUCKET = "car-images";
+import { presignPartnerCarPhoto } from "@/lib/actions/partner";
+
 const MAX_FILE_MB = 5;
 const ALLOWED = ["image/jpeg", "image/png", "image/webp"];
 
 /**
- * Uploads one car photo for a partner application to the public car-images bucket, under
- * partner-submissions/<user>/<application>/<car position>/. Returns its public URL.
+ * Uploads one car photo for a partner application. The backend issues a short-lived
+ * upload link, the file goes straight to storage, and the storage key is returned.
+ * The key is saved with the car afterwards, which makes the photo count.
  */
-export async function uploadPartnerCarPhoto(
-  file: File,
-  userId: string,
-  applicationId: string,
-  position: number,
-): Promise<string> {
+export async function uploadPartnerCarPhoto(file: File, position: number): Promise<string> {
   if (!ALLOWED.includes(file.type)) throw new Error("Photos must be JPEG, PNG or WebP.");
   if (file.size > MAX_FILE_MB * 1024 * 1024) throw new Error(`Each photo must be under ${MAX_FILE_MB}MB.`);
 
-  const supabase = createClient();
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
-  const path = `partner-submissions/${userId}/${applicationId}/${position}/${Date.now()}-${safeName}`;
+  const presigned = await presignPartnerCarPhoto(position, file.type, file.size);
+  if (!presigned.ok) throw new Error(presigned.message);
 
-  const { error } = await supabase.storage.from(BUCKET).upload(path, file, {
-    upsert: false,
-    cacheControl: "31536000",
+  const res = await fetch(presigned.data.upload_url, {
+    method: "PUT",
+    headers: { "Content-Type": file.type },
+    body: file,
   });
-  if (error) throw new Error(`Upload failed: ${error.message}`);
-
-  return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+  if (!res.ok) throw new Error("Upload failed. Try again.");
+  return presigned.data.key;
 }
