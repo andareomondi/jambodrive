@@ -1,16 +1,26 @@
 "use server";
 
-import { notifyEvent } from "@/lib/email/parties";
-import { profileContact } from "@/lib/email/contact";
 import { ActionError, runAction, type ActionResult } from "@/lib/actions/outcome";
-import { createClient } from "@/lib/supabase/server";
+import { ApiError, apiFetch } from "@/lib/api/client";
+import { getCurrentUser } from "@/lib/auth/session";
 import { ADMIN_ROLES, STAFF_ROLES, requireRole } from "@/lib/auth/require-role";
+import {
+  getStaffAirportPickups,
+  toAirportPickup,
+  type BackendAirportPickup,
+} from "@/lib/services/airport-pickups";
 import type {
   AirportPickup,
   AirportPickupRate,
   AirportPickupStatus,
   ProfileRole,
 } from "@/types";
+
+/**
+ * Airport pickups. The Django backend prices the route, checks the arrival time, sends
+ * the notifications and enforces the status rules. These actions check sign-in and
+ * forward the input.
+ */
 
 export interface AirportPickupRequestInput {
   rateId: string;
@@ -41,28 +51,32 @@ const AIRPORT_PICKUP_STATUSES: AirportPickupStatus[] = [
 
 async function requireAirportPickupStaff(roles: ProfileRole[] = STAFF_ROLES) {
   try {
-    return await requireRole(roles);
+    await requireRole(roles);
   } catch {
     throw new Error("You are not authorized to manage airport pickups.");
   }
+}
+
+function toActionError(err: unknown): never {
+  if (err instanceof ApiError) {
+    throw new ActionError(err.status === 401 ? "unauthenticated" : "invalid", err.message);
+  }
+  throw err;
+}
+
+function rethrow(err: unknown, fallback: string): never {
+  if (err instanceof ApiError) throw new Error(err.message || fallback);
+  throw err;
 }
 
 export async function createAirportPickupRequest(
   input: AirportPickupRequestInput,
 ): Promise<ActionResult<AirportPickup>> {
   return runAction("createAirportPickupRequest", async () => {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
+    const user = await getCurrentUser();
+    if (!user) throw new ActionError("unauthenticated", "Please sign in to request a pickup.");
 
-    if (authError || !user) throw new ActionError("unauthenticated", "Please sign in to request a pickup.");
-
-    const flightNumber = input.flightNumber
-      .trim()
-      .toUpperCase()
-      .replace(/\s+/g, "");
+    const flightNumber = input.flightNumber.trim().toUpperCase().replace(/\s+/g, "");
     const phone = input.contactPhone.replace(/[^\d+]/g, "");
     const arrivalAt = new Date(input.arrivalAt);
     const passengerCount = Number(input.passengerCount);
@@ -85,62 +99,24 @@ export async function createAirportPickupRequest(
       throw new ActionError("invalid", "Luggage count must be between 0 and 50.");
     }
 
-    const { data: rate, error: rateError } = await supabase
-      .from("airport_pickup_rates")
-      .select(
-        "id, airport_code, airport_name, destination, fare_amount, currency",
-      )
-      .eq("id", input.rateId)
-      .eq("is_active", true)
-      .single();
-
-    if (rateError || !rate) {
-      throw new ActionError("unavailable", "That airport route is no longer available.");
+    try {
+      const created = await apiFetch<BackendAirportPickup>("/airport/", {
+        method: "POST",
+        auth: true,
+        body: {
+          rate_id: input.rateId,
+          arrival_at: arrivalAt.toISOString(),
+          flight_number: flightNumber,
+          passenger_count: passengerCount,
+          luggage_count: luggageCount,
+          contact_phone: phone,
+          customer_notes: input.customerNotes.trim().slice(0, 1000),
+        },
+      });
+      return toAirportPickup(created, user.id);
+    } catch (err) {
+      toActionError(err);
     }
-
-    const { data, error } = await supabase
-      .from("airport_pickups")
-      .insert({
-        customer_id: user.id,
-        rate_id: rate.id,
-        airport_code: rate.airport_code,
-        airport_name: rate.airport_name,
-        destination: rate.destination,
-        fare_amount: rate.fare_amount,
-        currency: rate.currency,
-        arrival_at: arrivalAt.toISOString(),
-        flight_number: flightNumber,
-        passenger_count: passengerCount,
-        luggage_count: luggageCount,
-        contact_phone: phone,
-        customer_notes: input.customerNotes.trim().slice(0, 1000) || null,
-        status: "pending_payment",
-        payment_status: "pending",
-      })
-      .select()
-      .single();
-
-    if (error || !data) {
-      throw new Error(error?.message ?? "Could not create airport pickup request.");
-    }
-
-    await notifyEvent({
-      key: `airport-requested:${data.id}`,
-      event: "Airport pickup requested",
-      subject: "We received your airport pickup request",
-      message: "Thank you. Your pickup request is waiting for payment. We will confirm once payment is received.",
-      facts: [
-        ["Airport", rate.airport_name],
-        ["Destination", rate.destination],
-        ["Arrival", arrivalAt.toISOString()],
-        ["Flight", flightNumber],
-        ["Passengers", String(passengerCount)],
-        ["Fare", `${rate.currency} ${rate.fare_amount}`],
-        ["Status", "Awaiting payment"],
-      ],
-      customer: await profileContact(user.id),
-    });
-    return data as AirportPickup;
   });
 }
 
@@ -148,36 +124,22 @@ export async function getAdminAirportPickupData(): Promise<{
   pickups: AirportPickup[];
   rates: AirportPickupRate[];
 }> {
-  const { supabase } = await requireAirportPickupStaff();
-  const [pickupResult, rateResult] = await Promise.all([
-    supabase
-      .from("airport_pickups")
-      .select("*, profiles!airport_pickups_customer_id_fkey(full_name, email)")
-      .order("created_at", { ascending: false }),
-    supabase
-      .from("airport_pickup_rates")
-      .select("*")
-      .order("airport_name")
-      .order("destination"),
-  ]);
-
-  if (pickupResult.error) {
-    throw new Error(`Could not load airport pickup requests: ${pickupResult.error.message}`);
+  await requireAirportPickupStaff(ADMIN_ROLES);
+  try {
+    const [pickups, rates] = await Promise.all([
+      getStaffAirportPickups(),
+      apiFetch<AirportPickupRate[]>("/staff/airport/rates/", { auth: true }),
+    ]);
+    return { pickups, rates };
+  } catch (err) {
+    rethrow(err, "Could not load airport pickups.");
   }
-  if (rateResult.error) {
-    throw new Error(`Could not load airport pickup rates: ${rateResult.error.message}`);
-  }
-
-  return {
-    pickups: pickupResult.data as AirportPickup[],
-    rates: rateResult.data as AirportPickupRate[],
-  };
 }
 
 export async function saveAirportPickupRate(
   input: AirportPickupRateInput,
 ): Promise<AirportPickupRate> {
-  const { supabase } = await requireAirportPickupStaff(ADMIN_ROLES);
+  await requireAirportPickupStaff(ADMIN_ROLES);
   const airportCode = input.airportCode.trim().toUpperCase();
   const airportName = input.airportName.trim();
   const destination = input.destination.trim();
@@ -196,72 +158,45 @@ export async function saveAirportPickupRate(
     throw new Error("Fare must be a positive whole amount in KES.");
   }
 
-  const rateData = {
+  const body = {
     airport_code: airportCode,
     airport_name: airportName,
     destination,
     fare_amount: fareAmount,
-    currency: "KES" as const,
     is_active: input.isActive,
   };
-  const query = input.id
-    ? supabase
-        .from("airport_pickup_rates")
-        .update(rateData)
-        .eq("id", input.id)
-    : supabase.from("airport_pickup_rates").insert(rateData);
-  const { data, error } = await query.select().single();
-
-  if (error || !data) {
-    throw new Error(error?.message ?? "Could not save airport pickup rate.");
+  try {
+    return input.id
+      ? await apiFetch<AirportPickupRate>(`/staff/airport/rates/${input.id}/`, {
+          method: "PATCH",
+          body,
+          auth: true,
+        })
+      : await apiFetch<AirportPickupRate>("/staff/airport/rates/", {
+          method: "POST",
+          body,
+          auth: true,
+        });
+  } catch (err) {
+    rethrow(err, "Could not save airport pickup rate.");
   }
-  return data as AirportPickupRate;
 }
 
 export async function updateAirportPickupStatus(
   pickupId: string,
   status: AirportPickupStatus,
 ): Promise<void> {
-  const { supabase } = await requireAirportPickupStaff();
+  await requireAirportPickupStaff();
   if (!AIRPORT_PICKUP_STATUSES.includes(status)) {
     throw new Error("Invalid airport pickup status.");
   }
-
-  const { data: pickup, error: lookupError } = await supabase
-    .from("airport_pickups")
-    .select("status, payment_status, customer_id")
-    .eq("id", pickupId)
-    .single();
-
-  if (lookupError || !pickup) {
-    throw new Error("Airport pickup request could not be found.");
+  try {
+    await apiFetch(`/staff/airport/${pickupId}/status/`, {
+      method: "PATCH",
+      body: { status },
+      auth: true,
+    });
+  } catch (err) {
+    rethrow(err, "Could not update airport pickup.");
   }
-  if (pickup.payment_status !== "paid") {
-    throw new Error("Only paid airport pickup requests can be managed.");
-  }
-
-  const allowedTransitions: Partial<
-    Record<AirportPickupStatus, AirportPickupStatus[]>
-  > = {
-    requested: ["accepted", "rejected"],
-    accepted: ["in_progress", "cancelled"],
-    in_progress: ["completed"],
-  };
-  if (!allowedTransitions[pickup.status as AirportPickupStatus]?.includes(status)) {
-    throw new Error("That status change is not allowed.");
-  }
-
-  const { error } = await supabase
-    .from("airport_pickups")
-    .update({ status })
-    .eq("id", pickupId);
-  if (error) throw new Error(`Could not update airport pickup: ${error.message}`);
-  await notifyEvent({
-    key: `airport-status:${pickupId}:${status}`,
-    event: `Airport pickup ${status.replace(/_/g, " ")}`,
-    subject: `Your airport pickup is now ${status.replace(/_/g, " ")}`,
-    message: `Your airport pickup status is now ${status.replace(/_/g, " ")}.`,
-    facts: [["Status", status.replace(/_/g, " ")]],
-    customer: await profileContact(pickup.customer_id),
-  });
 }

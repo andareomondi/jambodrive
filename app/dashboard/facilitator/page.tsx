@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
+import { getStaffAirportPickups } from "@/lib/services/airport-pickups";
 import { FacilitatorClient } from "@/components/facilitator/facilitator-client";
 import type { Metadata } from "next";
 import { BackToHome } from "@/components/layout/back-to-home";
@@ -40,12 +41,19 @@ async function FacilitatorContent() {
       .select("*, cars(name, image, price), profiles(full_name, email, phone)")
       .eq("status", "confirmed")
       .order("return_date", { ascending: true }),
-    supabase
-      .from("airport_pickups")
-      .select("*, profiles!airport_pickups_customer_id_fkey(full_name, email)")
-      .eq("payment_status", "paid")
-      .in("status", ["requested", "accepted", "in_progress"])
-      .order("arrival_at", { ascending: true }),
+    getStaffAirportPickups().then(
+      (all) => ({
+        data: all
+          .filter(
+            (p) =>
+              p.payment_status === "paid" &&
+              ["requested", "accepted", "in_progress"].includes(p.status),
+          )
+          .sort((a, b) => a.arrival_at.localeCompare(b.arrival_at)),
+        error: null,
+      }),
+      (loadError: unknown) => ({ data: null, error: loadError }),
+    ),
   ]);
 
   if (bookingsResult.error) {
