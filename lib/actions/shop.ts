@@ -1,12 +1,10 @@
 "use server";
 
-import { notifyEvent } from "@/lib/email/parties";
-import { profileContact } from "@/lib/email/contact";
 import { revalidatePath } from "next/cache";
 import { ActionError, runAction, type ActionResult } from "@/lib/actions/outcome";
+import { apiFetch, ApiError } from "@/lib/api/client";
+import { getCurrentUser } from "@/lib/auth/session";
 import { AuthorizationError, requireRole, STAFF_ROLES } from "@/lib/auth/require-role";
-import { createAdminClient } from "@/lib/payments-admin";
-import { createClient } from "@/lib/supabase/server";
 import { getShopCartLines } from "@/lib/services/shop";
 
 /**
@@ -93,7 +91,7 @@ function slugify(value: string): string {
 /** Staff check that reports a clear message instead of Next's generic error. */
 async function staff() {
   try {
-    return await requireRole(STAFF_ROLES);
+    await requireRole(STAFF_ROLES);
   } catch (error) {
     const message = error instanceof AuthorizationError ? error.message : "You are not authorized to do this.";
     throw new ActionError("unauthenticated", message);
@@ -101,22 +99,25 @@ async function staff() {
 }
 
 async function customer() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getCurrentUser();
   if (!user) throw new ActionError("unauthenticated", "Sign in to continue. Your order is saved.");
-  return { supabase, user };
+  return { user };
+}
+
+/** Turns a backend error into the message the page shows. */
+function backendError(err: unknown, fallback: string): never {
+  if (err instanceof ApiError) throw new ActionError("invalid", err.message);
+  throw new Error(fallback);
 }
 
 function revalidateShop() {
   revalidatePath("/shop", "layout");
 }
 
-/** Customer places an order for everything in their cart. The server prices every line from the database. */
+/** Customer places an order for everything in their cart. The backend prices every line. */
 export async function placeShopOrder(input: PlaceOrderInput): Promise<ActionResult<{ orderId: string; total: number }>> {
   return runAction("placeShopOrder", async () => {
-    const { user } = await customer();
+    await customer();
 
     const rawLines = Array.isArray(input.lines) ? input.lines : [];
     const merged = new Map<string, number>();
@@ -144,150 +145,39 @@ export async function placeShopOrder(input: PlaceOrderInput): Promise<ActionResu
       invalid("Enter the town and delivery address for courier delivery.");
     }
 
-    const admin = createAdminClient();
-    const optionIds = [...merged.keys()];
-
-    const { data: options, error: optionsError } = await admin
-      .from("shop_product_options")
-      .select("id, label, price, active, product:shop_products(id, name, lead_time_days, active)")
-      .in("id", optionIds);
-    if (optionsError) throw optionsError;
-
-    const byId = new Map((options ?? []).map((option) => [option.id as string, option]));
-    const items = optionIds.map((optionId) => {
-      const option = byId.get(optionId);
-      const product = option?.product as unknown as
-        | { id: string; name: string; lead_time_days: number; active: boolean }
-        | null;
-      if (!option || !option.active || !product || !product.active) {
-        invalid("An item in your cart is no longer available. Remove it and try again.");
-      }
-      const quantity = merged.get(optionId) ?? 1;
-      return {
-        product_id: product.id,
-        option_id: option.id as string,
-        product_name: product.name,
-        option_label: option.label as string,
-        quantity,
-        unit_price: Number(option.price),
-        lead_time_days: product.lead_time_days,
-      };
-    });
-
-    const { data: settings } = await admin.from("shop_settings").select("courier_fee").eq("id", 1).maybeSingle();
-    const courierFee = settings?.courier_fee ?? 500;
-    const deliveryFee = deliveryMethod === "courier" ? courierFee : 0;
-
-    const subtotal = items.reduce((sum, item) => sum + item.unit_price * item.quantity, 0);
-    const total = subtotal + deliveryFee;
-    const leadTime = Math.max(...items.map((item) => item.lead_time_days));
-
-    const { data: order, error: insertError } = await admin
-      .from("shop_orders")
-      .insert({
-        customer_id: user.id,
-        subtotal,
-        delivery_method: deliveryMethod,
-        delivery_fee: deliveryFee,
-        total_amount: total,
+    const order = await apiFetch<{ id: string; total_amount: string | number }>("/shop/orders/", {
+      method: "POST",
+      auth: true,
+      body: {
+        lines: [...merged.entries()].map(([option_id, quantity]) => ({ option_id, quantity })),
         recipient_name: recipientName,
         recipient_phone: recipientPhone,
-        delivery_town: deliveryMethod === "courier" ? town : null,
-        delivery_address: deliveryMethod === "courier" ? address : null,
-        lead_time_days: leadTime,
-        status: "being_made",
-        payment_status: "pending",
-      })
-      .select("id")
-      .single();
-
-    if (insertError || !order) throw insertError ?? new Error("Order insert returned no row");
-
-    const { error: itemsError } = await admin.from("shop_order_items").insert(
-      items.map((item) => ({
-        product_id: item.product_id,
-        option_id: item.option_id,
-        product_name: item.product_name,
-        option_label: item.option_label,
-        quantity: item.quantity,
-        unit_price: item.unit_price,
-        order_id: order.id,
-      })),
-    );
-    if (itemsError) {
-      await admin.from("shop_orders").delete().eq("id", order.id);
-      throw itemsError;
-    }
-
-    await admin.from("shop_order_events").insert({
-      order_id: order.id,
-      event: "Order placed. Waiting for payment.",
-      actor_id: user.id,
-    });
+        delivery_method: deliveryMethod,
+        delivery_town: deliveryMethod === "courier" ? town : "",
+        delivery_address: deliveryMethod === "courier" ? address : "",
+      },
+    }).catch((err) => backendError(err, "Could not place your order. Please try again."));
 
     revalidateShop();
-    await notifyEvent({
-      key: `shop-order:${order.id}`,
-      event: "Shop order placed",
-      subject: "We received your order",
-      message: "Thank you for your order. We will update you as it moves forward.",
-      facts: [
-        ["Total", `KSh ${Math.round(total).toLocaleString("en-KE")}`],
-        ["Delivery", deliveryMethod],
-        ["Status", "Being made"],
-      ],
-      customer: await profileContact(user.id),
-    });
-    return { orderId: order.id as string, total };
+    return { orderId: order.id, total: Number(order.total_amount) };
   });
 }
 
-/** Current prices and names for the shopper's cart, read on the server. */
+/** Current prices and names for the shopper's cart, read from the backend. */
 export async function loadShopCartLines(optionIds: string[]) {
   const ids = [...new Set(optionIds)].filter((id) => /^[0-9a-f-]{36}$/i.test(id)).slice(0, 30);
   return getShopCartLines(ids);
 }
 
-/** Customer asks for a return of a faulty item, within 7 days of delivery. */
+/** Customer asks for a return of a faulty item. The backend checks the order and the 7-day window. */
 export async function requestShopReturn(orderId: string, reason: string): Promise<ActionResult<true>> {
   return runAction("requestShopReturn", async () => {
-    const { user, supabase } = await customer();
+    await customer();
     const message = cleanText(reason, 1000);
     if (message.length < 10) invalid("Tell us what is wrong with the item (at least a sentence).");
 
-    const { data: order } = await supabase
-      .from("shop_orders")
-      .select("id, customer_id, status, payment_status, delivered_at, return_requested_at")
-      .eq("id", orderId)
-      .maybeSingle();
-
-    if (!order || order.customer_id !== user.id) throw new ActionError("invalid", "We could not find that order.");
-    if (order.payment_status !== "paid") invalid("Returns are only possible for paid orders.");
-    if (order.status !== "delivered" || !order.delivered_at) invalid("Returns open once the order is delivered or collected.");
-    if (order.return_requested_at) invalid("A return is already open for this order.");
-
-    const deliveredAt = new Date(order.delivered_at).getTime();
-    if (Date.now() - deliveredAt > RETURN_WINDOW_DAYS * 24 * 60 * 60 * 1000) {
-      invalid(`Returns are accepted within ${RETURN_WINDOW_DAYS} days of delivery.`);
-    }
-
-    const admin = createAdminClient();
-    const now = new Date().toISOString();
-    const { error } = await admin
-      .from("shop_orders")
-      .update({ return_requested_at: now, return_reason: message, updated_at: now })
-      .eq("id", orderId);
-    if (error) throw error;
-
-    await admin.from("shop_order_events").insert({ order_id: orderId, event: "Return requested by customer.", actor_id: user.id });
-    await notifyEvent({
-      key: `shop-return-requested:${orderId}`,
-      event: "Shop return requested",
-      subject: "We received your return request",
-      message: "Thank you. Our team will review your return request and reply soon.",
-      facts: [["Order", orderId.slice(0, 8).toUpperCase()], ["Reason", message]],
-      customer: await profileContact(user.id),
-    });
+    await apiFetch(`/shop/orders/${orderId}/return/`, { method: "POST", auth: true, body: { reason: message } })
+      .catch((err) => backendError(err, "Could not send your return request."));
     revalidateShop();
     return true as const;
   });
@@ -295,20 +185,17 @@ export async function requestShopReturn(orderId: string, reason: string): Promis
 
 export async function saveShopProduct(input: ShopProductInput): Promise<ActionResult<{ id: string }>> {
   return runAction("saveShopProduct", async () => {
-    const { supabase } = await staff();
+    await staff();
 
     const name = cleanText(input.name, 160);
     if (!name) invalid("Give the product a name.");
     const slug = (cleanText(input.slug, 80) || slugify(name)).toLowerCase();
     if (!SLUG_PATTERN.test(slug)) invalid("The web address can only use lowercase letters, numbers and hyphens.");
-
     const leadTime = Number(input.leadTimeDays);
     if (!Number.isInteger(leadTime) || leadTime < 1 || leadTime > 90) {
       invalid("Lead time must be between 1 and 90 days.");
     }
-
-    const options = input.options ?? [];
-    const cleanOptions = options.map((option) => {
+    const cleanOptions = (input.options ?? []).map((option) => {
       const label = cleanText(option.label, 60);
       if (!label) invalid("Every option needs a label, such as M or Red.");
       if (option.kind !== "size" && option.kind !== "colour") invalid("Options are either sizes or colours.");
@@ -324,8 +211,8 @@ export async function saveShopProduct(input: ShopProductInput): Promise<ActionRe
       invalid("Add at least one option that customers can buy.");
     }
 
-    const now = new Date().toISOString();
-    const productRow = {
+    // The backend updates options in place and switches off removed ones, so old orders stay readable.
+    const payload = {
       slug,
       name,
       description: cleanText(input.description, 4000),
@@ -334,52 +221,15 @@ export async function saveShopProduct(input: ShopProductInput): Promise<ActionRe
       lead_time_days: leadTime,
       category: cleanText(input.category ?? "", 60) || null,
       active: Boolean(input.active),
-      updated_at: now,
+      options: cleanOptions.map((option, index) => ({ ...option, sort_order: index })),
     };
-
-    const productQuery = input.id
-      ? supabase.from("shop_products").update(productRow).eq("id", input.id).select("id").single()
-      : supabase.from("shop_products").insert(productRow).select("id").single();
-    const { data: product, error: productError } = await productQuery;
-    if (productError) {
-      if (productError.code === "23505") invalid("Another product already uses that web address. Change the address.");
-      throw productError;
-    }
-    if (!product) throw new Error("Product save returned no row");
-    const productId = product.id as string;
-
-    // Options are updated in place, so orders keep pointing at the option they bought.
-    const keptIds: string[] = [];
-    for (const option of cleanOptions) {
-      const optionRow = {
-        product_id: productId,
-        kind: option.kind,
-        label: option.label,
-        price: option.price,
-        active: option.active,
-        sort_order: cleanOptions.indexOf(option),
-      };
-      if (option.id) {
-        const { error } = await supabase.from("shop_product_options").update(optionRow).eq("id", option.id);
-        if (error) throw error;
-        keptIds.push(option.id);
-      } else {
-        const { data, error } = await supabase.from("shop_product_options").insert(optionRow).select("id").single();
-        if (error || !data) throw error ?? new Error("Option save returned no row");
-        keptIds.push(data.id as string);
-      }
-    }
-
-    // Options removed in the editor are switched off, never deleted, so old orders stay readable.
-    const { data: existing } = await supabase.from("shop_product_options").select("id").eq("product_id", productId);
-    const removed = (existing ?? []).map((row) => row.id as string).filter((id) => !keptIds.includes(id));
-    if (removed.length > 0) {
-      const { error } = await supabase.from("shop_product_options").update({ active: false }).in("id", removed);
-      if (error) throw error;
-    }
+    const product = await (input.id
+      ? apiFetch<{ id: string }>(`/staff/shop/products/${input.id}/`, { method: "PATCH", body: payload, auth: true })
+      : apiFetch<{ id: string }>("/staff/shop/products/", { method: "POST", body: payload, auth: true })
+    ).catch((err) => backendError(err, "Could not save the product."));
 
     revalidateShop();
-    return { id: productId };
+    return { id: product.id };
   });
 }
 
@@ -389,52 +239,14 @@ export async function setShopOrderStep(
   trackingNumber?: string,
 ): Promise<ActionResult<true>> {
   return runAction("setShopOrderStep", async () => {
-    const { supabase, user } = await staff();
+    await staff();
     if (!ORDER_STEPS.includes(status)) invalid("Choose a valid order step.");
-
-    const { data: order } = await supabase
-      .from("shop_orders")
-      .select("id, status, payment_status, delivery_method, customer_id")
-      .eq("id", orderId)
-      .maybeSingle();
-    if (!order) invalid("We could not find that order.");
-    if (order.payment_status !== "paid") invalid("Wait for payment before changing the order.");
-
-    const current = ORDER_STEPS.indexOf(order.status as ShopOrderStatus);
-    const next = ORDER_STEPS.indexOf(status);
-    if (next < current) invalid("Orders move forward through their steps only.");
-    if (next === current) return true as const;
-
     const tracking = cleanText(trackingNumber, 60);
-    if (status === "dispatched" && order.delivery_method === "courier" && !tracking) {
-      invalid("Enter the courier tracking number before marking the order dispatched.");
-    }
-
-    const now = new Date().toISOString();
-    const update: Record<string, unknown> = { status, updated_at: now };
-    if (tracking) update.tracking_number = tracking;
-    if (status === "delivered") update.delivered_at = now;
-
-    const { error } = await supabase.from("shop_orders").update(update).eq("id", orderId);
-    if (error) throw error;
-
-    await supabase.from("shop_order_events").insert({
-      order_id: orderId,
-      event: `Moved to: ${STEP_LABELS[status]}${tracking ? ` (tracking ${tracking})` : ""}`,
-      actor_id: user.id,
-    });
-    await notifyEvent({
-      key: `shop-status:${orderId}:${status}`,
-      event: `Shop order ${STEP_LABELS[status]}`,
-      subject: `Your order is ${STEP_LABELS[status].toLowerCase()}`,
-      message: `Your order is now ${STEP_LABELS[status].toLowerCase()}.`,
-      facts: [
-        ["Order", orderId.slice(0, 8).toUpperCase()],
-        ["Status", STEP_LABELS[status]],
-        ...(tracking ? [["Tracking number", tracking] as [string, string]] : []),
-      ],
-      customer: await profileContact(order.customer_id),
-    });
+    await apiFetch(`/staff/shop/orders/${orderId}/step/`, {
+      method: "PATCH",
+      auth: true,
+      body: { status, tracking_number: tracking },
+    }).catch((err) => backendError(err, "Could not update the order."));
     revalidateShop();
     return true as const;
   });
@@ -445,37 +257,13 @@ export async function resolveShopReturn(
   resolution: "refund" | "exchange" | "declined",
 ): Promise<ActionResult<true>> {
   return runAction("resolveShopReturn", async () => {
-    const { supabase, user } = await staff();
+    await staff();
     if (!["refund", "exchange", "declined"].includes(resolution)) invalid("Choose refund, exchange or declined.");
-
-    const { data: order } = await supabase
-      .from("shop_orders")
-      .select("id, return_requested_at, return_closed_at, customer_id")
-      .eq("id", orderId)
-      .maybeSingle();
-    if (!order || !order.return_requested_at) invalid("There is no open return for this order.");
-    if (order.return_closed_at) invalid("This return is already closed.");
-
-    const now = new Date().toISOString();
-    const { error } = await supabase
-      .from("shop_orders")
-      .update({ return_resolution: resolution, return_closed_at: now, updated_at: now })
-      .eq("id", orderId);
-    if (error) throw error;
-
-    await supabase.from("shop_order_events").insert({
-      order_id: orderId,
-      event: `Return closed: ${resolution}.`,
-      actor_id: user.id,
-    });
-    await notifyEvent({
-      key: `shop-return-resolved:${orderId}:${resolution}`,
-      event: `Shop return ${resolution}`,
-      subject: "Update on your return request",
-      message: `Your return has been closed: ${resolution}.`,
-      facts: [["Order", orderId.slice(0, 8).toUpperCase()], ["Outcome", resolution]],
-      customer: await profileContact(order.customer_id),
-    });
+    await apiFetch(`/staff/shop/orders/${orderId}/return/`, {
+      method: "POST",
+      auth: true,
+      body: { resolution },
+    }).catch((err) => backendError(err, "Could not close the return."));
     revalidateShop();
     return true as const;
   });
@@ -483,17 +271,13 @@ export async function resolveShopReturn(
 
 export async function saveShopSettings(input: { courierFee: number; pickupAddress: string }): Promise<ActionResult<true>> {
   return runAction("saveShopSettings", async () => {
-    const { supabase } = await staff();
+    await staff();
     const courierFee = toWholeShillings(input.courierFee, "The courier fee");
-    const { error } = await supabase
-      .from("shop_settings")
-      .update({
-        courier_fee: courierFee,
-        pickup_address: cleanText(input.pickupAddress, 300) || null,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", 1);
-    if (error) throw error;
+    await apiFetch("/staff/shop/settings/", {
+      method: "PATCH",
+      auth: true,
+      body: { courier_fee: courierFee, pickup_address: cleanText(input.pickupAddress, 300) || null },
+    }).catch((err) => backendError(err, "Could not save the shop settings."));
     revalidateShop();
     return true as const;
   });
