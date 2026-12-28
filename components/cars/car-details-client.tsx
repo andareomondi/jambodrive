@@ -1,6 +1,4 @@
 "use client";
-
-import { notifyBookingCreated } from "@/lib/actions/notifications";
 import { useState, useCallback } from "react";
 import { CarReviews } from "@/components/reviews/car-reviews";
 import type { PublicReview } from "@/lib/services/reviews";
@@ -172,7 +170,6 @@ export function CarDetailsClient({ car, rentalSearch, reviews }: CarDetailsClien
       }
 
       setCreatedBookingId(newBooking.id);
-      void notifyBookingCreated(newBooking.id);
 
       if (!payNow) {
         setModalStep("success");

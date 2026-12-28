@@ -2,7 +2,6 @@
 
 import { ADMIN_ROLES, requireRole } from "@/lib/auth/require-role";
 import { notifyEvent } from "@/lib/email/parties";
-import { profileContact } from "@/lib/email/contact";
 import { ApiError, apiFetch } from "@/lib/api/client";
 import { toBooking, type BackendBooking } from "@/lib/services/bookings";
 import { getProfiles, toProfile } from "@/lib/services/profile";
@@ -122,9 +121,10 @@ export async function adminUpdateUserRole(
     throw new Error("You cannot remove your own admin access.");
   }
 
+  let updated: SessionUser;
   let profile: Profile;
   try {
-    const updated = await apiFetch<SessionUser>(`/staff/users/${userId}/role/`, {
+    updated = await apiFetch<SessionUser>(`/staff/users/${userId}/role/`, {
       method: "PATCH",
       body: { role },
       auth: true,
@@ -134,7 +134,7 @@ export async function adminUpdateUserRole(
     rethrow(err, "The role could not be changed.");
   }
 
-  const contact = await profileContact(userId);
+  const contact = updated.email ? { email: updated.email, name: updated.full_name } : null;
   if (contact) {
     await notifyEvent({
       key: `role-changed:${userId}:${role}`,

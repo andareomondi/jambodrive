@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
-import { createClient } from "@/lib/supabase/client";
+import { apiRequest } from "@/lib/api/browser";
 import type { Booking, Car } from "@/types";
 
 interface GenerateReceiptOptions {
@@ -10,45 +10,32 @@ export async function generateBookingReceiptPdf(
   bookingInput: Booking | string,
   options: GenerateReceiptOptions = {}
 ): Promise<Uint8Array> {
-  const supabase = createClient();
   let booking: Booking;
-
   const origin = options.origin || "https://cosmara.co.ke";
 
-  // 1. Fetch booking if an ID string was provided
+  // 1. Fetch the signed-in customer's own booking if an ID string was provided
   if (typeof bookingInput === "string") {
-    const { data, error } = await supabase
-      .from("bookings")
-      .select(`
-        *,
-        cars ( id, name, model, image, chauffeured, price ),
-        profiles ( full_name, email, phone )
-      `)
-      .eq("id", bookingInput)
-      .single();
-
-    if (error || !data) {
-      throw new Error("Failed to fetch booking details for receipt.");
-    }
-    booking = data as Booking;
+    const rows = await apiRequest<Array<Record<string, unknown>>>("/bookings/mine/").catch(() => []);
+    const row = rows.find((r) => r.id === bookingInput);
+    if (!row) throw new Error("Failed to fetch booking details for receipt.");
+    booking = {
+      ...(row as unknown as Booking),
+      cars: row.car_name
+        ? ({ name: String(row.car_name), image: String(row.car_image ?? ""), price: Number(row.car_price ?? 0) } as unknown as Booking["cars"])
+        : undefined,
+    };
   } else {
     booking = bookingInput;
   }
 
-  // 2. Ensure relations are populated
-  if (booking.id && (!booking.cars || !booking.profiles || !booking.profiles.full_name)) {
-    const { data } = await supabase
-      .from("bookings")
-      .select(`
-        *,
-        cars ( id, name, model, image, chauffeured, price ),
-        profiles ( full_name, email, phone )
-      `)
-      .eq("id", booking.id)
-      .single();
-
-    if (data) {
-      booking = { ...booking, ...data };
+  // 2. Fill in the customer details when the booking does not carry them
+  if (booking.id && (!booking.profiles || !booking.profiles.full_name)) {
+    const me = await apiRequest<{ full_name: string; email: string; phone: string }>("/auth/me/").catch(() => null);
+    if (me) {
+      booking = {
+        ...booking,
+        profiles: { full_name: me.full_name, email: me.email, phone: me.phone } as Booking["profiles"],
+      };
     }
   }
 

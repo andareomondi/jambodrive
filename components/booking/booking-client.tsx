@@ -1,6 +1,4 @@
 "use client";
-
-import { notifyBookingCreated } from "@/lib/actions/notifications";
 import { bookingErrorMessage } from "@/lib/booking/conflict";
 import { useRef, useState } from "react";
 import Link from "next/link";
@@ -92,7 +90,6 @@ export default function BookingClientPage({ car }: { car: Car | null }) {
         throw new Error(err instanceof ApiError ? err.message : "Failed to create booking.");
       }
 
-      void notifyBookingCreated(newBooking.id);
       setBookingData(data);
 
       // The payment engine opens Paystack and polls the backend until the outcome is known.

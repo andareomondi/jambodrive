@@ -1,5 +1,5 @@
 import { sendEmail } from "@/lib/email/resend";
-import { layout, FOOTER } from "@/lib/email/receipts";
+import { layout, FOOTER } from "@/lib/email/layout";
 import { notifyTeam, TEAM_INBOX } from "@/lib/notifications/team-alerts";
 
 export interface Recipient {

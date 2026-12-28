@@ -1,6 +1,5 @@
 "use client";
 
-import { bookingErrorMessage } from "@/lib/booking/conflict";
 import { useState, useEffect } from "react";
 import { useForm, Controller } from "react-hook-form";
 import { toast } from "sonner";
@@ -18,10 +17,9 @@ import {
   Phone,
   Smartphone,
 } from "lucide-react";
-import { createClient } from "@/lib/supabase/client";
 import type { Booking } from "@/types"; // Make sure to import Booking type
 import { useMpesaPayment } from "@/hooks/use-mpesa-payment";
-import { fetchBookingFormOptions } from "@/lib/actions/admin";
+import { adminCreateBooking, fetchBookingFormOptions } from "@/lib/actions/admin";
 import { PaystackPaymentDialog } from "@/components/booking/paystack-payment-dialog";
 
 interface BookingFormData {
@@ -153,94 +151,30 @@ export function BookingModal({
     setIsLoading(true);
 
     try {
-      const supabase = createClient();
-
-      const ms =
-        new Date(data.return_date).getTime() -
-        new Date(data.pickup_date).getTime();
-      const days = Math.max(1, Math.ceil(ms / (1000 * 60 * 60 * 24)));
-
-      let targetBookingId = booking?.id;
-
-      // 1. Update existing pending booking or insert a new one
-      if (targetBookingId) {
-        const { error: updateError } = await supabase
-          .from("bookings")
-          .update({
-            car_id: data.car_id,
-            profile_id: data.profile_id === "none" ? null : data.profile_id,
-            pickup_date: new Date(data.pickup_date).toISOString(),
-            return_date: new Date(data.return_date).toISOString(),
-            pickup_location: data.pickup_location,
-            return_location: data.return_location,
-            total_price: data.total_price,
-            mpesa_phone: data.mpesa_phone,
-            days,
-            insurance: data.insurance,
-          })
-          .eq("id", targetBookingId);
-
-        if (updateError) {
-          throw new Error(
-            bookingErrorMessage(
-              updateError,
-              "Failed to update pending booking.",
-            ),
-          );
-        }
-      } else {
-        const { data: newBooking, error: bookingError } = await supabase
-          .from("bookings")
-          .insert({
-            car_id: data.car_id,
-            profile_id: data.profile_id === "none" ? null : data.profile_id,
-            pickup_date: new Date(data.pickup_date).toISOString(),
-            return_date: new Date(data.return_date).toISOString(),
-            pickup_location: data.pickup_location,
-            return_location: data.return_location,
-            total_price: data.total_price,
-            status: "pending",
-            mpesa_phone: data.mpesa_phone,
-            days,
-            insurance: data.insurance,
-          })
-          .select()
-          .single();
-
-        if (bookingError || !newBooking) {
-          throw new Error(
-            bookingErrorMessage(
-              bookingError,
-              "Failed to create pending booking.",
-            ),
-          );
-        }
-        targetBookingId = newBooking.id;
+      // A new booking is created on the backend as pending. Its Paystack checkout then
+      // runs through the shared payment engine, which confirms it once Paystack verifies.
+      let bookingId = booking?.id;
+      if (!bookingId) {
+        const created = await adminCreateBooking({
+          car_id: data.car_id,
+          profile_id: data.profile_id,
+          pickup_date: new Date(data.pickup_date).toISOString(),
+          return_date: new Date(data.return_date).toISOString(),
+          pickup_location: data.pickup_location,
+          return_location: data.return_location,
+          total_price: data.total_price,
+          insurance: data.insurance,
+        });
+        bookingId = created.id;
       }
-      const bookingId = targetBookingId;
       if (!bookingId) throw new Error("Booking could not be created.");
-      const carId = data.car_id;
 
-      // Listen for the callback result and poll as a fallback. Neither blocks the STK push.
       payment.start({
         pollType: "booking",
         phone: data.mpesa_phone,
-
         recordId: bookingId,
-
-        onPaid: async () => {
-          try {
-            await createClient()
-              .from("cars")
-              .update({ available: false })
-              .eq("id", carId);
-          } catch (carError) {
-            console.error(
-              "[BookingModal] Could not mark car unavailable:",
-              carError,
-            );
-          }
-          toast.success("M-Pesa payment confirmed.");
+        onPaid: () => {
+          toast.success("Payment confirmed. The booking is confirmed.");
           // Brief success view, then close and refresh the list
           setTimeout(() => {
             payment.reset();
@@ -250,7 +184,7 @@ export function BookingModal({
         },
       });
     } catch (err: unknown) {
-      console.error("Admin STK Error:", err);
+      console.error("Admin booking error:", err);
       toast.error(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
       setIsLoading(false);

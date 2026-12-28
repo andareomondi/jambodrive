@@ -1,6 +1,4 @@
 "use client";
-
-import { notifyBookingCreated } from "@/lib/actions/notifications";
 import { useState } from "react";
 import Link from "next/link";
 import {
@@ -69,7 +67,6 @@ export default function TestDriveClientPage({ car }: TestDriveClientPageProps) {
         }
         throw new Error(err instanceof ApiError ? err.message : "Failed to create booking.");
       }
-      void notifyBookingCreated(newBooking.id);
 
       setIsSuccess(true);
     } catch (err: unknown) {
