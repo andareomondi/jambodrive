@@ -1,9 +1,10 @@
 "use client";
 
+import { usePolling } from "@/hooks/use-polling";
+import { useRouter } from "next/navigation";
 import { useState, useMemo, useCallback, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { createClient } from "@/lib/supabase/client";
 import {
   processCarReturn,
   initiateFacilitatorCharge,
@@ -113,6 +114,11 @@ export function FacilitatorClient({
 }: FacilitatorClientProps) {
   const [bookings, setBookings] = useState(initialBookings);
   const [airportPickups, setAirportPickups] = useState(initialAirportPickups);
+  const router = useRouter();
+
+  // The page refreshes on a timer. Keep local copies in step with the fresh props.
+  useEffect(() => setBookings(initialBookings), [initialBookings]);
+  useEffect(() => setAirportPickups(initialAirportPickups), [initialAirportPickups]);
   const [activeView, setActiveView] = useState<OperationsView>("rentals");
   const [query, setQuery] = useState("");
   const [updatingPickupId, setUpdatingPickupId] = useState<string | null>(null);
@@ -193,50 +199,7 @@ export function FacilitatorClient({
     }
   };
 
-  useEffect(() => {
-    const supabase = createClient();
-    const channel = supabase
-      .channel("facilitator_airport_pickups")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "airport_pickups" },
-        (payload) => {
-          if (payload.eventType === "DELETE") {
-            setAirportPickups((current) =>
-              current.filter((pickup) => pickup.id !== payload.old.id),
-            );
-            return;
-          }
-          const pickup = payload.new as AirportPickup;
-          if (
-            pickup.payment_status !== "paid" ||
-            !["requested", "accepted", "in_progress"].includes(pickup.status)
-          ) {
-            setAirportPickups((current) =>
-              current.filter((item) => item.id !== pickup.id),
-            );
-            return;
-          }
-          setAirportPickups((current) => {
-            const existing = current.find((item) => item.id === pickup.id);
-            if (existing) {
-              return current.map((item) =>
-                item.id === pickup.id ? { ...existing, ...pickup } : item,
-              );
-            }
-            return [...current, pickup].sort(
-              (a, b) =>
-                new Date(a.arrival_at).getTime() -
-                new Date(b.arrival_at).getTime(),
-            );
-          });
-        },
-      )
-      .subscribe();
-    return () => {
-      void channel.unsubscribe();
-    };
-  }, []);
+  usePolling(() => router.refresh());
 
   // Paystack can send the staff member back here after a redirect-based payment.
   useEffect(() => {

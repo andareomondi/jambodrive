@@ -1,5 +1,6 @@
 "use client";
 
+import { usePolling } from "@/hooks/use-polling";
 import React, { useState, useMemo, useCallback, useEffect } from "react";
 import Link from "next/link";
 import { AppImage } from "@/components/ui/app-image";
@@ -38,7 +39,6 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { createClient } from "@/lib/supabase/client";
 import {
   adminUpdateBookingStatus,
   adminUpdateUserRole,
@@ -400,26 +400,7 @@ export function AdminDashboardClient({
     [],
   );
 
-  useEffect(() => {
-    const supabase = createClient();
-    const channel = supabase
-      .channel("admin_dashboard_records")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "bookings" },
-        () => void refreshBookings(),
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "profiles" },
-        () => void refreshProfiles(),
-      )
-      .subscribe();
-
-    return () => {
-      void channel.unsubscribe();
-    };
-  }, [refreshBookings, refreshProfiles]);
+  usePolling(() => { void refreshBookings(); void refreshProfiles(); });
 
   const handleRoleChange = useCallback(async (userId: string, role: ProfileRole) => {
     try {

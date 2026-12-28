@@ -1,5 +1,6 @@
 "use client";
 
+import { usePolling } from "@/hooks/use-polling";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -42,7 +43,6 @@ import {
   type ServiceKey,
 } from "@/components/dashboard/dashboard-config";
 import { surfaceUrl } from "@/lib/routing/surfaces";
-import { createClient } from "@/lib/supabase/client";
 import { downloadWeddingAgreement } from "@/lib/reports/generate-wedding-agreement";
 import { useMpesaPayment, initiateBackendPayment, type MpesaOutcome } from "@/hooks/use-mpesa-payment";
 import { apiRequest } from "@/lib/api/browser";
@@ -216,58 +216,7 @@ export function DashboardClient({
 
   // Realtime for the records the customer can see directly. Tour requests are
   // admin-driven and not exposed to realtime, so they refresh when the tab returns.
-  useEffect(() => {
-    const supabase = createClient();
-    const channel = supabase
-      .channel(`customer_dashboard_${profile.id}`)
-      .on(
-        "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "bookings", filter: `profile_id=eq.${profile.id}` },
-        (payload) => {
-          const updated = payload.new as Booking;
-          setBookings((current) => current.map((b) => (b.id === updated.id ? { ...b, ...updated } : b)));
-        },
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "airport_pickups", filter: `customer_id=eq.${profile.id}` },
-        (payload) => {
-          if (payload.eventType === "DELETE") {
-            setAirportPickups((current) => current.filter((p) => p.id !== payload.old.id));
-            return;
-          }
-          const updated = payload.new as AirportPickup;
-          setAirportPickups((current) => {
-            const exists = current.some((p) => p.id === updated.id);
-            return exists
-              ? current.map((p) => (p.id === updated.id ? { ...p, ...updated } : p))
-              : [updated, ...current];
-          });
-        },
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "wedding_event_requests", filter: `customer_id=eq.${profile.id}` },
-        (payload) => {
-          if (payload.eventType === "DELETE") {
-            setWeddingEventRequests((current) => current.filter((r) => r.id !== payload.old.id));
-            return;
-          }
-          const updated = payload.new as WeddingEventRequest;
-          setWeddingEventRequests((current) => {
-            const exists = current.some((r) => r.id === updated.id);
-            return exists
-              ? current.map((r) => (r.id === updated.id ? { ...r, ...updated } : r))
-              : [updated, ...current];
-          });
-        },
-      )
-      .subscribe();
-
-    return () => {
-      void channel.unsubscribe();
-    };
-  }, [profile.id]);
+  usePolling(() => router.refresh());
 
   // Refresh server data when the customer returns to the tab (at most every 30 seconds).
   useEffect(() => {

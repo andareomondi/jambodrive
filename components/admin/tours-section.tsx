@@ -1,5 +1,6 @@
 "use client";
 
+import { usePolling } from "@/hooks/use-polling";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { toast } from "sonner";
@@ -28,7 +29,6 @@ import { PaystackPaymentDialog } from "@/components/booking/paystack-payment-dia
 import { AppImage } from "@/components/ui/app-image";
 import { useMpesaPayment } from "@/hooks/use-mpesa-payment";
 import { uploadTourImage } from "@/lib/upload-image";
-import { createClient } from "@/lib/supabase/client";
 import {
   getAdminTourData,
   saveTour,
@@ -175,22 +175,7 @@ export function ToursSection({
     }
   }, []);
 
-  useEffect(() => {
-    const supabase = createClient();
-    const refreshChannel = supabase
-      .channel("admin_tours_and_requests")
-      .on("postgres_changes", { event: "*", schema: "public", table: "tours" }, () => {
-        void refresh();
-      })
-      .on("postgres_changes", { event: "*", schema: "public", table: "tour_requests" }, () => {
-        void refresh();
-      })
-      .subscribe();
-
-    return () => {
-      void refreshChannel.unsubscribe();
-    };
-  }, [refresh]);
+  usePolling(() => void refresh());
 
   const updateTourField = <K extends keyof TourInput>(key: K, value: TourInput[K]) => {
     setTourForm((current) => ({ ...current, [key]: value }));

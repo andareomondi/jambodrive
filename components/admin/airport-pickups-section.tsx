@@ -1,5 +1,6 @@
 "use client";
 
+import { usePolling } from "@/hooks/use-polling";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -21,7 +22,6 @@ import {
   saveAirportPickupRate,
   updateAirportPickupStatus,
 } from "@/lib/actions/airport-pickups";
-import { createClient } from "@/lib/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -116,45 +116,10 @@ export function AirportPickupsSection() {
   }, []);
 
   useEffect(() => {
-    let active = true;
-    const load = async () => {
-      try {
-        const data = await getAdminAirportPickupData();
-        if (active) {
-          setPickups(data.pickups);
-          setRates(data.rates);
-        }
-      } catch (error: unknown) {
-        if (active) {
-          toast.error(
-            error instanceof Error
-              ? error.message
-              : "Could not load airport pickups.",
-          );
-        }
-      } finally {
-        if (active) setLoading(false);
-      }
-    };
-
-    void load();
-    const supabase = createClient();
-    const channel = supabase
-      .channel("admin_airport_pickups")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "airport_pickups" },
-        () => {
-          void refresh();
-        },
-      )
-      .subscribe();
-
-    return () => {
-      active = false;
-      void channel.unsubscribe();
-    };
+    void refresh();
   }, [refresh]);
+
+  usePolling(() => void refresh());
 
   const beginEditRate = (rate: AirportPickupRate) => {
     setEditingRateId(rate.id);

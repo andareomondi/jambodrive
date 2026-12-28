@@ -1,5 +1,6 @@
 "use client";
 
+import { usePolling } from "@/hooks/use-polling";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -33,7 +34,6 @@ import {
   saveWeddingEventAdminNotes,
   saveWeddingEventQuote,
 } from "@/lib/actions/wedding-events";
-import { createClient } from "@/lib/supabase/client";
 import { downloadWeddingAgreement } from "@/lib/reports/generate-wedding-agreement";
 import type {
   Car,
@@ -152,21 +152,7 @@ export function WeddingEventsSection({
     }
   }, []);
 
-  useEffect(() => {
-    const supabase = createClient();
-    const channel = supabase
-      .channel("admin_wedding_event_requests")
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "wedding_event_requests" },
-        () => void refresh(),
-      )
-      .subscribe();
-
-    return () => {
-      void channel.unsubscribe();
-    };
-  }, [refresh]);
+  usePolling(() => void refresh());
 
   const handleContact = async (
     request: WeddingEventRequest,
