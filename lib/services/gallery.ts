@@ -1,7 +1,6 @@
 "use server";
 
 import { apiFetch } from "@/lib/api/client";
-import { createPublicClient } from "@/lib/supabase/public";
 
 export interface GalleryEvent {
   id: string;
@@ -29,27 +28,17 @@ export async function getGalleryEvents(page = 0, limit = 12): Promise<GalleryEve
   }
 }
 
+/**
+ * Car photos for the gallery grid, from the public car list. The backend has no endpoint that
+ * lists raw storage files, so only photos of cars currently listed for hire appear here.
+ */
 export async function getCarGalleryImages(page = 0, limit = 12): Promise<string[]> {
   try {
-    const supabase = createPublicClient();
-    const { data, error } = await supabase.storage
-      .from("car-images")
-      .list("cars", {
-        limit: limit,
-        offset: page * limit,
-        sortBy: { column: "created_at", order: "desc" },
-      });
-
-    if (error || !data) return [];
-
-    return data
-      .filter((f) => f.name && !f.name.startsWith("."))
-      .map((f) => {
-        const { data: urlData } = supabase.storage
-          .from("car-images")
-          .getPublicUrl(`cars/${f.name}`);
-        return urlData.publicUrl;
-      });
+    const cars = await apiFetch<{ image: string | null }[]>("/cars/", { revalidate: 300 });
+    return cars
+      .map((car) => car.image)
+      .filter((url): url is string => Boolean(url))
+      .slice(page * limit, page * limit + limit);
   } catch {
     return [];
   }

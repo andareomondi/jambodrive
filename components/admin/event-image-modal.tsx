@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ImageIcon, X, Loader2, Calendar, Save } from "lucide-react";
-import { createClient } from "@/lib/supabase/client"; // Ensure you have a standard client client init here
 import { createGalleryEvent } from "@/lib/actions/gallery";
+import { uploadEventImage } from "@/lib/upload-image";
 import { cn } from "@/lib/utils";
 import type { GalleryEvent } from "@/lib/services/gallery";
 
@@ -72,31 +72,8 @@ export function EventImageModal({
     try {
       setPhase("uploading");
       
-      // 1. Direct Client-side Upload to Supabase Storage
-      const supabase = createClient();
-      
-      // Generate a unique filename to avoid overwrites
-      const fileExt = imageFile.name.split(".").pop();
-      const fileName = `${Math.random().toString(36).substring(2)}-${Date.now()}.${fileExt}`;
-      const filePath = `events/${fileName}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from("car-images") // Reuses your existing public bucket name
-        .upload(filePath, imageFile, {
-          cacheControl: "3600",
-          upsert: false,
-        });
-
-      if (uploadError) {
-        throw new Error(`Storage upload failed: ${uploadError.message}`);
-      }
-
-      // 2. Get Public URL
-      const { data: urlData } = supabase.storage
-        .from("car-images")
-        .getPublicUrl(filePath);
-
-      const imageUrl = urlData.publicUrl;
+      // 1. Upload through the backend: it issues the link, storage receives the file, and the public URL comes back.
+      const imageUrl = await uploadEventImage(imageFile);
 
       // 3. Save Record to Database via Server Action
       setPhase("saving");

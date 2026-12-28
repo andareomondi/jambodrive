@@ -1,23 +1,17 @@
-import { createClient } from "@/lib/supabase/client";
+"use client";
 
-const BUCKET = "car-images";
+import { confirmPublicUpload, deletePublicImages, presignPublicUpload, type PublicUploadFolder } from "@/lib/actions/storage";
+
 const MAX_FILE_SIZE_MB = 5;
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
 function validateFile(file: File): void {
   if (!ALLOWED_TYPES.includes(file.type)) {
-    throw new Error(
-      `Invalid file type: ${file.type}. Allowed: JPEG, PNG, WebP, GIF`,
-    );
+    throw new Error(`Invalid file type: ${file.type}. Allowed: JPEG, PNG, WebP, GIF`);
   }
   if (file.size > MAX_FILE_SIZE_MB * 1024 * 1024) {
     throw new Error(`File too large. Maximum size is ${MAX_FILE_SIZE_MB}MB`);
   }
-}
-
-function buildPath(file: File, folder: "cars" | "events" | "tours"): string {
-  const sanitised = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
-  return `${folder}/${Date.now()}-${sanitised}`;
 }
 
 async function optimizeImage(file: File): Promise<File> {
@@ -57,126 +51,70 @@ async function optimizeImage(file: File): Promise<File> {
   }
 }
 
-// ── Single upload ──────────────────────────────────────────────────────────────
-
-export async function uploadCarImage(file: File): Promise<string> {
+/**
+ * Uploads a file to a public folder. The backend issues a short-lived upload link, the
+ * file goes straight to storage, and the backend confirms it and returns the public URL.
+ */
+export async function uploadToPublicFolder(file: File, folder: PublicUploadFolder): Promise<string> {
   validateFile(file);
+  const optimized = await optimizeImage(file);
 
-  const optimizedFile = await optimizeImage(file);
-  const supabase = createClient();
-  const path = buildPath(optimizedFile, "cars");
+  const presigned = await presignPublicUpload(folder, optimized.type, optimized.size);
+  if (!presigned.ok) throw new Error(presigned.message);
 
-  const { error } = await supabase.storage
-    .from(BUCKET)
-    .upload(path, optimizedFile, {
-      upsert: false,
-      cacheControl: "31536000",
-    });
+  const put = await fetch(presigned.data.upload_url, {
+    method: "PUT",
+    headers: { "Content-Type": optimized.type },
+    body: optimized,
+  });
+  if (!put.ok) throw new Error("Upload failed. Try again.");
 
-  if (error) throw new Error(`Upload failed: ${error.message}`);
-
-  const { data } = supabase.storage.from(BUCKET).getPublicUrl(path);
-  return data.publicUrl;
+  const confirmed = await confirmPublicUpload(presigned.data.key);
+  if (!confirmed.ok) throw new Error(confirmed.message);
+  return confirmed.data.public_url;
 }
 
-// ── Parallel multi-upload — much faster than sequential ──────────────────────
+export function uploadCarImage(file: File): Promise<string> {
+  return uploadToPublicFolder(file, "cars");
+}
 
+/** Uploads several car photos, two at a time, and reports any failures together. */
 export async function uploadCarImages(files: File[]): Promise<string[]> {
-  // Validate all files before touching the network
   files.forEach(validateFile);
 
   const results: PromiseSettledResult<string>[] = [];
   for (let i = 0; i < files.length; i += 2) {
     results.push(
-      ...(await Promise.allSettled(
-        files.slice(i, i + 2).map((file) => uploadCarImage(file)),
-      )),
+      ...(await Promise.allSettled(files.slice(i, i + 2).map((file) => uploadCarImage(file)))),
     );
   }
 
   const urls: string[] = [];
   const errors: string[] = [];
-
   results.forEach((result, i) => {
-    if (result.status === "fulfilled") {
-      urls.push(result.value);
-    } else {
-      errors.push(
-        `${files[i].name}: ${result.reason?.message ?? "Unknown error"}`,
-      );
-    }
+    if (result.status === "fulfilled") urls.push(result.value);
+    else errors.push(`${files[i].name}: ${result.reason?.message ?? "Unknown error"}`);
   });
 
-  if (errors.length > 0) {
-    throw new Error(`Some uploads failed:\n${errors.join("\n")}`);
-  }
-
+  if (errors.length > 0) throw new Error(`Some uploads failed:\n${errors.join("\n")}`);
   return urls;
 }
 
-// ── Event image upload — uses events/ subfolder ───────────────────────────────
-// Kept separate from car images so storage policies can be scoped per folder
-// if needed, and so car-images/events/* is visually distinct in the bucket.
-
-export async function uploadEventImage(file: File): Promise<string> {
-  validateFile(file);
-
-  const optimizedFile = await optimizeImage(file);
-  const supabase = createClient();
-  const path = buildPath(optimizedFile, "events");
-
-  const { error } = await supabase.storage
-    .from(BUCKET)
-    .upload(path, optimizedFile, {
-      upsert: false,
-      cacheControl: "31536000",
-    });
-
-  if (error) throw new Error(`Upload failed: ${error.message}`);
-
-  const { data } = supabase.storage.from(BUCKET).getPublicUrl(path);
-  return data.publicUrl;
+/** Gallery event images. Stored in the public gallery folder. */
+export function uploadEventImage(file: File): Promise<string> {
+  return uploadToPublicFolder(file, "gallery");
 }
 
-export async function uploadTourImage(file: File): Promise<string> {
-  validateFile(file);
-
-  const optimizedFile = await optimizeImage(file);
-  const supabase = createClient();
-  const path = buildPath(optimizedFile, "tours");
-
-  const { error } = await supabase.storage
-    .from(BUCKET)
-    .upload(path, optimizedFile, {
-      upsert: false,
-      cacheControl: "31536000",
-    });
-
-  if (error) throw new Error(`Upload failed: ${error.message}`);
-
-  const { data } = supabase.storage.from(BUCKET).getPublicUrl(path);
-  return data.publicUrl;
+export function uploadTourImage(file: File): Promise<string> {
+  return uploadToPublicFolder(file, "tours");
 }
 
 export async function deleteCarImage(url: string): Promise<void> {
-  const supabase = createClient();
-  const path = url.split(`/${BUCKET}/`)[1];
-  if (!path) return;
-
-  const { error } = await supabase.storage.from(BUCKET).remove([path]);
-  if (error) throw new Error(`Delete failed: ${error.message}`);
+  await deleteCarImages([url]);
 }
-
-// ── Delete multiple images in one storage call ────────────────────────────────
 
 export async function deleteCarImages(urls: string[]): Promise<void> {
   if (urls.length === 0) return;
-
-  const supabase = createClient();
-  const paths = urls.map((url) => url.split(`/${BUCKET}/`)[1]).filter(Boolean);
-
-  if (paths.length === 0) return;
-
-  const { error } = await supabase.storage.from(BUCKET).remove(paths);
-  if (error) throw new Error(`Bulk delete failed: ${error.message}`);
+  const result = await deletePublicImages(urls);
+  if (!result.ok) throw new Error(result.message);
 }
