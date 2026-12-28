@@ -1,4 +1,4 @@
-import { createPublicClient } from "@/lib/supabase/public";
+import { apiFetch } from "@/lib/api/client";
 
 export interface PublicReview {
   id: string;
@@ -10,37 +10,45 @@ export interface PublicReview {
   date: string;
 }
 
-const PUBLIC_REVIEW_COLUMNS = "id, car_id, rating, title, comment, author_name, date";
+/** The backend returns only approved reviews on these public routes. */
+interface BackendReview {
+  id: string;
+  car: string;
+  rating: number;
+  title: string | null;
+  comment: string | null;
+  author_name: string | null;
+  date: string;
+}
+
+const toPublic = (r: BackendReview): PublicReview => ({
+  id: r.id,
+  car_id: r.car,
+  rating: r.rating,
+  title: r.title,
+  comment: r.comment,
+  author_name: r.author_name,
+  date: r.date,
+});
 
 /** Approved reviews for one car, newest first. Public reads degrade to an empty list. */
 export async function getApprovedReviewsForCar(carId: string, limit = 20): Promise<PublicReview[]> {
-  const { data, error } = await createPublicClient()
-    .from("reviews")
-    .select(PUBLIC_REVIEW_COLUMNS)
-    .eq("car_id", carId)
-    .eq("status", "approved")
-    .order("date", { ascending: false })
-    .limit(limit);
-
-  if (error) {
-    console.error(`[reviews] getApprovedReviewsForCar failed: ${error.message}`);
+  try {
+    const rows = await apiFetch<BackendReview[]>(`/reviews/car/${carId}/`, { revalidate: 300 });
+    return rows.slice(0, limit).map(toPublic);
+  } catch (error) {
+    console.error(`[reviews] getApprovedReviewsForCar failed: ${error instanceof Error ? error.message : error}`);
     return [];
   }
-  return (data ?? []) as PublicReview[];
 }
 
 /** Latest approved reviews across the fleet, for the homepage. */
 export async function getRecentApprovedReviews(limit = 6): Promise<PublicReview[]> {
-  const { data, error } = await createPublicClient()
-    .from("reviews")
-    .select(PUBLIC_REVIEW_COLUMNS)
-    .eq("status", "approved")
-    .order("date", { ascending: false })
-    .limit(limit);
-
-  if (error) {
-    console.error(`[reviews] getRecentApprovedReviews failed: ${error.message}`);
+  try {
+    const rows = await apiFetch<BackendReview[]>("/reviews/recent/", { revalidate: 300 });
+    return rows.slice(0, limit).map(toPublic);
+  } catch (error) {
+    console.error(`[reviews] getRecentApprovedReviews failed: ${error instanceof Error ? error.message : error}`);
     return [];
   }
-  return (data ?? []) as PublicReview[];
 }
