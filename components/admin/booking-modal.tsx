@@ -21,6 +21,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import type { Booking } from "@/types"; // Make sure to import Booking type
 import { useMpesaPayment } from "@/hooks/use-mpesa-payment";
+import { fetchBookingFormOptions } from "@/lib/actions/admin";
 import { PaystackPaymentDialog } from "@/components/booking/paystack-payment-dialog";
 
 interface BookingFormData {
@@ -118,18 +119,14 @@ export function BookingModal({
       });
     }
 
-    const supabase = createClient();
-    Promise.all([
-      // Only require availability if it's a new booking; if editing an existing booking, the car might already be marked unavailable
-      supabase
-        .from("cars")
-        .select("id, name, model, price")
-        .or(`available.eq.true${booking ? `,id.eq.${booking.car_id}` : ""}`),
-      supabase.from("profiles").select("id, full_name, email"),
-    ]).then(([carsRes, profilesRes]) => {
-      if (carsRes.data) setAvailableCars(carsRes.data);
-      if (profilesRes.data) setProfiles(profilesRes.data);
-    });
+    fetchBookingFormOptions(booking?.car_id ?? null)
+      .then(({ cars, profiles: customers }) => {
+        setAvailableCars(cars);
+        setProfiles(customers);
+      })
+      .catch((error: unknown) =>
+        toast.error(error instanceof Error ? error.message : "Could not load the booking form."),
+      );
   }, [open, reset, booking, resetPayment]);
 
   // Auto-calculate Total Price[cite: 3]

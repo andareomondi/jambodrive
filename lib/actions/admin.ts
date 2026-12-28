@@ -168,3 +168,23 @@ export async function fetchAdminProfiles(): Promise<Profile[]> {
   await requireRole(ADMIN_ROLES);
   return getProfiles();
 }
+
+/** Cars and customers for the booking form. Cars that are not for hire are left out unless they are the booking's own car. */
+export async function fetchBookingFormOptions(
+  currentCarId?: string | null,
+): Promise<{
+  cars: { id: string; name: string; model: string; price: number }[];
+  profiles: Pick<Profile, "id" | "full_name" | "email">[];
+}> {
+  await requireRole(ADMIN_ROLES);
+  const [cars, profiles] = await Promise.all([
+    apiFetch<(Car & { available: boolean })[]>("/staff/cars/", { auth: true }),
+    getProfiles(),
+  ]);
+  return {
+    cars: cars
+      .filter((car) => car.available || car.id === currentCarId)
+      .map((car) => ({ id: car.id, name: car.name, model: car.model, price: Number(car.price) })),
+    profiles: profiles.map((p) => ({ id: p.id, full_name: p.full_name, email: p.email })),
+  };
+}
