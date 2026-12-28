@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { createClient } from "@/lib/supabase/client";
+import { apiRequest } from "@/lib/api/browser";
 
 /**
  * Keeps a half-finished booking on this device while the customer signs in, so they
@@ -73,11 +73,8 @@ export function useRestoreDraft<T>(key: string, apply: (draft: T | null) => void
  */
 export async function continueOrSignIn<T>(key: string, draft: T, returnPath: string): Promise<boolean> {
   try {
-    const supabase = createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-    if (user) return true;
+    await apiRequest("/auth/me/");
+    return true;
   } catch {
     // If we cannot check, send them to sign in: that is the safe default.
   }

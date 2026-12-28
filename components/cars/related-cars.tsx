@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { CarCard } from "@/components/cars/car-card";
-import { createClient } from "@/lib/supabase/client";
+import { apiRequest } from "@/lib/api/browser";
 import type { Car } from "@/types";
 
 function CarCardSkeletonGrid() {
@@ -71,17 +71,18 @@ export function RelatedCars({ carId, type }: RelatedCarsProps) {
       return;
     }
     let cancelled = false;
-    const supabase = createClient();
-    supabase
-      .from("cars")
-      .select("*")
-      .eq("type", type)
-      .neq("id", carId)
-      .eq("available", true)
-      .limit(3)
-      .then(({ data, error }) => {
+    // The public list only holds available cars, so filter by type and drop this car here.
+    apiRequest<Car[]>("/cars/")
+      .then((all) => {
         if (cancelled) return;
-        setCars(error || !data ? [] : (data as Car[]));
+        setCars(
+          all
+            .filter((c) => c.type === type && c.id !== carId)
+            .slice(0, 3),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setCars([]);
       });
     return () => {
       cancelled = true;
