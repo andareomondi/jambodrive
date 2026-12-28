@@ -1,12 +1,10 @@
 "use server";
 
 import { ActionError, runAction, type ActionResult } from "@/lib/actions/outcome";
-import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { apiFetch, ApiError } from "@/lib/api/client";
+import { getCurrentUser } from "@/lib/auth/session";
 import { requireRole, ADMIN_ROLES } from "@/lib/auth/require-role";
-import { sendTourRequestReceived } from "@/lib/email/tours";
-import { notifyTeam } from "@/lib/notifications/team-alerts";
-import { createClient } from "@/lib/supabase/server";
 import type { Tour, TourCategory, TourRequest } from "@/types";
 
 export interface TourInput {
@@ -52,49 +50,48 @@ function validateTourImage(value: string) {
   try {
     url = new URL(image);
   } catch {
-    throw new Error("Use a local image path or a valid HTTPS Supabase image URL.");
+    throw new Error("Use a local image path or a valid HTTPS image URL.");
   }
-  const supabaseHost = process.env.NEXT_PUBLIC_SUPABASE_URL
-    ? new URL(process.env.NEXT_PUBLIC_SUPABASE_URL).hostname
-    : "";
-  if (
-    url.protocol !== "https:" ||
-    url.hostname !== supabaseHost ||
-    !url.pathname.startsWith("/storage/v1/object/public/")
-  ) {
-    throw new Error("Tour images must use a local path or public Supabase Storage URL.");
+  if (url.protocol !== "https:") {
+    throw new Error("Tour images must use a local path or an HTTPS URL.");
   }
   return url.toString();
 }
 
+/** Only confirms the caller is staff before a call; the backend checks the role again. */
 async function requireTourAdmin() {
-  const { supabase } = await requireRole(ADMIN_ROLES);
-  return supabase;
+  await requireRole(ADMIN_ROLES);
+}
+
+/** The backend names a request's tour and customer `tour` and `customer`; the pages read the `_id` names. */
+function toTourRequest(row: Record<string, unknown>): TourRequest {
+  return {
+    ...(row as unknown as TourRequest),
+    tour_id: (row.tour as string | null) ?? null,
+    customer_id: (row.customer as string | null) ?? null,
+  } as TourRequest;
+}
+
+function rethrow(err: unknown, fallback: string): never {
+  throw new Error(err instanceof ApiError ? err.message : fallback);
 }
 
 export async function getAdminTourData(): Promise<{
   tours: Tour[];
   requests: TourRequest[];
 }> {
-  const supabase = await requireTourAdmin();
-  const [tourResult, requestResult] = await Promise.all([
-    supabase.from("tours").select("*").order("sort_order").order("title"),
-    supabase.from("tour_requests").select("*").order("created_at", { ascending: false }),
+  await requireTourAdmin();
+  const [tours, requests] = await Promise.all([
+    apiFetch<Tour[]>("/staff/tours/", { auth: true }).catch((err) => rethrow(err, "Could not load tours.")),
+    apiFetch<Record<string, unknown>[]>("/staff/tours/requests/", { auth: true }).catch((err) =>
+      rethrow(err, "Could not load tour requests."),
+    ),
   ]);
-  if (tourResult.error) {
-    throw new Error(`Could not load tours: ${tourResult.error.message}`);
-  }
-  if (requestResult.error) {
-    throw new Error(`Could not load tour requests: ${requestResult.error.message}`);
-  }
-  return {
-    tours: (tourResult.data ?? []) as Tour[],
-    requests: (requestResult.data ?? []) as TourRequest[],
-  };
+  return { tours, requests: requests.map(toTourRequest) };
 }
 
 export async function saveTour(input: TourInput): Promise<Tour> {
-  const supabase = await requireTourAdmin();
+  await requireTourAdmin();
   const slug = cleanText(input.slug).toLowerCase();
   const title = cleanText(input.title);
   const location = cleanText(input.location);
@@ -148,27 +145,23 @@ export async function saveTour(input: TourInput): Promise<Tour> {
     is_active: Boolean(input.isActive),
     sort_order: sortOrder,
   };
-  const query = input.id
-    ? supabase.from("tours").update(values).eq("id", input.id)
-    : supabase.from("tours").insert(values);
-  const { data, error } = await query.select().single();
-  if (error || !data) {
-    throw new Error(error?.message ?? "Could not save this tour.");
+  let tour: Tour;
+  try {
+    tour = input.id
+      ? await apiFetch<Tour>(`/staff/tours/${input.id}/`, { method: "PATCH", body: values, auth: true })
+      : await apiFetch<Tour>("/staff/tours/", { method: "POST", body: values, auth: true });
+  } catch (err) {
+    rethrow(err, "Could not save this tour.");
   }
   revalidatePath("/tours");
-  return data as Tour;
+  return tour;
 }
 
 export async function createTourRequest(
   input: TourRequestInput,
 ): Promise<ActionResult<{ id: string; emailSent: boolean }>> {
   return runAction("createTourRequest", async () => {
-    const supabase = await createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-    if (authError) throw new Error(`Could not verify your account: ${authError.message}`);
+    const user = await getCurrentUser();
     if (!user) throw new ActionError("unauthenticated", "Sign in to send a tour request. Your answers are saved.");
 
     const name = cleanText(input.contactName);
@@ -199,64 +192,28 @@ export async function createTourRequest(
       throw new ActionError("invalid", "Your trip notes must be 1,500 characters or fewer.");
     }
 
-    const { data: tour, error: tourError } = await supabase
-      .from("tours")
-      .select("id, title")
-      .eq("id", input.tourId)
-      .eq("is_active", true)
-      .single();
-    if (tourError || !tour) {
+    // The request is made by slug. Look up the active tour the customer chose.
+    const tours = await apiFetch<Tour[]>("/tours/", { revalidate: 300 });
+    const tour = tours.find((t) => t.id === input.tourId);
+    if (!tour) {
       throw new ActionError("unavailable", "That tour is no longer available. Refresh and choose another.");
     }
 
-    const id = randomUUID();
-    const { error } = await supabase.from("tour_requests").insert({
-      id,
-      tour_id: tour.id,
-      tour_title: tour.title,
-      customer_id: user.id,
-      contact_name: name,
-      contact_email: email,
-      contact_phone: phone,
-      travel_date: input.travelDate,
-      group_size: groupSize,
-      customer_notes: notes || null,
-    });
-    if (error) {
-      throw new Error(`Could not submit your tour request: ${error.message}`);
-    }
+    // The backend saves the request and sends the team and customer emails itself.
+    const created = await apiFetch<{ id: string }>(`/tours/${tour.slug}/request/`, {
+      method: "POST",
+      auth: true,
+      body: {
+        contact_name: name,
+        contact_email: email,
+        contact_phone: phone,
+        travel_date: input.travelDate,
+        group_size: groupSize,
+        customer_notes: notes,
+      },
+    }).catch((err) => rethrow(err, "Could not submit your tour request."));
 
-    await notifyTeam({
-      key: `tour-request-${id}`,
-      subject: `New tour request: ${tour.title}`,
-      lines: [
-        ["Reference", id.slice(0, 8).toUpperCase()],
-        ["Tour", tour.title],
-        ["Name", name],
-        ["Email", email],
-        ["Phone", phone],
-        ["Travel date", input.travelDate],
-        ["Group size", String(groupSize)],
-        ["Notes", notes || "None"],
-      ],
-    });
-
-    let emailSent = true;
-    try {
-      await sendTourRequestReceived({
-        id,
-        title: tour.title,
-        name,
-        email,
-        travelDate: input.travelDate,
-        groupSize,
-      });
-    } catch (emailError) {
-      emailSent = false;
-      console.error(`[tours] Request ${id} was saved, but acknowledgement email failed:`, emailError);
-    }
-
-    return { id, emailSent };
+    return { id: created.id, emailSent: true };
   });
 }
 
@@ -267,7 +224,7 @@ export async function updateTourRequestDetails(input: {
   finalAmount: number;
   readyForPayment: boolean;
 }): Promise<TourRequest> {
-  const supabase = await requireTourAdmin();
+  await requireTourAdmin();
   const itineraryDetails = cleanText(input.itineraryDetails);
   const adminNotes = cleanText(input.adminNotes);
   const finalAmount = Number(input.finalAmount);
@@ -289,75 +246,32 @@ export async function updateTourRequestDetails(input: {
     throw new Error("Enter a valid final amount or leave it at zero.");
   }
 
-  const { data: current, error: lookupError } = await supabase
-    .from("tour_requests")
-    .select("status, payment_status")
-    .eq("id", input.id)
-    .single();
-  if (lookupError || !current) {
-    throw new Error(lookupError?.message ?? "Tour request not found.");
-  }
-  if (
-    ["paid", "declined", "cancelled"].includes(current.status) ||
-    current.payment_status === "pending" ||
-    current.payment_status === "paid"
-  ) {
-    throw new Error("This tour request is locked while payment is processing or after it is closed.");
-  }
-  if (!["new", "contacted", "awaiting_payment"].includes(current.status)) {
-    throw new Error("This tour request cannot be updated in its current state.");
-  }
-
-  const nextStatus = input.readyForPayment
-    ? "awaiting_payment"
-    : current.status === "new"
-      ? "contacted"
-      : current.status;
-  const { data, error } = await supabase
-    .from("tour_requests")
-    .update({
-      itinerary_details: itineraryDetails || null,
-      admin_notes: adminNotes || null,
-      final_amount: input.readyForPayment
-        ? finalAmount
-        : Number.isSafeInteger(finalAmount) && finalAmount > 0
-          ? finalAmount
-          : null,
-      status: nextStatus,
-      payment_failure_reason: null,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", input.id)
-    .eq("status", current.status)
-    .eq("payment_status", current.payment_status)
-    .select()
-    .single();
-
-  if (error || !data) {
-    throw new Error(error?.message ?? "Tour request changed while you were editing it. Refresh and try again.");
-  }
-  return data as TourRequest;
+  // The backend enforces the status and payment rules and returns the updated request.
+  const row = await apiFetch<Record<string, unknown>>(`/staff/tours/requests/${input.id}/details/`, {
+    method: "PATCH",
+    auth: true,
+    body: {
+      itinerary_details: itineraryDetails,
+      admin_notes: adminNotes,
+      final_amount: finalAmount > 0 ? finalAmount : null,
+      ready_for_payment: input.readyForPayment,
+    },
+  }).catch((err) => rethrow(err, "Tour request changed while you were editing it. Refresh and try again."));
+  return toTourRequest(row);
 }
 
 export async function updateTourRequestStatus(
   id: string,
   status: "contacted" | "declined" | "cancelled",
 ): Promise<TourRequest> {
-  const supabase = await requireTourAdmin();
+  await requireTourAdmin();
   if (!id || !["contacted", "declined", "cancelled"].includes(status)) {
     throw new Error("Choose a valid tour request status.");
   }
-  const { data, error } = await supabase
-    .from("tour_requests")
-    .update({ status, updated_at: new Date().toISOString() })
-    .eq("id", id)
-    .in("status", ["new", "contacted", "awaiting_payment"])
-    .neq("payment_status", "pending")
-    .neq("payment_status", "paid")
-    .select()
-    .single();
-  if (error || !data) {
-    throw new Error(error?.message ?? "This tour request can no longer be updated.");
-  }
-  return data as TourRequest;
+  const row = await apiFetch<Record<string, unknown>>(`/staff/tours/requests/${id}/status/`, {
+    method: "PATCH",
+    auth: true,
+    body: { status },
+  }).catch((err) => rethrow(err, "This tour request can no longer be updated."));
+  return toTourRequest(row);
 }

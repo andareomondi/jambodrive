@@ -1,21 +1,14 @@
-import { createPublicClient } from "@/lib/supabase/public";
-import { createClient } from "@/lib/supabase/server";
+import { apiFetch } from "@/lib/api/client";
 import type { Tour } from "@/types";
 
+/** Active tours in display order. Public and cached for five minutes. */
 export async function getTours(): Promise<Tour[]> {
-  const supabase = createPublicClient();
-  const { data, error } = await supabase
-    .from("tours")
-    .select("*")
-    .eq("is_active", true)
-    .order("sort_order")
-    .order("title");
-
-  if (error) {
-    console.error(`[tours] getTours failed: ${error.message}`);
+  try {
+    return await apiFetch<Tour[]>("/tours/", { revalidate: 300 });
+  } catch (err) {
+    console.error(`[tours] getTours failed: ${(err as Error).message}`);
     return [];
   }
-  return (data ?? []) as Tour[];
 }
 
 /** A tour request as the customer sees it. Internal admin notes are never included. */
@@ -40,17 +33,16 @@ export interface CustomerTourRequest {
   updated_at: string;
 }
 
-/** Columns the customer may see. admin_notes is deliberately not listed. */
-const CUSTOMER_TOUR_COLUMNS =
-  "id, tour_id, tour_title, contact_name, travel_date, group_size, customer_notes, itinerary_details, final_amount, status, payment_status, payment_attempts, paid_amount, payment_failure_reason, mpesa_phone, mpesa_receipt_number, created_at, updated_at";
-
-/** The signed-in customer's own tour requests, newest first. Row-level security limits the rows to the caller. */
+/** The signed-in customer's own tour requests, newest first. */
 export async function getUserTourRequests(): Promise<CustomerTourRequest[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("tour_requests")
-    .select(CUSTOMER_TOUR_COLUMNS)
-    .order("created_at", { ascending: false });
-  if (error) throw new Error(`getUserTourRequests: ${error.message}`);
-  return (data ?? []) as unknown as CustomerTourRequest[];
+  const rows = await apiFetch<
+    Array<Omit<CustomerTourRequest, "tour_id" | "mpesa_phone" | "mpesa_receipt_number" | "updated_at"> & { tour: string | null }>
+  >("/tours/mine/", { auth: true });
+  return rows.map((r) => ({
+    ...r,
+    tour_id: r.tour,
+    mpesa_phone: null,
+    mpesa_receipt_number: null,
+    updated_at: r.created_at,
+  }));
 }
