@@ -1,5 +1,4 @@
 import { apiFetch } from "@/lib/api/client";
-import { createClient } from "@/lib/supabase/server";
 import type { Car, CarInsert, CarUpdate } from "@/types";
 
 const byName = (a: Car, b: Car) => a.name.localeCompare(b.name);
@@ -34,36 +33,19 @@ export async function getCarById(id: string): Promise<Car> {
   return apiFetch<Car>(`/cars/${id}/`, { revalidate: 900 });
 }
 
+/** Super admin only. The backend enforces the role and notifies the partner. */
 export async function createCar(carData: CarInsert): Promise<Car> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("cars")
-    .insert([carData])
-    .select()
-    .single();
-
-  if (error) throw new Error(`createCar: ${error.message}`);
-  return data;
+  return apiFetch<Car>("/staff/cars/", { method: "POST", body: carData, auth: true });
 }
 
+/** Super admin only. Sends just the changed fields. */
 export async function updateCar(id: string, updates: CarUpdate): Promise<Car> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("cars")
-    .update(updates)
-    .eq("id", id)
-    .select()
-    .single();
-
-  if (error) throw new Error(`updateCar: ${error.message}`);
-  return data;
+  return apiFetch<Car>(`/staff/cars/${id}/`, { method: "PATCH", body: updates, auth: true });
 }
 
+/** Super admin only. The backend refuses while the car has active bookings. */
 export async function deleteCar(id: string): Promise<void> {
-  const supabase = await createClient();
-  const { error } = await supabase.from("cars").delete().eq("id", id);
-
-  if (error) throw new Error(`deleteCar: ${error.message}`);
+  await apiFetch<void>(`/staff/cars/${id}/`, { method: "DELETE", auth: true });
 }
 
 /**
