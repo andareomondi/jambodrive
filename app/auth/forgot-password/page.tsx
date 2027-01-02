@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { ApiError, apiRequest } from "@/lib/api/browser";
 import { AuthShell } from "@/components/auth/auth-shell";
@@ -27,6 +27,9 @@ function BrandMark() {
   );
 }
 
+// Must match RESET_COOLDOWN in the backend (apps/accounts/services.py).
+const RESEND_COOLDOWN_SECONDS = 60;
+
 export default function ForgotPasswordPage() {
   const turnstileRef = useRef<TurnstileInstance>(null);
   const submittingRef = useRef(false);
@@ -36,6 +39,14 @@ export default function ForgotPasswordPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cooldown, setCooldown] = useState(0);
+
+  // Counts down once per second after a reset email is requested.
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setTimeout(() => setCooldown((c) => c - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [cooldown]);
 
   const resetCaptcha = () => {
     setCaptchaToken(null);
@@ -67,6 +78,7 @@ export default function ForgotPasswordPage() {
 
       resetCaptcha();
 
+      setCooldown(RESEND_COOLDOWN_SECONDS);
       setSubmitted(true);
     } catch (err) {
       resetCaptcha();
@@ -102,13 +114,28 @@ export default function ForgotPasswordPage() {
                   links expire after 1 hour.
                 </p>
               </div>
+              <p className="text-center text-xs text-muted-foreground">
+                {cooldown > 0
+                  ? `You can request another link in ${cooldown}s.`
+                  : "Didn't get it? You can request another link now."}
+              </p>
+              <Button
+                type="button"
+                onClick={() => setSubmitted(false)}
+                disabled={cooldown > 0}
+                variant="outline"
+                className="h-10 w-full rounded-xl"
+              >
+                {cooldown > 0 ? `Send again in ${cooldown}s` : "Send again"}
+              </Button>
               <Button
                 type="button"
                 onClick={() => {
                   setSubmitted(false);
                   setEmail("");
+                  setCooldown(0);
                 }}
-                variant="outline"
+                variant="ghost"
                 className="h-10 w-full rounded-xl"
               >
                 Use another email
@@ -158,12 +185,17 @@ export default function ForgotPasswordPage() {
               <Button
                 type="submit"
                 className="h-11 w-full rounded-xl bg-accent font-semibold text-accent-foreground shadow-md shadow-accent/20 transition-all duration-200 hover:-translate-y-0.5 hover:bg-accent/90 active:translate-y-0"
-                disabled={isLoading || !captchaToken}
+                disabled={isLoading || !captchaToken || cooldown > 0}
               >
                 {isLoading ? (
                   <>
                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                     Sending…
+                  </>
+                ) : cooldown > 0 ? (
+                  <>
+                    <Send className="mr-2 h-4 w-4" />
+                    Send again in {cooldown}s
                   </>
                 ) : (
                   <>
